@@ -1,19 +1,19 @@
-# Northline · Вертолёт
+# Northline · Helicopter
 
-[Проект](nlw_studio__rescue.sbproj) · [Настройки NLWDrive](Assets/vehicles/nlw_addons/studio/rescue.prefab#L189) · [Карточка в меню](Assets/registrations/nlw_addons/studio/rescue.sent)
+[Project](nlw_studio__rescue.sbproj) · [NLWDrive settings](Assets/vehicles/nlw_addons/studio/rescue.prefab#L189) · [Spawn card](Assets/registrations/nlw_addons/studio/rescue.sent)
 
-Скопируйте папку Helicopter целиком. Откройте `nlw_studio__rescue.sbproj` в редакторе s&box. Для работы в Sandbox хост включает ваш проект вместе с [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766).
+Copy the entire Helicopter folder. Open `nlw_studio__rescue.sbproj` in the s&box editor. The host enables this project and [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766) together in Sandbox.
 
-**Режим** `Heli` · **Мест** 5
+**Drive mode** `Heli` · **Seats** 5
 
-## Что настроить
+## What to edit
 
 [`Rotor`](Assets/vehicles/nlw_addons/studio/rescue.prefab#L216) · [`Tail`](Assets/vehicles/nlw_addons/studio/rescue.prefab#L220) · [`DiscRadius`](Assets/vehicles/nlw_addons/studio/rescue.prefab#L228) · [`TailRadius`](Assets/vehicles/nlw_addons/studio/rescue.prefab#L229) · [`Yoke`](Assets/vehicles/nlw_addons/studio/rescue.prefab#L224) · [`Speed`](Assets/vehicles/nlw_addons/studio/rescue.prefab#L196) · [`Response`](Assets/vehicles/nlw_addons/studio/rescue.prefab#L197)
 
-Выставьте оси несущего и хвостового винтов. Подгоните оба радиуса и сохраните пять мест.
+Align the main and tail rotor axes. Match both radii to your model and preserve all five seats.
 
-## Проверка
+## Test in Sandbox
 
-Дождитесь раскрутки, поднимитесь на W, отпустите клавишу и проверьте удержание высоты. Снизьтесь на S.
+Wait for the rotors to spin up. Hold W to climb, release it to check altitude hold, then descend with S.
 
-Перед публикацией замените идентификаторы проекта, пути, метаданные и тестовую иконку. [Пошаговое руководство](https://github.com/dispersivia-oss/northline-devkit/blob/main/docs/First-Addon.md).
+Before publishing, change the project identifiers, paths, metadata and placeholder icon. See the [step-by-step guide](https://github.com/dispersivia-oss/northline-devkit/blob/main/docs/First-Addon.md).

@@ -1,13 +1,13 @@
 ---
-name: "Feature request / Предложение"
+name: "Feature request"
 about: "Suggest a controller setting, project or tutorial"
 title: "[Idea] "
 ---
 
-## Какой транспорт вы собираете?
+## What vehicle are you building?
 
-## Какого поведения или настройки не хватает?
+## What behavior or setting do you need?
 
-## Какой существующий проект ближе всего?
+## Which existing example comes closest?
 
-## Как проверить результат и совместимость?
+## How could we test the feature and check compatibility?

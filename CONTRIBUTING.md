@@ -1,11 +1,11 @@
 # Contributing to Northline
 
-Use [Issues](https://github.com/dispersivia-oss/northline-devkit/issues/new/choose) for reproducible problems or feature proposals. English and Russian are welcome. To publish your own vehicle, follow the [Workshop guide](docs/First-Addon.md). You do not need a pull request for your own Workshop item.
+Use [Issues](https://github.com/dispersivia-oss/northline-devkit/issues/new/choose) for reproducible problems or feature requests. If you want to release your own vehicle, follow the [Workshop guide](docs/First-Addon.md). Vehicle authors can publish their own items independently of this repository.
 
-## Как предложить исправление
+## Propose a change
 
-1. Проверьте, повторяется ли ошибка на неизменённом проекте из [Controllers](Controllers/README.md). Укажите название проекта, версию s&box и используемые подписки. Для проблем с физикой или сетью уточните, где проверяли, у хоста или у клиента.
-2. Создайте форк и отдельную ветку. Оставьте в изменениях только относящиеся к задаче примеры и документацию. Сохраните авторство и права на ресурсы. Не добавляйте секреты, логи с личными данными, кэш, бинарные копии, скрипты или файлы базовой подписки.
-3. Для каждого изменённого проекта проверьте пути в `.sbproj` и `.sent`, уникальность GUID, ссылки `go` и `component_id`. Проверьте один `NLWDrive` и одно физическое тело на корне, посадку и выход либо сцепку прицепа. Убедитесь, что у шаблона нет собственного Workshop ID.
-4. Запустите Sandbox с базой и тестовым аддоном. Проверьте создание через Q, управление и удаление. Опишите наблюдения, приложите снимки по необходимости. Укажите непроверенные сценарии.
-5. Откройте Pull Request в `main` с кратким описанием проблемы и проверки. Для предложений, требующих изменения общего контроллера, укажите нужные поля, ожидаемое поведение и влияние на существующий транспорт.
+1. Reproduce the issue with an unchanged project from [Controllers](Controllers/README.md). Include the project name, s&box version and enabled subscriptions. For physics or networking reports, specify whether you tested on the host or a client.
+2. Fork the repository and create a branch. Keep changes focused on the affected examples and documentation. Preserve credits and permissions. Exclude secrets, personal logs, editor caches, compiled files and scripts or files from the base subscription.
+3. For each changed project, verify the paths in `.sbproj` and `.sent`, the GUIDs and the `go` and `component_id` references. Check for one `NLWDrive` and one rigidbody on the root. Keep the Workshop item ID out of the template.
+4. Start Sandbox with both the base and your test add-on. Spawn the vehicle through Q. Check controls, seats, exits and removal. For trailers, test coupling and release. Record the results, include screenshots where useful and list anything you could not test.
+5. Open a pull request against `main`. Explain the problem and how you verified the change. If the feature requires a shared controller change, describe the fields you need, the expected behavior and any effects on existing vehicles.

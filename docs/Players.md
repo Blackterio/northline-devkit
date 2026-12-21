@@ -1,33 +1,33 @@
-# Northline для игроков и хостов
+# Northline for players and hosts
 
-[Страница Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766) · [Документация](README.md) · [Создать свой аддон](First-Addon.md)
+[Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766) · [Documentation](README.md) · [Make your own add-on](First-Addon.md)
 
-## Как подключить
+## Install and enable Northline
 
-Подпишитесь на Northline Vehicles в Steam. Для транспорта другого автора подпишитесь также на его аддон. Хост включает оба предмета в текущей сессии Sandbox и после обновления перезапускает сессию. Для игры достаточно подписок. Папки с GitHub нужны авторам.
+Subscribe to Northline Vehicles on Steam. For another author's vehicle, subscribe to their item as well. The host enables both items for the Sandbox session. Restart the session after updating either subscription so Sandbox reloads vehicle settings. Players only need the subscriptions. The GitHub projects are for vehicle authors.
 
-Откройте **Q → Northline → Весь транспорт**. Выберите транспорт и поставьте его на свободное место. Альтернативный путь — **Q → Сущности → Транспорт**. Если карточки нет, проверьте активные предметы у хоста. Пустая модель или отсутствие управления у дополнения часто указывают на несовпадение версий, отсутствующую базу или неполный пакет автора.
+Open **Q → Northline → All vehicles** and spawn the vehicle in a clear area. You can also use **Q → Entities → Vehicles**. If the card is missing, check the host's enabled items. A missing model or unresponsive vehicle can indicate a missing base subscription, incompatible versions or an incomplete package.
 
-## Управление
+## Controls
 
-Нажмите **E** у двери, седла или корпуса, чтобы сесть. **B** или **V** меняет камеру. Удерживайте среднюю кнопку мыши, наведите на сектор и отпустите. **ПКМ** закрывает меню. Состав команд зависит от модели.
+Press **E** at a door, saddle or hull to enter. **B** or **V** switches cameras. Hold the middle mouse button, point at a radial menu option and release. Right-click to cancel. Available actions depend on the vehicle.
 
-| Транспорт | Управление |
+| Vehicle | Controls |
 |---|---|
-| Автомобиль и квадроцикл | **WASD** для езды, **Shift** для полного газа по умолчанию, **Пробел** для ручника. Короткое **E** для выхода, удержание у двери для её открытия. |
-| Мотоцикл | **W/S** для тяги и торможения, **A/D** для поворота, стрелки для наклона. |
-| Hovercar и Sky Six с поддержкой полёта | При работающем двигателе удерживайте **H** около полсекунды и отпустите. **Пробел** для подъёма, **Ctrl** для снижения. Посадка тем же удержанием **H** у земли. |
-| Ракетный автомобиль | Удерживайте **Alt** для ускорителя. Следите за зарядом на панели. |
-| Вертолёт | Дайте винтам набрать обороты. **W/S** меняют высоту, **A/D** задают крен, мышь направляет нос, **Пробел** помогает зависнуть. |
-| Самолёт | **W/S** управляют тягой. Наберите скорость и поднимите кольцо мышью. **A/D** для крена, стрелки для тангажа и рыскания, **Пробел** для торможения. |
-| Дирижабль и ранец | **W/S** меняют высоту, **A/D** смещают вбок, **Пробел** тормозит и удерживает позицию. |
-| Летающий байк | **W/S** управляют тягой, **A/D** задают поворот, **Пробел** и **Ctrl** меняют высоту, **Shift** даёт форсаж. Хост может ограничить создание Aggressor для игроков. |
-| Танк и пожарная машина | **WASD** для движения, мышь для башни или лафета, **ЛКМ** для пушки или воды. У танка **ПКМ** включает верхний пулемёт. |
-| Гидроцикл | Поставьте на воду. **W/S** меняют тягу, **A/D** поворачивают на ходу. |
-| Прицеп | Совместите шар фаркопа с дышлом или седло со шкворнем платформы. **R** соединяет, удержание **R** разъединяет. |
+| Car and ATV | **WASD** drives, **Shift** gives full throttle by default and **Space** applies the handbrake. Tap **E** to exit or hold it beside a door to open it. |
+| Motorcycle | **W/S** control throttle and braking, **A/D** steer and the arrow keys adjust lean. |
+| Hovercar and flight-equipped Sky Six | With the engine running, hold **H** for about half a second and release. **Space** climbs and **Ctrl** descends. Repeat the **H** hold near the ground to land. |
+| Rocket car | Hold **Alt** to boost. Watch the dashboard charge indicator. |
+| Helicopter | Let the rotors spin up. **W/S** change altitude, **A/D** roll, the mouse points the nose and **Space** helps you hover. |
+| Plane | **W/S** control throttle. Build speed and raise the flight ring with the mouse. **A/D** roll, the arrow keys control pitch and yaw, and **Space** brakes. |
+| Airship and jetpack | **W/S** change altitude, **A/D** move sideways and **Space** brakes and holds position. |
+| Hoverbike | **W/S** control thrust, **A/D** steer, **Space** and **Ctrl** change altitude and **Shift** boosts. The host can restrict Aggressor spawning. |
+| Tank and fire engine | **WASD** drives. Aim the turret or water cannon with the mouse. Left-click to fire or spray water. Right-click operates the tank's upper machine gun. |
+| Watercraft | Spawn on water. **W/S** control thrust and **A/D** steer while moving. |
+| Trailer | Align the tow ball and drawbar or the fifth wheel and kingpin. Press **R** to couple. Hold **R** to uncouple. |
 
-## Настройки и сервис
+## Settings and service
 
-В **Q → Northline → Настройки** выберите единицы скорости, звук, отклик руля и камеры. Настройки хоста включают ограничения спавна и повреждения. Для поддерживаемых дорожных моделей в разделе **Сервис** поставьте колонку или подъёмник на ровное место. Остановитесь у колонки и нажмите **R**. Повторное нажатие прервёт заправку. При течи сначала отремонтируйте машину. Для тюнинга поднимите её на подъёмнике.
+Use **Q → Northline → Settings** to choose speed units, audio, steering and camera response. Host settings include spawn restrictions and damage. For compatible road vehicles, place a fuel pump or lift from **Service** on level ground. Stop beside a pump and press **R**. Press **R** again to stop refueling. Repair a leaking tank first. Raise the vehicle on the workshop lift to customize it.
 
-Если ошибка воспроизводится со свежими подписками, [сообщите о ней](https://github.com/dispersivia-oss/northline-devkit/issues/new/choose). Приложите название транспорта, версию, включённые аддоны и шаги для повторения.
+If the problem persists with updated subscriptions, [report it](https://github.com/dispersivia-oss/northline-devkit/issues/new/choose). Include the vehicle, version, enabled add-ons and steps to reproduce it.

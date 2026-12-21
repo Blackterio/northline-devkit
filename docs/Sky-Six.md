@@ -1,12 +1,12 @@
-# Sky Six · шесть колёс, полёт и две пушки
+# Sky Six with six wheels, hover flight and twin guns
 
-[Проект](../Controllers/SkySix/) · [Префаб](../Controllers/SkySix/Assets/vehicles/nlw_addons/studio/skysix.prefab) · [Регистрация](../Controllers/SkySix/Assets/registrations/nlw_addons/studio/skysix.sent) · [Первый аддон](First-Addon.md)
+[Project](../Controllers/SkySix/) · [Prefab](../Controllers/SkySix/Assets/vehicles/nlw_addons/studio/skysix.prefab) · [Spawn card](../Controllers/SkySix/Assets/registrations/nlw_addons/studio/skysix.sent) · [First add-on](First-Addon.md)
 
-Sky Six показывает, как совместить несколько функций на одном дорожном шасси. В комплекте используется кузов грузовика и колёса из базовой подписки. Новые поля требуют обновления Northline Vehicles с поддержкой `HoverEnabled`, `TrailingWheelModels` и курсовых пушек на `Road`.
+Sky Six combines three features on a single road chassis. The example uses a truck body and wheels from the base subscription. Use a version of Northline Vehicles that supports `HoverEnabled`, `TrailingWheelModels` and fixed guns on `Road`.
 
-## 1. Проверьте конфигурацию
+## 1. Check the controller settings
 
-Скопируйте папку `Controllers/SkySix`. В файле `skysix.prefab` найдите объект `NLWDrive`. Эти поля уже заданы внутри него. При переносе правьте соответствующие свойства в существующем компоненте, оставьте остальные поля и ссылки на месте.
+Copy `Controllers/SkySix`. Find the `NLWDrive` component in `skysix.prefab`. The following settings are already present. To adapt a different road vehicle, change the matching fields in its existing component and preserve the rest of the prefab.
 
 ```json
 {
@@ -22,28 +22,30 @@ Sky Six показывает, как совместить несколько ф�
 }
 ```
 
-`TrailingAxle` отмеряет расстояние назад от второй оси в дюймах. `Jets` и `Guns` задают точки относительно корня. `Barrel` задаёт длину ствола до дульного среза. Курсовые пушки стреляют вперёд по очереди. Геометрию стволов добавьте в модель. Для обычного грузовика отключите `HoverEnabled`, выставьте `Armament` в 0 и уберите `Guns`. Для двух осей выставьте `TrailingAxle` в 0 и уберите `TrailingWheelModels`.
+`TrailingAxle` is the distance in inches behind the second axle. `Jets` and `Guns` are positions relative to the root. `Barrel` measures the distance from each mount to its muzzle. The two fixed guns take turns firing forward. Add any visible barrels to your own model.
 
-## 2. Замените кузов
+For an ordinary truck, set `HoverEnabled` to `false` and `Armament` to `0`, then remove `Guns`. For two axles, set `TrailingAxle` to `0` and remove `TrailingWheelModels` if present.
 
-Для проверки можно оставить имена `studio/skysix`. Для выпуска [переименуйте проект](First-Addon.md#свой-идентификатор). Положите свой `body.vmdl` и его материалы в `Assets/models/nlw_addons/studio/skysix/`. Проверьте сборку модели и физики в ModelDoc.
+## 2. Fit your body
 
-1. В префабе замените `models/nlw_catalog/craft/nlw_mtl_pounder_shell.vmdl` на `models/nlw_addons/studio/skysix/body.vmdl` у объекта `Shell` и `Sandbox.ModelCollider`. Сохраните ссылку `NLWAppearance.Chassis`.
-2. Подгоните `FramePoints` и `FrameCounts`, центр массы, массу, сиденья, двери, лампы, бак и двигатель. Сумма чисел в `FrameCounts` равна длине `FramePoints`. Уберите зависимости от отсутствующих костей и групп кузова.
-3. Для своей окраски и грязи замените `NLWAppearance.AtlasKey` на `AtlasPath` со значением `vehicles/nlw_addons/studio/skysix/weather.png`. Положите карту в соответствующую папку под `Assets/`. [Как построить карту и коллизии](Vehicle-Setup.md).
+For a private test, keep the example paths under `studio/skysix`. [Rename the project](First-Addon.md#give-your-project-a-unique-identity) before release. Put `body.vmdl` and its materials in `Assets/models/nlw_addons/studio/skysix/`. Verify the model and collision in ModelDoc.
 
-## 3. Поставьте шесть разных колёс
+1. Replace `models/nlw_catalog/craft/nlw_mtl_pounder_shell.vmdl` with `models/nlw_addons/studio/skysix/body.vmdl` on both the `Shell` renderer and `Sandbox.ModelCollider`. Preserve the `NLWAppearance.Chassis` link.
+2. Fit `FramePoints`, `FrameCounts`, mass, center of mass, seats, doors, lights, tank and engine. The sum of `FrameCounts` must equal the number of `FramePoints`. Remove dependencies on missing bones and bodygroups.
+3. For custom paint and weathering, clear `NLWAppearance.AtlasKey` and set `AtlasPath` to `vehicles/nlw_addons/studio/skysix/weather.png`. Save the map in the corresponding folder under `Assets/`. See the [projection and collision guide](Vehicle-Setup.md).
 
-В папку модели добавьте шесть полных моделей колёс с дисками. В каждом из четырёх объектов `Wheel0` … `Wheel3` поменяйте только `Model` у рендера. Не меняйте все одинаковые пути одной заменой.
+## 3. Fit six different wheels
 
-| Родитель | Положение в примере | Имя файла в папке модели |
+Add six complete wheel models, including rims, to the model folder. Change the renderer's `Model` field individually on each of `Wheel0` through `Wheel3`. A global search and replace can affect other wheels that share a model.
+
+| Parent | Example position | Model filename |
 |---|---|---|
 | Hub 0 | `148,54,-22` | `front_l.vmdl` |
 | Hub 1 | `148,-54,-22` | `front_r.vmdl` |
 | Hub 2 | `-200,57,-22` | `rear_l.vmdl` |
 | Hub 3 | `-200,-57,-22` | `rear_r.vmdl` |
 
-Пример полного пути первого колеса — `models/nlw_addons/studio/skysix/front_l.vmdl`. Добавьте к полям `NLWDrive` массив для третьей пары.
+The full path for the first wheel is `models/nlw_addons/studio/skysix/front_l.vmdl`. Add the following field to `NLWDrive` for the third pair. The first entry is the left wheel.
 
 ```json
 {
@@ -54,10 +56,10 @@ Sky Six показывает, как совместить несколько ф�
 }
 ```
 
-Оставьте четыре ссылки в `Wheels`. Третья пара создаётся во время игры. Без массива она повторяет задние колёса. Настройте `Wheelbase`, `TrackWidth`, `RearTrackWidth`, `WheelRadius` и `RearWheelRadius`. Обе задние оси используют один радиус. Третья пара получает дополнительные точки контакта и следует за задней подвеской. Шесть отдельных дифференциалов здесь не моделируются.
+Keep exactly four links in `Wheels`. Northline creates the third pair at runtime. If you omit the array, the third pair copies the rear wheels. Adjust `Wheelbase`, `TrackWidth`, `RearTrackWidth`, `WheelRadius` and `RearWheelRadius`. Both rear axles use the same radius. The third pair has extra ground contacts and follows the rear suspension. Six different wheel models still share the existing drivetrain.
 
-## 4. Испытайте в Sandbox
+## 4. Test in Sandbox
 
-Хост включает базу и ваш аддон. Сядьте в кабину, заведите двигатель, проедьте через бордюр и проверьте все три оси. Для перехода в полёт удерживайте **H** примерно полсекунды, затем отпустите. **W/S** меняют тягу, **A/D** поворачивают, **Пробел** поднимает, приседание снижает. `FoldHoverWheels = false` оставляет колёса разложенными. Для посадки снизьте высоту и снова удерживайте **H**.
+Enable both items on the host. Enter the cab, start the engine and drive over a curb. Watch all three axles. Hold **H** for roughly half a second and release to enter flight. **W/S** adjust thrust, **A/D** turn, **Space** climbs and crouch descends. With `FoldHoverWheels` set to `false` the wheels stay extended. Descend near the ground, then hold **H** again to land.
 
-Проверьте **ЛКМ** за рулём на земле и в воздухе. Проверьте также блокировку при выключенном двигателе и отсутствие выстрелов с пассажирского места. Для испытания выберите свободное место на карте. Перед [публикацией](First-Addon.md#выпустить-свой-предмет-в-steam-workshop) повторите проверку на другом клиенте.
+In a clear area, check the left mouse button from the driver's seat on the ground and in flight. Confirm the guns stop when the engine is off and cannot be fired from the passenger seat. Repeat on another client before [publishing](First-Addon.md#publish-on-steam-workshop).

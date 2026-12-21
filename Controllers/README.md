@@ -1,12 +1,12 @@
-# Northline · Controllers
+# Northline controller examples
 
-[Начало](../README.md) · [Первый аддон](../docs/First-Addon.md) · [Справочник NLWDrive](../docs/NLWDrive.md) · [170 проектов по категориям](../docs/Vehicle-Catalog.md)
+[Home](../README.md) · [Make your first add-on](../docs/First-Addon.md) · [NLWDrive reference](../docs/NLWDrive.md) · [170 vehicle projects](../docs/Vehicle-Catalog.md)
 
-Скопируйте **папку целиком** и откройте её `.sbproj` в редакторе s&box. В каждой папке лежит отдельный проект Sandbox. Ссылка **NLWDrive** ведёт к настройкам контроллера внутри префаба. Ссылка **.sent** открывает регистрацию в меню. Для езды хост включает [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766) вместе с дополнением.
+Copy **one whole folder** outside this repository. Open its `.sbproj` in the s&box editor. Each project configures the shared controller supplied by [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766). The host enables the base and your item together.
 
-Copy one folder outside this repository. Open its `.sbproj` in the s&box editor. Each prefab configures the shared Northline controller from Steam. Keep the existing object links when fitting your model. Give the project a unique identity before release. See the [English vehicle guide](../docs/Vehicle-Setup.md).
+Choose **NLWDrive** to jump to the controller settings in a prefab. Choose **.sent** to edit the name, description and spawn category. The base column links to the corresponding catalog project. Keep the existing object links when fitting your model and give the project a unique identity before release.
 
-| Проект | Kind | Исходный префаб | Открыть в s&box | Править вручную |
+| Project | Drive mode | Base | Open in s&box | Edit as text |
 |---|---|---|---|---|
 | [Car](Car/) | Road | [aster_64](../Catalog/Muscle/aster_64/) | [nlw_studio__aster64.sbproj](Car/nlw_studio__aster64.sbproj) | [NLWDrive](Car/Assets/vehicles/nlw_addons/studio/aster64.prefab#L55) · [.sent](Car/Assets/registrations/nlw_addons/studio/aster64.sent) |
 | [SkySix](SkySix/) | Road | [nlw_mtl_pounder](../Catalog/Truck/nlw_mtl_pounder/) | [nlw_studio__skysix.sbproj](SkySix/nlw_studio__skysix.sbproj) | [NLWDrive](SkySix/Assets/vehicles/nlw_addons/studio/skysix.prefab#L63) · [.sent](SkySix/Assets/registrations/nlw_addons/studio/skysix.sent) |

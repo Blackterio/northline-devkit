@@ -1,90 +1,92 @@
-# NLWDrive · Настройки транспорта
+# NLWDrive reference
 
-[Готовые примеры](../Controllers/README.md) · [Первый аддон](First-Addon.md) · [Кузов и шесть колёс](Sky-Six.md) · [Каталог](Vehicle-Catalog.md)
+[Example projects](../Controllers/README.md) · [First add-on](First-Addon.md) · [Six custom wheels](Sky-Six.md) · [Vehicle catalog](Vehicle-Catalog.md)
 
-## Как устроен проект
+## Project layout
 
-Откройте `.prefab` как JSON. В `RootObject.Components` находится один элемент `"__type": "NLWDrive"`. В [указателе проектов](../Controllers/README.md) ссылка **NLWDrive** ведёт к соответствующей строке. В Sandbox код этого компонента загружает базовая подписка. Режим `Kind` определяет физику, а `Category` в `.sent` определяет место в меню. Если поле `Kind` отсутствует, используется `Road`. Для смены типа начните с проекта нужного режима. Одной строки `Kind` недостаточно для создания шасси, винтов и посадочных мест.
+Open a `.prefab` file as JSON. Find the single component with `"__type": "NLWDrive"` in `RootObject.Components`. The **NLWDrive** links in the [example index](../Controllers/README.md) take you straight to it. Sandbox loads its code from the Northline subscription.
 
-| Путь | Назначение |
+`Kind` selects the physics. `Category` in the `.sent` file controls where the vehicle appears in the menu. When a prefab omits `Kind`, it defaults to `Road`. To switch vehicle types, start from a project with the right mode and keep its linked parts, seats and collision. Changing `Kind` alone cannot create a landing gear assembly or a rotor.
+
+The example below uses Sky Six. All paths are relative to `Assets/`.
+
+| Path | Purpose |
 |---|---|
-| `registrations/nlw_addons/studio/skysix.sent` | Название, описание, категория, ссылки на префаб и иконку |
-| `vehicles/nlw_addons/studio/skysix.prefab` | Один NLWDrive, одно физическое тело, компоненты и связи |
-| `vehicles/nlw_addons/studio/skysix.png` | Иконка PNG до 2048 × 2048 и 4 МиБ |
-| `models/nlw_addons/studio/skysix/` | Свои модели, материалы, текстуры и коллизии |
-| `sounds/nlw_addons/studio/skysix/` | Свои WAV и настройки звука |
-| `vehicles/nlw_addons/studio/skysix/weather.png` | Карта проекции для собственного кузова |
+| `registrations/nlw_addons/studio/skysix.sent` | Title, description, category, prefab and icon references |
+| `vehicles/nlw_addons/studio/skysix.prefab` | One NLWDrive, one rigidbody and the linked components |
+| `vehicles/nlw_addons/studio/skysix.png` | PNG icon up to 2048 × 2048 pixels and 4 MiB |
+| `models/nlw_addons/studio/skysix/` | Your models, materials, textures and collision |
+| `sounds/nlw_addons/studio/skysix/` | Your WAV files and sound settings |
+| `vehicles/nlw_addons/studio/skysix/weather.png` | Projection map for a custom body |
 
+## Reading a prefab
 
-## Как читать префаб
+- Positions are strings such as `"148,54,-22"` in inches. At the root, +X points forward, +Y left and +Z up. A child's position is relative to its parent. Apply each offset once.
+- A `go` reference contains the target object's `__guid`. A `component_id` identifies a particular component in that object's `Components` array. Search for the matching `__guid` to find the part. Names can repeat, so preserve the links when replacing a model.
+- Use forward slashes in resource paths, for example `models/nlw_addons/studio/skysix/body.vmdl`. Give new objects and components unique GUIDs. Preserve every digit of `BodyGroups` masks.
 
-- Координаты хранятся строкой `"X,Y,Z"` в дюймах. Для корня +X направлен вперёд, +Y влево, +Z вверх. У детей смещение считается от родителя. Давать одно и то же абсолютное смещение родителю и ребёнку нельзя.
-- Ссылка `go` содержит `__guid` объекта, а `component_id` указывает на конкретный компонент в его `Components`. Чтобы найти деталь, скопируйте значение `go` и найдите соответствующий `__guid`. Сохраняйте имеющиеся привязки при замене моделей. Имена могут повторяться.
-- Ресурсы указывайте от `Assets/` через прямой слеш, например `models/nlw_addons/studio/skysix/body.vmdl`. Для новых объектов и компонентов используйте уникальные GUID. Не округляйте маски `BodyGroups`, даже если они выглядят как очень длинные числа.
+## Settings to adjust first
 
-## Первые настройки
-
-| Компонент или поле | Действие | Что проверить |
+| Component or field | How to set it | What to test |
 |---|---|---|
-| `Sandbox.Rigidbody.MassOverride` и `NLWDrive.CurbMass` | Для дорожной техники задайте одинаковую массу в кг. При смене массы начните с умножения `SpringRate`, `DampingRate` и имеющихся `FrontAntiRollRate`, `RearAntiRollRate` на отношение новой массы к старой | Просадка на стоянке и после приземления |
-| `Handling` | `TankCapacity` в литрах, `ForwardRatios` от первой до высшей, `FinalDrive` для главной пары, `RearDriveBias` от 0 до 1 для доли заднего привода | Старт, переключения и заправка |
-| `EngineTorqueScale`, `TireGripScale`, `MaxSteerAngle` | Масштабы тяги, сцепления и угол в градусах | Торможение, поворот и занос |
-| `DriverSeat` и `RiderSeats` | Первое ссылается на водительское место. Включите это место и в список всех сидений. У прицепа они отсутствуют | Посадка с обеих сторон и свободные выходы |
-| `Speed`, `Response`, `ViewDistance` | Настройки движения и камеры у специализированной техники. `Speed` задаётся в единицах контроллера | Проверяйте на реальной карте с исходной массой |
-| `NLWAppearance` | `FactoryPaint` в RGBA от 0 до 1, `Chassis` для кузова, `AtlasKey` для общей карты, `AtlasPath` для собственного PNG | Окраска, грязь и наклейки |
-| `NorthlineService` | `CarTitle` совпадает с названием в `.sent`, `PresetModel` с уникальным именем корня | Пресеты разных машин не смешиваются |
+| `Sandbox.Rigidbody.MassOverride` and `NLWDrive.CurbMass` | Use the same mass in kilograms for both on road vehicles. Start by scaling `SpringRate`, `DampingRate` and any `FrontAntiRollRate` and `RearAntiRollRate` by the new mass divided by the original mass. | Suspension sag at rest and after landing |
+| `Handling` | `TankCapacity` in litres, `ForwardRatios` from first gear to top gear, `FinalDrive` for the final ratio and `RearDriveBias` from 0 to 1 for the share sent to the rear | Launch, shifts and refueling |
+| `EngineTorqueScale`, `TireGripScale` and `MaxSteerAngle` | Adjust the torque multiplier, grip multiplier and steering angle in degrees. | Braking, turning and sliding |
+| `DriverSeat` and `RiderSeats` | Include the driver's seat in the complete seat list. Trailers have no seats. | Entry on both sides and clear exits |
+| `Speed`, `Response` and `ViewDistance` | Motion and camera settings for specialized vehicles. `Speed` uses controller units. | Test on a real map at the original mass first |
+| `NLWAppearance` | `FactoryPaint` uses RGBA values from 0 to 1. `Chassis` links to the body. Use `AtlasKey` for a shared map or `AtlasPath` for your own PNG. | Paint, dirt and decals |
+| `NorthlineService` | Match `CarTitle` to the registration title and `PresetModel` to the unique root name. | Verify that different vehicles keep separate presets |
 
-## Совместимость оборудования
+## Equipment compatibility
 
-| Основа | Третья ось | Полёт | Курсовые пушки |
+| Base | Third axle | Hover flight | Fixed forward guns |
 |---|---|---|---|
-| Road | Да | Да | Да |
-| Hovercar | Да | Штатный полёт, допускается настройка | Да |
-| Rocket | Да | Нет | Да |
-| Fire | Да | Нет | Штатный водомёт |
-| Bike, Quad | Нет | Нет | Нет |
-| Авиация, плавсредства, танк, прицеп | Своя ходовая | Своя физика | Вооружение выбранного шаблона |
+| Road | Yes | Yes | Yes |
+| Hovercar | Yes | Built in and adjustable | Yes |
+| Rocket | Yes | No | Yes |
+| Fire | Yes | No | Built-in water cannon |
+| Bike, Quad | No | No | No |
+| Aircraft, watercraft, tank and trailer | Mode-specific running gear | Mode-specific physics | Equipment supplied by the selected template |
 
-Установка всех трёх опций на Road совместима. Они не требуют смены категории и не создают новую вкладку. Для полёта на Road выставляются `HoverEnabled`, положительный `Speed` и непустой `Jets`. Удерживайте H около половины секунды. Выключенный двигатель, буксировка или разрушение бака блокируют полёт. Значение `FoldHoverWheels = false` удобно для грузовика. Полёт сохраняет обычную камеру автомобиля.
+On `Road` you can combine all three options without changing the category. Set `HoverEnabled` to `true`, use a positive `Speed` and provide at least one local position in `Jets`. Hold **H** for roughly half a second. Flight requires a running engine and an intact fuel tank. Towing in either direction blocks flight. Set `FoldHoverWheels` to `false` to leave the wheels deployed. The car keeps its normal camera.
 
-Курсовые пушки задают `Armament = 1`, `Guns` и `Barrel`. Их направление совпадает с осью X машины. ЛКМ нажимает водитель, сервер проверяет ввод, занятое место, работу двигателя, блокировку стрельбы и обслуживание. Штатные эффекты и интервалы стрельбы обеспечивает база. Военная мастерская с дополнительными навесными системами доступна обычной Road без предустановленных пушек и режима полёта. Для вертолёта с вооружением начните с `nlw_h_2`, для реактивного самолёта — с `nlw_f_20`.
+For fixed guns set `Armament` to `1`. Define local points in `Guns` and the barrel length in `Barrel`. The guns fire along the vehicle's forward X axis. The driver uses the left mouse button. The host checks input, seat occupancy, engine state, safety and service status. Northline supplies the effects and firing interval. Use a standard `Road` vehicle without flight or built-in guns for equipment from the military workshop. For armed aircraft start with `nlw_h_2` or `nlw_f_20`.
 
+See [Sky Six](Sky-Six.md) for all three options in one project.
 
-[Готовый пример всех трёх опций и установка собственных колёс](Sky-Six.md).
+## Fitting a car
 
-## Подгонка автомобиля
+1. Set the body scale to 1. Check the origin and orientation. Change the renderer model and `Sandbox.ModelCollider`. Rebuild the convex hulls and the `FramePoints` and `FrameCounts` arrays. The counts must sum to the number of points.
+2. Position all four main wheel centers. Match `Wheelbase`, `TrackWidth`, `RearTrackWidth`, `WheelRadius` and `RearWheelRadius`. Check suspension travel and the center of mass. Set the fuel tank, gearbox, final drive and power distribution in `Handling`.
+3. Fit each `NLWSeat`, eye point, entry zone and exit. Check the doors, steering wheel, pedals, instruments and both cameras. Match `NLWLamps` and the bodygroups to the lights. Adjust `NLWAudio` and its sound paths. Move the engine, tank and glass damage zones in `NLWDamage`.
+4. Configure `NLWAppearance` for paint and decals. Stock bodies use `AtlasKey` from the base subscription. For your own body, supply a 1024 × 1024 PNG and set up the projections. The [vehicle setup guide](Vehicle-Setup.md) covers the atlas, materials and service tests.
+5. Check refueling, washing, repairs, wheel customization and preset saving and loading. For flight, check that wheel contact stops in the air and returns on landing. Test engine shutdown and driver exit.
 
-1. Установите масштаб кузова 1, задайте точку начала координат, проверьте ориентацию. Измените модель рендера и `Sandbox.ModelCollider`. Пересоберите выпуклые коллизии и массивы `FramePoints` и `FrameCounts`. Сумма чисел в `FrameCounts` должна равняться количеству точек. Замена модели не меняет форму старого столкновения.
-2. Установите четыре основных центра колёс. Подгоните `Wheelbase`, `TrackWidth`, `RearTrackWidth`, `WheelRadius`, `RearWheelRadius`. Проверьте ход подвески и центр массы. В `Handling` настраиваются бак, передаточные числа, главная пара и доля заднего привода. У авиации нет дорожной коробки передач.
-3. Проверьте `NLWSeat`, точки глаз, посадки и выхода, входные зоны, двери, руль, педали, приборы и обе камеры. Для света настройте `NLWLamps` и группы кузова. Для звука — `NLWAudio` и пути звуков. Перенесите области двигателя, бака и стёкол в `NLWDamage`.
-4. Для окраски и винила подгоните `NLWAppearance`. Заводская карта загружается по `AtlasKey` из подписки. Для своей модели задайте настоящий PNG 1024 × 1024 и параметры проекции. [Подробная инструкция](Vehicle-Setup.md) включает формулы карты, материалы и проверку сервиса.
-5. Проверьте заправку, мойку, ремонт, настройку колёс, сохранение и загрузку пресетов. Для полёта отдельно проверьте остановку колёс в воздухе, возвращение на землю, выключение двигателя и выход водителя.
+## Drive mode checklist
 
-## Особенности остальных типов
-
-| Тип и пример | Что подогнать и как проверить |
+| Mode and example | Parts and checks |
 |---|---|
-| Bike · `nlw_r_9` | Сохраните четыре отдельные ссылки ступиц с попарным расположением на двух осях. Видимые колёса стоят на 0 и 2. Проверьте вилку, хват, ноги и наклон в повороте. |
-| Quad · `nlw_blazer` | Четыре отдельные ступицы, рулевая колонка, поза и устойчивость на уклоне. |
-| Fire · `nlw_rescue_12` | Сохраните водомёт, `Turret`, `Cannon` и `NLWSignals`. Проверьте поворот, подъём и струю. |
-| Heli · `nlw_frogger` | Свяжите модель с Housing и Shell. Выставьте Rotor, Tail, DiscRadius, TailRadius и Yoke. Для продольной схемы берите `nlw_tandem_90` с Tandem. Проверьте зазоры, зависание, рыскание и посадку. |
-| Plane · `nlw_s_3` | Настройте ось винта и три колеса. У `nlw_f_20` сохраните три GearHubs, GearPins, GearBoxes и кости gear_nose, gear_left, gear_right. Проверьте взлёт, уборку шасси, малую скорость и касание. |
-| Airship · `nlw_aurora`, Pack · `nlw_vector` | Сохраните оси и направления винтов, положение пилота, камеру и выходы. Проверьте удержание высоты. |
-| Hoverbike · `nlw_aggressor_mk3` | Сохраните `Fork`, `Headlamps`, `Rails`, `Jets` и `Armament = 5`. Проверьте форсаж, управление высотой и ограничение создания летающих байков, заданное хостом. |
-| Water · `nlw_wave_2` | Выставьте ватерлинию и положение пилота. Проверьте на карте с физическим объёмом воды. Шаблон рассчитан на гидроцикл. |
-| Tank · `nlw_t_42` | Десять точек Hubs, по пять с каждой стороны, и десять колёс. Проверьте башню, орудие и гусеницы. |
-| Trailer · `nlw_utility`, `nlw_deck` | Нет водительского места. Согласуйте Hitch с задней точкой тягача либо седлом. Проверьте сцепку, задний ход и отцепление. |
-| Hovercar · `nlw_deluxo`, Rocket · `nlw_voltic2` | Сохраните дорожную часть. Настройте положение сопел, проверьте складывание колёс или ускоритель выбранного типа. |
+| Road · [Car](../Controllers/Car/) | Keep the four main hubs, steering geometry and running gear. Verify handling, fuel use, camera changes and service. |
+| Bike · `nlw_r_9` | Preserve four distinct hub links arranged in front and rear pairs. Visible wheels use indices 0 and 2. Check the fork, hands, feet and lean. |
+| Quad · `nlw_blazer` | Keep four separate hubs. Check the steering column, riding position and stability on slopes. |
+| Fire · `nlw_rescue_12` | Keep the water cannon, `Turret`, `Cannon` and `NLWSignals`. Test rotation, elevation and water flow. |
+| Heli · `nlw_frogger` | Link the body through `Housing` and `Shell`. Set `Rotor`, `Tail`, `DiscRadius`, `TailRadius` and `Yoke`. For tandem rotors, use `nlw_tandem_90` with `Tandem` enabled. Test clearances, hover, yaw and landing. |
+| Plane · `nlw_s_3` | Set the propeller pivot and three wheels. On `nlw_f_20` keep all three entries in each of `GearHubs`, `GearPins` and `GearBoxes`, plus bones `gear_nose`, `gear_left` and `gear_right`. Test takeoff, gear retraction, low-speed flight and touchdown. |
+| Airship · `nlw_aurora` and Pack · `nlw_vector` | Preserve propeller axes and directions. Position the pilot, camera and exits. Check altitude hold. |
+| Hoverbike · `nlw_aggressor_mk3` | Keep `Fork`, `Headlamps`, `Rails`, `Jets` and `Armament = 5`. Check boost, altitude and the host's spawn restriction. |
+| Water · `nlw_wave_2` | Set the waterline and rider height. Use a map with physical water. This example is a personal watercraft. |
+| Tank · `nlw_t_42` | Keep ten `Hubs` points, five per side, and ten wheels. Check the turret, cannon and tracks. |
+| Trailer · `nlw_utility` and `nlw_deck` | Leave out the driver's seat. Match `Hitch` to the tow ball or fifth wheel. Test coupling, reversing and release. |
+| Hovercar · `nlw_deluxo` and Rocket · `nlw_voltic2` | Keep the road setup. Align the jets and test folding wheels or the booster, as appropriate. |
 
-У пилотируемой техники вне дорожной группы проверьте `NLWPilot`, `DriverSeat`, `RiderSeats`, глаза, выходы, `Housing`, `Shell`, выпуклые коллизии и звуки. Полный порядок сборки приведён в [руководстве по другим типам](Other-Vehicles.md).
+For piloted vehicles outside the road group, check `NLWPilot`, `DriverSeat`, `RiderSeats`, eye and exit markers, `Housing`, `Shell`, convex collision and sounds. See [Other vehicle types](Other-Vehicles.md).
 
-## Если что-то не работает
+## Troubleshooting
 
-- **Нет карточки в Q.** Проверьте `.sent`, категорию, уникальность ключа, загруженную иконку и наличие обоих предметов у хоста. В дополнительных фильтрах возможна заводская привязка.
+- **No card in Q.** Check the registration, category, unique key, icon and both enabled subscriptions. Start in **All vehicles**. Some specialized filters depend on stock vehicle IDs.
+- **The editor asks for a stock PNG.** Check `AtlasKey` against the original example. For a custom body, clear the key and set `AtlasPath` to a PNG that ships with your item.
+- **Missing model.** Check path spelling, case, materials and **Publish → Files**. For shared models, enable the base on the host. Test on a client without local sources.
+- **Flight, paint or guns do not work after an update.** Restart the Sandbox session to reload cached prefabs. Verify the base version, engine state, tow connections, service status, safety, open menus and the `Speed`, `Jets`, `Guns` and `Armament` fields.
+- **The new body hits invisible obstacles.** Refit `FramePoints`, `FrameCounts` and the model collision. Verify the origin and scale.
 
-- **Редактор требует PNG базы.** В случае заводского кузова сверьте `AtlasKey` с примером. Для своего кузова очистите ключ и задайте `AtlasPath` к доступному PNG.
-- **Не отображается модель.** Проверьте путь, регистр букв, материалы и список `Publish → Files`. Для общих моделей включите базу у хоста. Проверьте предмет на клиенте без локальных исходников.
-- **Не работает полёт или огонь.** Проверьте версию базы, двигатель, буксировку, службу ремонта, активное меню и настройки `Speed`, `Jets`, `Guns` и `Armament`.
-- **После замены кузова машина задевает воздух.** Подгоните `FramePoints`, `FrameCounts` и коллизии модели. Проверьте, где находится начало координат.
-
-[Проверка и выпуск](First-Addon.md#выпустить-свой-предмет-в-steam-workshop)
+[Release checklist](First-Addon.md#publish-on-steam-workshop)

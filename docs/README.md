@@ -1,28 +1,28 @@
-# Northline · Документация
+# Northline documentation
 
-[Главная](../README.md) · [Northline в Steam](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766) · [English quick start](First-Addon.md#quick-start)
+[Home](../README.md) · [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766) · [Download ZIP](https://github.com/dispersivia-oss/northline-devkit/archive/refs/heads/main.zip)
 
-## С чего начать
+## Start here
 
-| Задача | Открыть |
+| I want to… | Read |
 |---|---|
-| Установить транспорт, настроить сессию и узнать управление | [Игроки и хосты](Players.md) |
-| Сделать первый аддон без сборщика | [От проекта до Steam](First-Addon.md) |
-| Взять проект для конкретной физики | [16 примеров для всех 14 режимов](../Controllers/README.md) |
-| Подобрать кузов, число мест и тип привода | [170 проектов в 20 категориях](Vehicle-Catalog.md) |
-| Поставить свои колёса, включить полёт и курсовые пушки | [Sky Six по шагам](Sky-Six.md) |
-| Подогнать кузов, коллизии, подвеску, материалы и сервис | [Vehicle setup](Vehicle-Setup.md) |
-| Настроить самолёты, вертолёты и другие виды транспорта | [Other vehicle types](Other-Vehicles.md) |
-| Предложить изменения или сообщить об ошибке | [Участие в проекте](../CONTRIBUTING.md) |
+| Install Northline, host a game or learn the controls | [Players and hosts](Players.md) |
+| Make a vehicle and publish it on Steam | [Your first add-on](First-Addon.md) |
+| Choose the right vehicle physics | [16 examples covering all 14 modes](../Controllers/README.md) |
+| Match the body, seats and running gear of an existing vehicle | [170 projects in 20 categories](Vehicle-Catalog.md) |
+| Fit six custom wheels, enable flight and add fixed guns | [Sky Six walkthrough](Sky-Six.md) |
+| Set up a car's body, collision, suspension, materials and service options | [Vehicle setup](Vehicle-Setup.md) |
+| Build a plane, helicopter, motorcycle or another type of vehicle | [Other vehicle types](Other-Vehicles.md) |
+| Report a problem or improve an example | [Contributing](../CONTRIBUTING.md) |
 
-## Справочник
+## Reference
 
-- [Структура префаба и ссылки между объектами](NLWDrive.md#как-читать-префаб)
-- [Масса, тяга, посадочные места и камера](NLWDrive.md#первые-настройки)
-- [Совместимость осей, полёта и пушек](NLWDrive.md#совместимость-оборудования)
-- [Особенности каждого типа](NLWDrive.md#особенности-остальных-типов)
-- [Если что-то не работает](NLWDrive.md#если-что-то-не-работает)
-- [Имена проекта и метаданные](First-Addon.md#свой-идентификатор)
-- [Публикация и обновления](First-Addon.md#выпустить-свой-предмет-в-steam-workshop)
+- [Prefab structure and object links](NLWDrive.md#reading-a-prefab)
+- [Mass, handling, seats and camera](NLWDrive.md#settings-to-adjust-first)
+- [Combining axles, hover flight and guns](NLWDrive.md#equipment-compatibility)
+- [Checks for each drive mode](NLWDrive.md#drive-mode-checklist)
+- [Troubleshooting](NLWDrive.md#troubleshooting)
+- [Project identifiers, paths and metadata](First-Addon.md#give-your-project-a-unique-identity)
+- [Workshop publication and updates](First-Addon.md#publish-on-steam-workshop)
 
-Руководства находятся в том же коммите, что и проекты. Если вы работаете со старой копией, её документация лежит в папке `docs`. Для новых функций проверьте также версию базовой подписки у хоста.
+These guides ship alongside the projects they describe. When using an older checkout, refer to its own `docs` folder. For new features, also check the host's version of the base subscription.

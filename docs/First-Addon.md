@@ -1,51 +1,52 @@
-# Первый аддон Northline
+# Your first Northline add-on
 
-[На главную](../README.md) · [Проекты](../Controllers/README.md) · [Устройство префаба](NLWDrive.md) · [Игрокам](Players.md)
+[Home](../README.md) · [Examples](../Controllers/README.md) · [Controller settings](NLWDrive.md) · [Players and hosts](Players.md)
 
 ## Quick start
 
-1. Subscribe to [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766). Extract this repository outside the game's add-ons directory. Copy one **whole folder** from [Controllers](../Controllers/README.md) or the [vehicle catalog](Vehicle-Catalog.md) to a separate working directory.
-2. Open that project's `.sbproj` in the s&box editor. Edit the prefab as JSON. For [Car](../Controllers/Car/) try changing `TankCapacity` from 72 to 90. Keep the vehicle links, component names and 64-bit masks intact. If the editor cannot resolve the base types, avoid saving the prefab from the Inspector.
-3. Test the item alongside Northline in Sandbox. Open **Q → Northline**. Check handling, seats, exits and equipment. See [car fitting](Vehicle-Setup.md) and [other vehicles](Other-Vehicles.md).
-4. Before release, give your copy a unique project ID, paths, asset GUIDs, preset name and icon. Update `Resources` and the registration. Create your own Steam item. Add Northline Vehicles **3856802766** under **Required Items**, then verify both subscriptions on a clean client. Preserve your own Workshop ID and GUIDs on updates.
+1. Subscribe to [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766). Extract the [Dev Kit ZIP](https://github.com/dispersivia-oss/northline-devkit/archive/refs/heads/main.zip) outside the game's add-ons directory.
+2. Copy one **whole project folder** from [Controllers](../Controllers/README.md) or the [vehicle catalog](Vehicle-Catalog.md) into a separate working directory. Start with [Car](../Controllers/Car/) for this tutorial.
+3. Open the copied `.sbproj` in the s&box editor and edit the `.sent` and `.prefab` in a text editor. You do not need Java, Node.js, npm or an external build tool.
+4. Start Sandbox with both the base and your item enabled. Spawn a new vehicle under **Q → Northline**. Check handling, seats, exits and equipment.
+5. [Give the project its own identity](#give-your-project-a-unique-identity), install your artwork and [publish it as your own Workshop item](#publish-on-steam-workshop).
 
-## Первая машина без сборщика
+## Change the fuel tank on a car
 
-Нужны редактор s&box, текстовый редактор и [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766). Java, Node.js и npm не нужны. Распакуйте [ZIP](https://github.com/dispersivia-oss/northline-devkit/archive/refs/heads/main.zip) отдельно от папки аддонов. Скопируйте [Controllers/Car](../Controllers/Car/) целиком в новую рабочую папку. Для другого транспорта выберите [свой тип](../Controllers/README.md) или [модель](Vehicle-Catalog.md).
+The Car project includes a spawn registration, a prefab, a temporary icon and their metadata. Northline supplies the vehicle code. The prefab gives the controller its settings, collision geometry, seat locations and links to moving parts.
 
-В `Car` уже есть проект, регистрация, префаб, тестовая иконка и метаданные. Все примеры используют один контроллер `NLWDrive` из Northline. Каждый подтип получает нужные точки посадки, коллизии и привязки деталей из префаба. Никаких дополнительных скриптов устанавливать не нужно.
-
-| Открыть | Что поменять для первой проверки |
+| Open in your copy | First edit |
 |---|---|
-| [nlw_studio__aster64.sbproj](../Controllers/Car/nlw_studio__aster64.sbproj) | Откройте проект в s&box. Оставьте тип `addon` и родителя `facepunch.sandbox`. |
-| [aster64.sent](../Controllers/Car/Assets/registrations/nlw_addons/studio/aster64.sent) | Задайте собственные `Title` и `Description`. Оставьте исходный `Category`. |
-| [aster64.prefab](../Controllers/Car/Assets/vehicles/nlw_addons/studio/aster64.prefab) | Найдите `"__type": "NLWDrive"`, затем `Handling` и `TankCapacity`. Поменяйте 72 на 90. В `NorthlineService.CarTitle` повторите название из `.sent`. |
+| [nlw_studio__aster64.sbproj](../Controllers/Car/nlw_studio__aster64.sbproj) | Open this file in the s&box editor. Keep the project type `addon` and parent `facepunch.sandbox`. |
+| [aster64.sent](../Controllers/Car/Assets/registrations/nlw_addons/studio/aster64.sent) | Set your own `Title` and `Description`. Keep the existing `Category` for the first test. |
+| [aster64.prefab](../Controllers/Car/Assets/vehicles/nlw_addons/studio/aster64.prefab) | Find `"__type": "NLWDrive"` and its `Handling` object. Change `TankCapacity` from `72` to `90`. Copy the title from the registration to `NorthlineService.CarTitle`. |
 
-Редактируйте JSON в UTF-8 без комментариев и запятых после последнего элемента. Используйте точку для дробей. Сохраняйте большие целые числа масок без округления. Проект дополнения не содержит самостоятельной сцены. Если типы или модели из подписки в отдельном редакторе недоступны, не сохраняйте префаб с пропавшими компонентами. Редактируйте файл как текст.
+Save the JSON as UTF-8. Use a decimal point for fractions and omit comments and trailing commas. Preserve all digits in large bodygroup masks. Some JSON formatters round 64-bit integers.
 
-Для проверки поведения запустите Sandbox с включённым Northline и своим дополнением. Если локальный проект недоступен в списке аддонов, используйте собственный тестовый предмет с ограниченной видимостью и обе подписки. Создайте **новую** машину в **Q → Northline** или **Q → Сущности → Транспорт**, сядьте через **E** и проверьте бак, поездку, камеры и выход. Для прицепа проверьте сцепку с подходящим тягачом.
+An add-on runs inside Sandbox and has no startup scene of its own. If the editor cannot resolve a component or model from the base subscription, keep editing the JSON as text. Saving an incomplete prefab in the Inspector can discard missing components.
 
-## Свой идентификатор
+Start a Sandbox session with the host running both items. If the local add-on is unavailable in the list, use your own test item with limited visibility and subscribe to it alongside the base. Spawn a **new** car from **Q → Northline** or **Q → Entities → Vehicles**. Press **E** to enter. Check the 90-litre tank, drive, switch cameras and get out. For a trailer, test coupling to a compatible tow vehicle instead.
 
-Пример переименования `studio__aster64` в `orion__comet`. Выполняйте это **до первой публикации**, в копии проекта при закрытом редакторе. Сначала сохраните резервную копию. Для проектов из каталога исходный префикс — `sample`.
+## Give your project a unique identity
 
-| Где | Было | Стало |
+This example changes `studio__aster64` to `orion__comet`. Make a backup, close the editor and rename your copy **before the first public release**. Projects in the catalog use `sample` as the original author prefix. Use the actual names from the project you copied.
+
+| Location | Original | Your copy |
 |---|---|---|
-| Имя файла проекта и его поле `Ident` без расширения | `nlw_studio__aster64` | `nlw_orion__comet` |
-| Путь под `Assets/registrations/` | `nlw_addons/studio/aster64.sent` | `nlw_addons/orion/comet.sent` |
-| Пути под `Assets/vehicles/` | `nlw_addons/studio/aster64.prefab` и `.png` | `nlw_addons/orion/comet.prefab` и `.png` |
-| `RootObject.Name` и, если есть, `NorthlineService.PresetModel` | `studio__aster64` | `orion__comet` |
-| Собственные модели под `Assets/` | Папки может ещё не быть | `models/nlw_addons/orion/comet/` |
+| Project filename and `Ident`, without the extension | `nlw_studio__aster64` | `nlw_orion__comet` |
+| Path under `Assets/registrations/` | `nlw_addons/studio/aster64.sent` | `nlw_addons/orion/comet.sent` |
+| Paths under `Assets/vehicles/` | `nlw_addons/studio/aster64.prefab` and `.png` | `nlw_addons/orion/comet.prefab` and `.png` |
+| `RootObject.Name` and, where present, `NorthlineService.PresetModel` | `studio__aster64` | `orion__comet` |
+| Your model folder under `Assets/` | May be absent | `models/nlw_addons/orion/comet/` |
 
-- В `.sbproj` измените `Title` и все вхождения `nlw_addons/studio/aster64` в `Resources`. Повторите замену в `Prefab` и `LocalIcon` регистрации и в путях **своих** ресурсов в префабе. Ссылки на общие файлы `models/nlw_catalog/` и `sounds/nlw/` оставляйте до замены соответствующей детали.
-- Выберите для автора и модели по 3–20 строчных латинских букв, цифр или одиночных подчёркиваний. Начинайте с буквы. Два подчёркивания разделяют автора и модель. Название в меню задаётся отдельно. Замените демонстрационную PNG-иконку своей.
-- Для нового предмета выдайте каждой из трёх копий ресурсов собственный GUID. Переименуйте парные `.meta` вместе с файлами и замените в каждом `guid` отдельным новым UUID. В Windows его можно получить встроенной командой PowerShell `New-Guid`. Повторите три раза. Внутренние ссылки `__guid`, `go` и `component_id` в префабе оставьте согласованными. Для следующей версии своего предмета сохраняйте метаданные.
-- Добавьте модели, материалы и звуки в свои папки. В `Resources` перечислите файлы, которые используются по строковому пути, включая PNG и ресурсы из вложенных папок. Проверьте в редакторе скомпилированные модели, материалы и звуки. [Подробнее о кузове, подвеске и местах](Vehicle-Setup.md).
+- Choose author and vehicle IDs of 3–20 lowercase Latin letters, digits or single underscores. Begin with a letter and end with a letter or digit. The two underscores between the IDs form the project key. The display name is independent of that key.
+- Update `Title` in the project file. Replace every `nlw_addons/studio/aster64` in `Resources` with `nlw_addons/orion/comet`. Update `Prefab` and `LocalIcon` in the registration. Update paths to your own assets in the prefab. Keep references to shared assets under `models/nlw_catalog/` and `sounds/nlw/` until you replace each part.
+- Replace the temporary PNG with your own icon. Rename the three matching `.meta` files alongside the assets. For a new item, generate **three different UUIDs**, one for each file's `guid`. On Windows, run `New-Guid` in PowerShell once per file. Keep internal `__guid`, `go` and `component_id` references consistent. Preserve your new metadata on subsequent updates.
+- Put models, materials and sounds in your own folders. List assets loaded by path in `Resources`, including raw PNGs and any files in nested folders. Check the compiled models, materials and sounds in the editor. See [Fitting a car](Vehicle-Setup.md) or [Building other vehicle types](Other-Vehicles.md).
 
-## Выпустить свой предмет в Steam Workshop
+## Publish on Steam Workshop
 
-1. В редакторе откройте только свой проект. В **Publish → Files** проверьте регистрацию, префаб, PNG и все собственные ресурсы. Исключите скрипты и копии базового аддона, кэш и чужие проекты. Сохраните сведения об авторах.
-2. Создайте новый предмет Sandbox. Для первой проверки ограничьте видимость. Сохраните полученный Workshop ID своего предмета. Номер `3856802766` принадлежит базовой подписке и используется только как зависимость.
-3. На странице своего предмета в Steam откройте **Add/Remove Required Items** и добавьте [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766). В описании укажите управление, необходимые дополнения и требуемые возможности версии базы.
-4. На клиенте без локальных исходников проверьте загрузку с двумя подписками. Проверьте спавн и удаление, повторное создание, физику, посадку и выход. Проверьте синхронизацию с другим игроком, работу оборудования и сохранение пресетов, если они есть. После проверки выберите желаемую видимость.
-5. Обновляйте тот же предмет из своей рабочей папки. Сохраняйте его ID, пути, `.meta` и ключ пресетов. Для установки новой версии Dev Kit достаточно сравнить изменившийся пример со своей копией.
+1. Open just your add-on project. In **Publish → Files**, check for the registration, prefab, PNGs and all your compiled assets. Leave out temporary files, other projects and copies of the Northline base scripts and assets. Keep the license and credits.
+2. Create a new Sandbox Workshop item. Start with limited visibility for testing. Save the ID Steam assigns to your item. The ID `3856802766` belongs to the Northline dependency. Never assign it to your project.
+3. On your item's Steam page, open **Add/Remove Required Items** and add [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766). Explain the controls and any required controller features in your description.
+4. On a client without local sources, enable both subscriptions. Spawn, remove and respawn the vehicle. Check collision, seats, exits and all equipment. Test movement and passenger views with another player. Save and reload a preset where supported. Once testing is complete, choose the intended visibility.
+5. Publish updates to the same Workshop item from your working copy. Preserve the ID, asset paths, `.meta` files and preset key. Compare updated Dev Kit examples with your files before bringing changes across.

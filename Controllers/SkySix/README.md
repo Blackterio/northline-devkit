@@ -1,19 +1,19 @@
-# Northline · Летающий грузовик
+# Northline · Flying truck
 
-[Проект](nlw_studio__skysix.sbproj) · [Настройки NLWDrive](Assets/vehicles/nlw_addons/studio/skysix.prefab#L63) · [Карточка в меню](Assets/registrations/nlw_addons/studio/skysix.sent)
+[Project](nlw_studio__skysix.sbproj) · [NLWDrive settings](Assets/vehicles/nlw_addons/studio/skysix.prefab#L63) · [Spawn card](Assets/registrations/nlw_addons/studio/skysix.sent)
 
-Скопируйте папку SkySix целиком. Откройте `nlw_studio__skysix.sbproj` в редакторе s&box. Для работы в Sandbox хост включает ваш проект вместе с [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766).
+Copy the entire SkySix folder. Open `nlw_studio__skysix.sbproj` in the s&box editor. The host enables this project and [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766) together in Sandbox.
 
-**Режим** `Road` · **Мест** 2
+**Drive mode** `Road` · **Seats** 2
 
-## Что настроить
+## What to edit
 
 [`TrailingAxle`](Assets/vehicles/nlw_addons/studio/skysix.prefab#L396) · [`HoverEnabled`](Assets/vehicles/nlw_addons/studio/skysix.prefab#L399) · [`Jets`](Assets/vehicles/nlw_addons/studio/skysix.prefab#L400) · [`FoldHoverWheels`](Assets/vehicles/nlw_addons/studio/skysix.prefab#L404) · [`Armament`](Assets/vehicles/nlw_addons/studio/skysix.prefab#L405) · [`Guns`](Assets/vehicles/nlw_addons/studio/skysix.prefab#L406) · [`Barrel`](Assets/vehicles/nlw_addons/studio/skysix.prefab#L410)
 
-Оставьте четыре основные ступицы и расстояние 57 дюймов между задними осями. Подгоните точки тяги и обе пушки. Требуется обновление Northline с полётом и пушками на Road.
+Keep four main hubs and a 57-inch gap between the rear axles. Align the jets and twin guns. This example needs a Northline release with hover flight and fixed guns on Road vehicles.
 
-## Проверка
+## Test in Sandbox
 
-Проверьте движение на трёх осях, затем удерживайте H. Наберите высоту пробелом, проверьте ЛКМ и приземлитесь.
+Check all three axles, then hold H. Climb with Space, test the left mouse button in a clear area, descend and land.
 
-Перед публикацией замените идентификаторы проекта, пути, метаданные и тестовую иконку. [Пошаговое руководство](https://github.com/dispersivia-oss/northline-devkit/blob/main/docs/Sky-Six.md).
+Before publishing, change the project identifiers, paths, metadata and placeholder icon. See the [step-by-step guide](https://github.com/dispersivia-oss/northline-devkit/blob/main/docs/Sky-Six.md).

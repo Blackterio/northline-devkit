@@ -1,19 +1,19 @@
-# Northline · Реактивный ранец
+# Northline · Jetpack
 
-[Проект](nlw_studio__jetpack.sbproj) · [Настройки NLWDrive](Assets/vehicles/nlw_addons/studio/jetpack.prefab#L133) · [Карточка в меню](Assets/registrations/nlw_addons/studio/jetpack.sent)
+[Project](nlw_studio__jetpack.sbproj) · [NLWDrive settings](Assets/vehicles/nlw_addons/studio/jetpack.prefab#L133) · [Spawn card](Assets/registrations/nlw_addons/studio/jetpack.sent)
 
-Скопируйте папку Jetpack целиком. Откройте `nlw_studio__jetpack.sbproj` в редакторе s&box. Для работы в Sandbox хост включает ваш проект вместе с [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766).
+Copy the entire Jetpack folder. Open `nlw_studio__jetpack.sbproj` in the s&box editor. The host enables this project and [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766) together in Sandbox.
 
-**Режим** `Pack` · **Мест** 1
+**Drive mode** `Pack` · **Seats** 1
 
-## Что настроить
+## What to edit
 
 [`Rotor`](Assets/vehicles/nlw_addons/studio/jetpack.prefab#L160) · [`Tail`](Assets/vehicles/nlw_addons/studio/jetpack.prefab#L164) · [`Response`](Assets/vehicles/nlw_addons/studio/jetpack.prefab#L141) · [`Speed`](Assets/vehicles/nlw_addons/studio/jetpack.prefab#L140) · [`DriverSeat`](Assets/vehicles/nlw_addons/studio/jetpack.prefab#L171)
 
-Подгоните место пилота и точки тяги относительно спины персонажа. Проверьте зазор между ногами и установкой.
+Fit the pilot seat and thrust points to the character's back. Check clearance around the legs.
 
-## Проверка
+## Test in Sandbox
 
-Взлетите на W, проверьте боковое смещение и торможение пробелом. Приземлитесь и выйдите.
+Use W to climb, move sideways and brake with Space. Land and dismount.
 
-Перед публикацией замените идентификаторы проекта, пути, метаданные и тестовую иконку. [Пошаговое руководство](https://github.com/dispersivia-oss/northline-devkit/blob/main/docs/First-Addon.md).
+Before publishing, change the project identifiers, paths, metadata and placeholder icon. See the [step-by-step guide](https://github.com/dispersivia-oss/northline-devkit/blob/main/docs/First-Addon.md).

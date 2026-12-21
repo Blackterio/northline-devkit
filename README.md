@@ -1,34 +1,35 @@
 # Northline Vehicles
 
-[**Steam Workshop**](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766) · [**Download ZIP**](https://github.com/dispersivia-oss/northline-devkit/archive/refs/heads/main.zip) · [**Documentation**](docs/README.md) · [**Report an issue**](https://github.com/dispersivia-oss/northline-devkit/issues/new/choose)
+[Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766) · [Download the Dev Kit](https://github.com/dispersivia-oss/northline-devkit/archive/refs/heads/main.zip) · [Documentation](docs/README.md) · [Report an issue](https://github.com/dispersivia-oss/northline-devkit/issues/new/choose)
 
-Build and publish a vehicle for **Sandbox in s&box**. Copy one complete project from [Controllers](Controllers/README.md), open its `.sbproj` in the s&box editor and edit the `.prefab` and `.sent` as text. No external build tools are required. The host enables [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766) and your item together. Northline provides the shared controller, models and sounds.
+Build and publish your own vehicle for **Sandbox in s&box**. Each example is a complete project with a spawn card, a prefab and an icon. Edit the files directly in a text editor. Northline supplies the shared `NLWDrive` controller, models and sounds through Steam Workshop. You only need the s&box editor and a text editor to get started.
 
-[**English quick start**](docs/First-Addon.md#quick-start) · [**Vehicle setup**](docs/Vehicle-Setup.md) · [**Other vehicle types**](docs/Other-Vehicles.md) · [**How to contribute**](CONTRIBUTING.md)
+**Here to play?** Subscribe to [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766) and any vehicles you want to use. The host enables those items together. See [installation and controls](docs/Players.md).
 
-## Создать свой транспорт
+## Make your first vehicle
 
-1. Подпишитесь на [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766). [Скачайте архив](https://github.com/dispersivia-oss/northline-devkit/archive/refs/heads/main.zip) и распакуйте вне папки игровых аддонов.
-2. Скопируйте **одну папку проекта целиком**, например [Controllers/Car](Controllers/Car/). Откройте `nlw_studio__aster64.sbproj` в редакторе s&box. Для первой правки найдите `TankCapacity` в [префабе](Controllers/Car/Assets/vehicles/nlw_addons/studio/aster64.prefab) и замените `72` на `90`.
-3. Включите оба аддона в Sandbox. Создайте машину через **Q → Northline**. Для публикации задайте свои идентификаторы, модель и иконку, затем добавьте Northline Vehicles в обязательные предметы.
+1. Download the [ZIP](https://github.com/dispersivia-oss/northline-devkit/archive/refs/heads/main.zip) and extract it outside your game's add-ons folder. Copy one complete project, such as [Controllers/Car](Controllers/Car/), into its own working directory.
+2. Open `nlw_studio__aster64.sbproj` in the s&box editor. In a text editor, change `TankCapacity` from `72` to `90` in the [car prefab](Controllers/Car/Assets/vehicles/nlw_addons/studio/aster64.prefab).
+3. Start Sandbox with both items enabled. Spawn a new car from **Q → Northline** and check its fuel capacity.
+4. Give your copy a unique identity, fit your model and publish it as your own Workshop item. Add Northline Vehicles to **Required Items**.
 
-**[Первый аддон от копирования до Steam](docs/First-Addon.md)** · **[Все настройки NLWDrive](docs/NLWDrive.md)** · **[Игрокам и хостам](docs/Players.md)**
+[First add-on tutorial](docs/First-Addon.md) · [Controller settings](docs/NLWDrive.md) · [Fitting a car](docs/Vehicle-Setup.md) · [Building other vehicle types](docs/Other-Vehicles.md)
 
-## Примеры контроллеров
+## Choose a starting project
 
-В [Controllers](Controllers/README.md) лежат 16 проектов для всех 14 режимов `NLWDrive`. В [каталоге](docs/Vehicle-Catalog.md) можно выбрать ещё 170 проектов по 20 категориям. Каждый проект содержит свои настройки и ссылки на общий контроллер из подписки.
+[Controllers](Controllers/README.md) contains 16 examples covering all 14 drive modes. For a closer match to your model, browse [170 vehicle projects in 20 categories](docs/Vehicle-Catalog.md). Choose a vehicle with the right physics, seat layout and moving parts before replacing the artwork.
 
-| Что собрать | Открыть проект |
+| Vehicle | Example projects |
 |---|---|
-| Автомобиль, мотоцикл, квадроцикл | [Car](Controllers/Car/) · [Motorcycle](Controllers/Motorcycle/) · [ATV](Controllers/ATV/) |
-| Тягач и прицеп | [Tractor](Controllers/Tractor/) · [Trailer](Controllers/Trailer/) |
-| Летающий автомобиль, ракетный ускоритель | [Hovercar](Controllers/Hovercar/) · [Rocket](Controllers/Rocket/) |
-| Вертолёт, самолёт, дирижабль, ранец, летающий байк | [Helicopter](Controllers/Helicopter/) · [Plane](Controllers/Plane/) · [Airship](Controllers/Airship/) · [Jetpack](Controllers/Jetpack/) · [Hoverbike](Controllers/Hoverbike/) |
-| Водный транспорт, пожарная машина, танк | [Watercraft](Controllers/Watercraft/) · [FireEngine](Controllers/FireEngine/) · [Tank](Controllers/Tank/) |
-| Грузовик с шестью колёсами, полётом и пушками | [SkySix](Controllers/SkySix/) · [Разбор по шагам](docs/Sky-Six.md) |
+| Car, motorcycle or quad | [Car](Controllers/Car/) · [Motorcycle](Controllers/Motorcycle/) · [ATV](Controllers/ATV/) |
+| Tractor unit or trailer | [Tractor](Controllers/Tractor/) · [Trailer](Controllers/Trailer/) |
+| Flying car or rocket booster | [Hovercar](Controllers/Hovercar/) · [Rocket](Controllers/Rocket/) |
+| Aircraft and personal flight | [Helicopter](Controllers/Helicopter/) · [Plane](Controllers/Plane/) · [Airship](Controllers/Airship/) · [Jetpack](Controllers/Jetpack/) · [Hoverbike](Controllers/Hoverbike/) |
+| Watercraft, fire engine or tank | [Watercraft](Controllers/Watercraft/) · [FireEngine](Controllers/FireEngine/) · [Tank](Controllers/Tank/) |
+| Six wheels, hover flight and twin guns | [Sky Six](Controllers/SkySix/) · [Step-by-step build](docs/Sky-Six.md) |
 
-**Совместимость.** Для полёта и пушек на обычном шасси, отдельных моделей третьей оси и общих карт окраски требуется версия Northline Vehicles с поддержкой `HoverEnabled`, `TrailingWheelModels`, курсовых пушек и `AtlasKey`. Предыдущие версии могут пропустить эти поля. Обновление этого репозитория не обновляет подписку Steam.
+**Compatibility.** Sky Six requires a version of Northline Vehicles that supports `HoverEnabled`, `TrailingWheelModels` and fixed guns on road vehicles. Shared weather maps use `AtlasKey`. Older versions can ignore these settings. Update the base subscription and restart Sandbox after installing a controller update. Downloading this repository only updates the examples.
 
-## Участие в проекте
+## Publishing and contributions
 
-Выпускайте свои аддоны самостоятельно. Предложения и исправления примеров принимаются через [Issues](https://github.com/dispersivia-oss/northline-devkit/issues) и [Pull Requests](CONTRIBUTING.md). Сохраняйте [лицензию и сведения об авторах](LICENSE). Используйте графику и звук, на распространение которых у вас есть права.
+You can publish your vehicles independently. To improve the examples or guides, see [Contributing](CONTRIBUTING.md). Keep the [license and credits](LICENSE) with your work and use artwork and sounds you have permission to distribute.

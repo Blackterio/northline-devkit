@@ -1,11 +1,11 @@
-## Что изменилось и зачем?
+## What changed and why?
 
-## Затронутые проекты
+## Affected projects
 
-## Что проверено?
+## Verification
 
-- [ ] Ссылки, идентификаторы и настройки
-- [ ] Запуск с Northline Vehicles в Sandbox или указаны ограничения проверки
-- [ ] Права на ресурсы, отсутствие кэша и данных публикации
+- [ ] Checked links, identifiers and settings
+- [ ] Tested with Northline Vehicles in Sandbox or explained the test limitations
+- [ ] Checked asset permissions and excluded caches and publication metadata
 
-## Какие проверки остались?
+## What still needs testing?

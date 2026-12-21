@@ -1,19 +1,19 @@
-# Northline · Автомобиль с ускорителем
+# Northline · Rocket car
 
-[Проект](nlw_studio__rocket.sbproj) · [Настройки NLWDrive](Assets/vehicles/nlw_addons/studio/rocket.prefab#L63) · [Карточка в меню](Assets/registrations/nlw_addons/studio/rocket.sent)
+[Project](nlw_studio__rocket.sbproj) · [NLWDrive settings](Assets/vehicles/nlw_addons/studio/rocket.prefab#L63) · [Spawn card](Assets/registrations/nlw_addons/studio/rocket.sent)
 
-Скопируйте папку Rocket целиком. Откройте `nlw_studio__rocket.sbproj` в редакторе s&box. Для работы в Sandbox хост включает ваш проект вместе с [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766).
+Copy the entire Rocket folder. Open `nlw_studio__rocket.sbproj` in the s&box editor. The host enables this project and [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766) together in Sandbox.
 
-**Режим** `Rocket` · **Мест** 2
+**Drive mode** `Rocket` · **Seats** 2
 
-## Что настроить
+## What to edit
 
 [`Jets`](Assets/vehicles/nlw_addons/studio/rocket.prefab#L230) · [`Speed`](Assets/vehicles/nlw_addons/studio/rocket.prefab#L69) · [`Handling`](Assets/vehicles/nlw_addons/studio/rocket.prefab#L121) · [`Wheels`](Assets/vehicles/nlw_addons/studio/rocket.prefab#L94)
 
-Поместите точку тяги у выходного сопла. Сохраните дорожные контакты и трансмиссию.
+Position the thrust point at the nozzle exit. Keep the transmission and tire contacts.
 
-## Проверка
+## Test in Sandbox
 
-На прямой удерживайте Alt. Проверьте ускорение, исчерпание заряда и восстановление.
+Hold Alt on a straight road. Check acceleration, charge depletion and recovery.
 
-Перед публикацией замените идентификаторы проекта, пути, метаданные и тестовую иконку. [Пошаговое руководство](https://github.com/dispersivia-oss/northline-devkit/blob/main/docs/First-Addon.md).
+Before publishing, change the project identifiers, paths, metadata and placeholder icon. See the [step-by-step guide](https://github.com/dispersivia-oss/northline-devkit/blob/main/docs/First-Addon.md).

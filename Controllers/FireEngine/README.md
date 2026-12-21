@@ -1,19 +1,19 @@
-# Northline · Пожарная машина
+# Northline · Fire engine
 
-[Проект](nlw_studio__fireengine.sbproj) · [Настройки NLWDrive](Assets/vehicles/nlw_addons/studio/fireengine.prefab#L63) · [Карточка в меню](Assets/registrations/nlw_addons/studio/fireengine.sent)
+[Project](nlw_studio__fireengine.sbproj) · [NLWDrive settings](Assets/vehicles/nlw_addons/studio/fireengine.prefab#L63) · [Spawn card](Assets/registrations/nlw_addons/studio/fireengine.sent)
 
-Скопируйте папку FireEngine целиком. Откройте `nlw_studio__fireengine.sbproj` в редакторе s&box. Для работы в Sandbox хост включает ваш проект вместе с [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766).
+Copy the entire FireEngine folder. Open `nlw_studio__fireengine.sbproj` in the s&box editor. The host enables this project and [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766) together in Sandbox.
 
-**Режим** `Fire` · **Мест** 1
+**Drive mode** `Fire` · **Seats** 1
 
-## Что настроить
+## What to edit
 
 [`Turret`](Assets/vehicles/nlw_addons/studio/fireengine.prefab#L297) · [`Cannon`](Assets/vehicles/nlw_addons/studio/fireengine.prefab#L301) · [`Armament`](Assets/vehicles/nlw_addons/studio/fireengine.prefab#L294) · [`Mount`](Assets/vehicles/nlw_addons/studio/fireengine.prefab#L295)
 
-Задайте шарнир поворота лафета и отдельную ось наклона ствола. Сохраните Armament со значением 4.
+Set the horizontal swivel and the separate elevation pivot of the water cannon. Keep Armament at 4.
 
-## Проверка
+## Test in Sandbox
 
-Поверните лафет мышью и проверьте ЛКМ. Струя должна выходить из ствола при разных углах.
+Aim with the mouse and press the left mouse button. Check that the stream starts at the nozzle at different angles.
 
-Перед публикацией замените идентификаторы проекта, пути, метаданные и тестовую иконку. [Пошаговое руководство](https://github.com/dispersivia-oss/northline-devkit/blob/main/docs/First-Addon.md).
+Before publishing, change the project identifiers, paths, metadata and placeholder icon. See the [step-by-step guide](https://github.com/dispersivia-oss/northline-devkit/blob/main/docs/First-Addon.md).

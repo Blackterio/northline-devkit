@@ -1,23 +1,23 @@
 ---
-name: "Bug report / Ошибка"
+name: "Bug report"
 about: "Report a reproducible vehicle, sample or documentation problem"
 title: "[Bug] "
 ---
 
-## Что произошло и какого результата вы ожидали?
+## What happened and what did you expect?
 
-## Как повторить?
+## Steps to reproduce
 
-1. Как запустили игру и какой проект выбрали?
-2. Что сделали после появления транспорта?
-3. Когда проявилась ошибка?
+1. How did you start the game and which project did you choose?
+2. What did you do after spawning the vehicle?
+3. When did the problem appear?
 
-## Где проверяли?
+## Test environment
 
-- Папка примера или ссылка на предмет
-- Версия s&box, дата обновления Northline и версия примеров
-- Хост, клиент или одиночная игра
-- Активные дополнения и карта
-- Повторяется ли на исходном примере
+- Example folder or Workshop item link
+- s&box version, Northline update date and Dev Kit version
+- Host, client or single-player session
+- Active add-ons and map
+- Whether the unchanged example reproduces the problem
 
-Приложите только относящиеся к проблеме сообщения консоли без личных данных.
+Include only relevant console messages. Remove personal information before posting.

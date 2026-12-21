@@ -1,19 +1,19 @@
-# Northline · Танк
+# Northline · Tank
 
-[Проект](nlw_studio__tank.sbproj) · [Настройки NLWDrive](Assets/vehicles/nlw_addons/studio/tank.prefab#L91) · [Карточка в меню](Assets/registrations/nlw_addons/studio/tank.sent)
+[Project](nlw_studio__tank.sbproj) · [NLWDrive settings](Assets/vehicles/nlw_addons/studio/tank.prefab#L91) · [Spawn card](Assets/registrations/nlw_addons/studio/tank.sent)
 
-Скопируйте папку Tank целиком. Откройте `nlw_studio__tank.sbproj` в редакторе s&box. Для работы в Sandbox хост включает ваш проект вместе с [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766).
+Copy the entire Tank folder. Open `nlw_studio__tank.sbproj` in the s&box editor. The host enables this project and [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766) together in Sandbox.
 
-**Режим** `Tank` · **Мест** 1
+**Drive mode** `Tank` · **Seats** 1
 
-## Что настроить
+## What to edit
 
 [`Wheels`](Assets/vehicles/nlw_addons/studio/tank.prefab#L107) · [`Hubs`](Assets/vehicles/nlw_addons/studio/tank.prefab#L208) · [`Turret`](Assets/vehicles/nlw_addons/studio/tank.prefab#L195) · [`Cannon`](Assets/vehicles/nlw_addons/studio/tank.prefab#L199) · [`MachineGun`](Assets/vehicles/nlw_addons/studio/tank.prefab#L203)
 
-Сохраните десять катков и десять точек опоры. Совместите оси башни, пушки и верхнего пулемёта.
+Keep ten road wheels and ten contact points. Align the axes of the turret, cannon and upper machine gun.
 
-## Проверка
+## Test in Sandbox
 
-Развернитесь на месте. Проверьте поворот башни, обе точки стрельбы и перезарядку.
+Turn in place. Check turret rotation, both firing positions and reload timing.
 
-Перед публикацией замените идентификаторы проекта, пути, метаданные и тестовую иконку. [Пошаговое руководство](https://github.com/dispersivia-oss/northline-devkit/blob/main/docs/First-Addon.md).
+Before publishing, change the project identifiers, paths, metadata and placeholder icon. See the [step-by-step guide](https://github.com/dispersivia-oss/northline-devkit/blob/main/docs/First-Addon.md).

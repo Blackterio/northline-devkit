@@ -1,19 +1,19 @@
-# Northline · Седельный тягач
+# Northline · Tractor unit
 
-[Проект](nlw_studio__tractor.sbproj) · [Настройки NLWDrive](Assets/vehicles/nlw_addons/studio/tractor.prefab#L55) · [Карточка в меню](Assets/registrations/nlw_addons/studio/tractor.sent)
+[Project](nlw_studio__tractor.sbproj) · [NLWDrive settings](Assets/vehicles/nlw_addons/studio/tractor.prefab#L55) · [Spawn card](Assets/registrations/nlw_addons/studio/tractor.sent)
 
-Скопируйте папку Tractor целиком. Откройте `nlw_studio__tractor.sbproj` в редакторе s&box. Для работы в Sandbox хост включает ваш проект вместе с [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766).
+Copy the entire Tractor folder. Open `nlw_studio__tractor.sbproj` in the s&box editor. The host enables this project and [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766) together in Sandbox.
 
-**Режим** `Road` · **Мест** 2
+**Drive mode** `Road` · **Seats** 2
 
-## Что настроить
+## What to edit
 
 [`FifthWheel`](Assets/vehicles/nlw_addons/studio/tractor.prefab#L338) · [`Saddle`](Assets/vehicles/nlw_addons/studio/tractor.prefab#L339) · [`TrailingAxle`](Assets/vehicles/nlw_addons/studio/tractor.prefab#L340) · [`RearSocket`](Assets/vehicles/nlw_addons/studio/tractor.prefab#L336)
 
-Сохраните седло и смещение третьей оси 59,8 дюйма. Подгоните положение Saddle под шкворень платформы.
+Keep the fifth wheel and the 59.8-inch gap between rear axles. Align Saddle with the platform's kingpin.
 
-## Проверка
+## Test in Sandbox
 
-Возьмите полуприцеп nlw_deck из Catalog/Trailers. Подведите седло под шкворень, нажмите R, сдайте назад и удерживайте R для разъединения.
+Use the nlw_deck semitrailer from Catalog/Trailers. Reverse the fifth wheel under the kingpin, press R to couple, test reversing and hold R to release.
 
-Перед публикацией замените идентификаторы проекта, пути, метаданные и тестовую иконку. [Пошаговое руководство](https://github.com/dispersivia-oss/northline-devkit/blob/main/docs/First-Addon.md).
+Before publishing, change the project identifiers, paths, metadata and placeholder icon. See the [step-by-step guide](https://github.com/dispersivia-oss/northline-devkit/blob/main/docs/First-Addon.md).

@@ -1,19 +1,19 @@
-# Northline · Малый прицеп
+# Northline · Small trailer
 
-[Проект](nlw_studio__trailer.sbproj) · [Настройки NLWDrive](Assets/vehicles/nlw_addons/studio/trailer.prefab#L317) · [Карточка в меню](Assets/registrations/nlw_addons/studio/trailer.sent)
+[Project](nlw_studio__trailer.sbproj) · [NLWDrive settings](Assets/vehicles/nlw_addons/studio/trailer.prefab#L317) · [Spawn card](Assets/registrations/nlw_addons/studio/trailer.sent)
 
-Скопируйте папку Trailer целиком. Откройте `nlw_studio__trailer.sbproj` в редакторе s&box. Для работы в Sandbox хост включает ваш проект вместе с [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766).
+Copy the entire Trailer folder. Open `nlw_studio__trailer.sbproj` in the s&box editor. The host enables this project and [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766) together in Sandbox.
 
-**Режим** `Trailer` · **Мест** 0
+**Drive mode** `Trailer` · **Seats** 0
 
-## Что настроить
+## What to edit
 
 [`Hitch`](Assets/vehicles/nlw_addons/studio/trailer.prefab#L360) · [`Wheels`](Assets/vehicles/nlw_addons/studio/trailer.prefab#L333) · [`WheelRadii`](Assets/vehicles/nlw_addons/studio/trailer.prefab#L343) · [`Shell`](Assets/vehicles/nlw_addons/studio/trailer.prefab#L355)
 
-Расположите Hitch в центре дышла. Оставьте прицеп без сидений и двигателя.
+Place Hitch at the center of the drawbar. Keep the trailer free of seats and engine components.
 
-## Проверка
+## Test in Sandbox
 
-Установите фаркоп на автомобиль в сервисе. Совместите шар с дышлом, нажмите R и проверьте поворот. Для седла тягача используйте nlw_deck.
+Fit a tow ball to a car in the service bay. Align it with the drawbar, press R and test cornering. For a tractor with a fifth wheel, use nlw_deck.
 
-Перед публикацией замените идентификаторы проекта, пути, метаданные и тестовую иконку. [Пошаговое руководство](https://github.com/dispersivia-oss/northline-devkit/blob/main/docs/First-Addon.md).
+Before publishing, change the project identifiers, paths, metadata and placeholder icon. See the [step-by-step guide](https://github.com/dispersivia-oss/northline-devkit/blob/main/docs/First-Addon.md).

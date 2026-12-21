@@ -1,19 +1,19 @@
-# Northline · Летающий байк
+# Northline · Hoverbike
 
-[Проект](nlw_studio__hoverbike.sbproj) · [Настройки NLWDrive](Assets/vehicles/nlw_addons/studio/hoverbike.prefab#L213) · [Карточка в меню](Assets/registrations/nlw_addons/studio/hoverbike.sent)
+[Project](nlw_studio__hoverbike.sbproj) · [NLWDrive settings](Assets/vehicles/nlw_addons/studio/hoverbike.prefab#L213) · [Spawn card](Assets/registrations/nlw_addons/studio/hoverbike.sent)
 
-Скопируйте папку Hoverbike целиком. Откройте `nlw_studio__hoverbike.sbproj` в редакторе s&box. Для работы в Sandbox хост включает ваш проект вместе с [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766).
+Copy the entire Hoverbike folder. Open `nlw_studio__hoverbike.sbproj` in the s&box editor. The host enables this project and [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766) together in Sandbox.
 
-**Режим** `Hoverbike` · **Мест** 1
+**Drive mode** `Hoverbike` · **Seats** 1
 
-## Что настроить
+## What to edit
 
 [`Fork`](Assets/vehicles/nlw_addons/studio/hoverbike.prefab#L270) · [`Headlamps`](Assets/vehicles/nlw_addons/studio/hoverbike.prefab#L274) · [`Jets`](Assets/vehicles/nlw_addons/studio/hoverbike.prefab#L279) · [`Rails`](Assets/vehicles/nlw_addons/studio/hoverbike.prefab#L259) · [`Armament`](Assets/vehicles/nlw_addons/studio/hoverbike.prefab#L222)
 
-Сохраните вилку, фары, сопло и четыре ракетные точки. Хост может разрешить создание летающих байков только администраторам и себе.
+Keep the fork, headlights, jet and four missile mounts. The host can restrict Aggressor spawning to the host and administrators.
 
-## Проверка
+## Test in Sandbox
 
-Проверьте режим ограничения у хоста, подъём пробелом, снижение на Ctrl, форсаж и посадку.
+Check the host restriction. Test ascent with Space, descent with Ctrl, boost and landing.
 
-Перед публикацией замените идентификаторы проекта, пути, метаданные и тестовую иконку. [Пошаговое руководство](https://github.com/dispersivia-oss/northline-devkit/blob/main/docs/First-Addon.md).
+Before publishing, change the project identifiers, paths, metadata and placeholder icon. See the [step-by-step guide](https://github.com/dispersivia-oss/northline-devkit/blob/main/docs/First-Addon.md).

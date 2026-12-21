@@ -1,19 +1,19 @@
-# Northline · Квадроцикл
+# Northline · ATV
 
-[Проект](nlw_studio__atv.sbproj) · [Настройки NLWDrive](Assets/vehicles/nlw_addons/studio/atv.prefab#L63) · [Карточка в меню](Assets/registrations/nlw_addons/studio/atv.sent)
+[Project](nlw_studio__atv.sbproj) · [NLWDrive settings](Assets/vehicles/nlw_addons/studio/atv.prefab#L63) · [Spawn card](Assets/registrations/nlw_addons/studio/atv.sent)
 
-Скопируйте папку ATV целиком. Откройте `nlw_studio__atv.sbproj` в редакторе s&box. Для работы в Sandbox хост включает ваш проект вместе с [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766).
+Copy the entire ATV folder. Open `nlw_studio__atv.sbproj` in the s&box editor. The host enables this project and [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766) together in Sandbox.
 
-**Режим** `Quad` · **Мест** 1
+**Drive mode** `Quad` · **Seats** 1
 
-## Что настроить
+## What to edit
 
 [`Fork`](Assets/vehicles/nlw_addons/studio/atv.prefab#L230) · [`Wheels`](Assets/vehicles/nlw_addons/studio/atv.prefab#L87) · [`TrackWidth`](Assets/vehicles/nlw_addons/studio/atv.prefab#L107) · [`RearTrackWidth`](Assets/vehicles/nlw_addons/studio/atv.prefab#L108)
 
-Подгоните колею по обеим осям и руль по рукам водителя. Сохраните четыре разные точки контакта.
+Fit the track width on both axles and position the handlebars at the rider's hands. Keep four distinct ground contacts.
 
-## Проверка
+## Test in Sandbox
 
-Проедьте диагонально через бордюр и проверьте устойчивость и поворот руля.
+Cross a curb diagonally and check stability and steering.
 
-Перед публикацией замените идентификаторы проекта, пути, метаданные и тестовую иконку. [Пошаговое руководство](https://github.com/dispersivia-oss/northline-devkit/blob/main/docs/First-Addon.md).
+Before publishing, change the project identifiers, paths, metadata and placeholder icon. See the [step-by-step guide](https://github.com/dispersivia-oss/northline-devkit/blob/main/docs/First-Addon.md).

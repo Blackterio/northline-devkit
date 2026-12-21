@@ -1,19 +1,19 @@
-# Northline · Гидроцикл
+# Northline · Personal watercraft
 
-[Проект](nlw_studio__watercraft.sbproj) · [Настройки NLWDrive](Assets/vehicles/nlw_addons/studio/watercraft.prefab#L139) · [Карточка в меню](Assets/registrations/nlw_addons/studio/watercraft.sent)
+[Project](nlw_studio__watercraft.sbproj) · [NLWDrive settings](Assets/vehicles/nlw_addons/studio/watercraft.prefab#L139) · [Spawn card](Assets/registrations/nlw_addons/studio/watercraft.sent)
 
-Скопируйте папку Watercraft целиком. Откройте `nlw_studio__watercraft.sbproj` в редакторе s&box. Для работы в Sandbox хост включает ваш проект вместе с [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766).
+Copy the entire Watercraft folder. Open `nlw_studio__watercraft.sbproj` in the s&box editor. The host enables this project and [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766) together in Sandbox.
 
-**Режим** `Water` · **Мест** 1
+**Drive mode** `Water` · **Seats** 1
 
-## Что настроить
+## What to edit
 
 [`Housing`](Assets/vehicles/nlw_addons/studio/watercraft.prefab#L166) · [`Shell`](Assets/vehicles/nlw_addons/studio/watercraft.prefab#L165) · [`DriverSeat`](Assets/vehicles/nlw_addons/studio/watercraft.prefab#L170) · [`Speed`](Assets/vehicles/nlw_addons/studio/watercraft.prefab#L146) · [`Response`](Assets/vehicles/nlw_addons/studio/watercraft.prefab#L147)
 
-Настройте ватерлинию и положение пилота на корпусе. Для испытания нужна карта с физическим объёмом воды.
+Set the waterline and pilot position relative to the hull. Use a map with physical water.
 
-## Проверка
+## Test in Sandbox
 
-Создайте гидроцикл на воде. Проверьте плавучесть, поворот под тягой и выход водителя.
+Spawn on water. Check flotation, steering under power and dismounting.
 
-Перед публикацией замените идентификаторы проекта, пути, метаданные и тестовую иконку. [Пошаговое руководство](https://github.com/dispersivia-oss/northline-devkit/blob/main/docs/First-Addon.md).
+Before publishing, change the project identifiers, paths, metadata and placeholder icon. See the [step-by-step guide](https://github.com/dispersivia-oss/northline-devkit/blob/main/docs/First-Addon.md).

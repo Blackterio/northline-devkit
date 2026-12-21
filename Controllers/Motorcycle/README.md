@@ -1,19 +1,19 @@
-# Northline · Мотоцикл
+# Northline · Motorcycle
 
-[Проект](nlw_studio__motorcycle.sbproj) · [Настройки NLWDrive](Assets/vehicles/nlw_addons/studio/motorcycle.prefab#L63) · [Карточка в меню](Assets/registrations/nlw_addons/studio/motorcycle.sent)
+[Project](nlw_studio__motorcycle.sbproj) · [NLWDrive settings](Assets/vehicles/nlw_addons/studio/motorcycle.prefab#L63) · [Spawn card](Assets/registrations/nlw_addons/studio/motorcycle.sent)
 
-Скопируйте папку Motorcycle целиком. Откройте `nlw_studio__motorcycle.sbproj` в редакторе s&box. Для работы в Sandbox хост включает ваш проект вместе с [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766).
+Copy the entire Motorcycle folder. Open `nlw_studio__motorcycle.sbproj` in the s&box editor. The host enables this project and [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766) together in Sandbox.
 
-**Режим** `Bike` · **Мест** 1
+**Drive mode** `Bike` · **Seats** 1
 
-## Что настроить
+## What to edit
 
 [`Fork`](Assets/vehicles/nlw_addons/studio/motorcycle.prefab#L208) · [`Wheels`](Assets/vehicles/nlw_addons/studio/motorcycle.prefab#L87) · [`WheelRadius`](Assets/vehicles/nlw_addons/studio/motorcycle.prefab#L109) · [`Wheelbase`](Assets/vehicles/nlw_addons/studio/motorcycle.prefab#L106)
 
-Совместите вилку с рулём и передним колесом. Сохраните четыре ступицы попарно для двух колёс.
+Align the fork with the handlebars and front wheel. Keep the four hubs in two pairs for the two wheels.
 
-## Проверка
+## Test in Sandbox
 
-Проверьте наклон в повороте, опору ног, положение рук и возврат руля.
+Check lean through a turn, foot support, hand positions and steering return.
 
-Перед публикацией замените идентификаторы проекта, пути, метаданные и тестовую иконку. [Пошаговое руководство](https://github.com/dispersivia-oss/northline-devkit/blob/main/docs/First-Addon.md).
+Before publishing, change the project identifiers, paths, metadata and placeholder icon. See the [step-by-step guide](https://github.com/dispersivia-oss/northline-devkit/blob/main/docs/First-Addon.md).

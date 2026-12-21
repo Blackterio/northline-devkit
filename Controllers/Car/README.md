@@ -1,19 +1,19 @@
-# Northline · Автомобиль
+# Northline · Car
 
-[Проект](nlw_studio__aster64.sbproj) · [Настройки NLWDrive](Assets/vehicles/nlw_addons/studio/aster64.prefab#L55) · [Карточка в меню](Assets/registrations/nlw_addons/studio/aster64.sent)
+[Project](nlw_studio__aster64.sbproj) · [NLWDrive settings](Assets/vehicles/nlw_addons/studio/aster64.prefab#L55) · [Spawn card](Assets/registrations/nlw_addons/studio/aster64.sent)
 
-Скопируйте папку Car целиком. Откройте `nlw_studio__aster64.sbproj` в редакторе s&box. Для работы в Sandbox хост включает ваш проект вместе с [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766).
+Copy the entire Car folder. Open `nlw_studio__aster64.sbproj` in the s&box editor. The host enables this project and [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766) together in Sandbox.
 
-**Режим** `Road` · **Мест** 4
+**Drive mode** `Road` · **Seats** 4
 
-## Что настроить
+## What to edit
 
 [`Handling`](Assets/vehicles/nlw_addons/studio/aster64.prefab#L92) · [`EngineTorqueScale`](Assets/vehicles/nlw_addons/studio/aster64.prefab#L282) · [`TireGripScale`](Assets/vehicles/nlw_addons/studio/aster64.prefab#L283) · [`MaxSteerAngle`](Assets/vehicles/nlw_addons/studio/aster64.prefab#L66) · [`Wheels`](Assets/vehicles/nlw_addons/studio/aster64.prefab#L72)
 
-Измените TankCapacity с 72 на 90. Сохраните все четыре места и ссылки на колёса.
+Change TankCapacity from 72 to 90. Keep all four seats and the existing wheel links.
 
-## Проверка
+## Test in Sandbox
 
-Создайте новую машину, проверьте бак, трогание, поворот, смену камеры и въезд на подъёмник.
+Spawn a fresh car. Check fuel capacity, launch, steering, camera changes and access to the service lift.
 
-Перед публикацией замените идентификаторы проекта, пути, метаданные и тестовую иконку. [Пошаговое руководство](https://github.com/dispersivia-oss/northline-devkit/blob/main/docs/First-Addon.md).
+Before publishing, change the project identifiers, paths, metadata and placeholder icon. See the [step-by-step guide](https://github.com/dispersivia-oss/northline-devkit/blob/main/docs/First-Addon.md).

@@ -1,0 +1,2155 @@
+{
+  "RootObject": {
+    "__guid": "d59d9b9e-e972-856c-8359-fc171bf17f7a",
+    "__version": 2,
+    "Flags": 0,
+    "Name": "sample__nlw_futo",
+    "Position": "0,0,0",
+    "Rotation": "0,0,0,1",
+    "Scale": "1,1,1",
+    "Enabled": true,
+    "NetworkMode": 1,
+    "NetworkFlags": 0,
+    "NetworkOrphaned": 0,
+    "NetworkTransmit": true,
+    "OwnerTransfer": 1,
+    "Components": [
+      {
+        "__type": "Sandbox.Rigidbody",
+        "__guid": "c7866bb1-f6ae-832a-bb09-6f0ec67a93ad",
+        "__enabled": true,
+        "Flags": 0,
+        "AngularDamping": 0.42,
+        "EnableImpactDamage": true,
+        "EnhancedCcd": true,
+        "Gravity": true,
+        "GravityScale": 1,
+        "ImpactDamage": 0,
+        "InertiaScale": 1,
+        "LinearDamping": 0.02,
+        "Locking": {
+          "X": false,
+          "Y": false,
+          "Z": false,
+          "Pitch": false,
+          "Yaw": false,
+          "Roll": false
+        },
+        "MassCenterOverride": "5.62063,0,-3.20129",
+        "MassOverride": 1050,
+        "MinImpactDamageSpeed": 500,
+        "MotionEnabled": true,
+        "OnComponentDestroy": null,
+        "OnComponentDisabled": null,
+        "OnComponentEnabled": null,
+        "OnComponentFixedUpdate": null,
+        "OnComponentStart": null,
+        "OnComponentUpdate": null,
+        "OverrideMassCenter": true,
+        "RigidbodyFlags": 0,
+        "SleepThreshold": 2,
+        "StartAsleep": false
+      },
+      {
+        "__type": "Sandbox.ModelCollider",
+        "__guid": "58b13e25-b341-887e-8df7-c5a873452f0b",
+        "__enabled": true,
+        "Flags": 0,
+        "Model": "models/nlw_catalog/craft/nlw_futo_shell.vmdl",
+        "Static": false,
+        "Surface": "surfaces/metal.surface"
+      },
+      {
+        "__type": "NLWDrive",
+        "__guid": "b5f14097-e7ab-8a5a-a229-a5b62f473d6c",
+        "__enabled": true,
+        "Flags": 0,
+        "__version": 1,
+        "Kind": "Road",
+        "Speed": 2070,
+        "Response": 1,
+        "SportStop": 0.19,
+        "CurbMass": 1050,
+        "DriverSeat": {
+          "_type": "component",
+          "go": "72a08e44-48a1-8a2b-b9ae-f4d8d5ad0c8c",
+          "component_id": "a2f03a49-09ae-81fd-838e-d18c4d3fc8c5",
+          "component_type": "NLWSeat"
+        },
+        "RiderSeats": [
+          {
+            "_type": "component",
+            "go": "72a08e44-48a1-8a2b-b9ae-f4d8d5ad0c8c",
+            "component_id": "a2f03a49-09ae-81fd-838e-d18c4d3fc8c5",
+            "component_type": "NLWSeat"
+          },
+          {
+            "_type": "component",
+            "go": "06331a47-bdc3-8ab6-b67f-4689202a1add",
+            "component_id": "7dabad14-f37f-8a49-961c-9686dd811ff0",
+            "component_type": "NLWSeat"
+          }
+        ],
+        "EngineCenter": "66.3277,0,3.9988",
+        "Wheels": [
+          {
+            "_type": "gameobject",
+            "go": "b31e26fa-a1bc-8c46-a0ea-e9087453c018"
+          },
+          {
+            "_type": "gameobject",
+            "go": "c61675a8-aeab-8afc-b3eb-6608e5f066d4"
+          },
+          {
+            "_type": "gameobject",
+            "go": "2dfa93e0-9382-84c5-8654-c8febf72aef2"
+          },
+          {
+            "_type": "gameobject",
+            "go": "188c7e76-803c-8101-aeec-f7b433794b18"
+          }
+        ],
+        "SuspensionLength": 11,
+        "Wheelbase": 113.81988,
+        "TrackWidth": 66.21194,
+        "RearTrackWidth": 66.21192,
+        "WheelRadius": 14.46812,
+        "RearWheelRadius": 14.46812,
+        "MaxSteerAngle": 40,
+        "CounterSteer": 0.42,
+        "WheelAnchorOffset": "5.62063,0,-3.26129",
+        "Handling": {
+          "SteeringResponse": 1.04,
+          "DriftAssist": 0.54,
+          "HighSpeedDownforce": 0,
+          "AeroRecoveryTime": 0,
+          "HighSpeedLock": 0.938,
+          "RearSlipRatio": 0.915,
+          "BreakawayAngle": 15,
+          "DriftTireGrip": 1.25,
+          "FrontBrakeBias": 0.6,
+          "PeakTorqueRpm": 3700,
+          "PeakTorque": 229565.9794265219,
+          "ThrottleResponse": 0.825,
+          "DragArea": 0.76,
+          "SpringRate": 41501.97628458498,
+          "DampingRate": 6007.177031628755,
+          "BumpTravel": 3.52,
+          "RideHeightOffset": 0,
+          "FrontRideHeight": 0,
+          "FrontAntiRollRate": 9960.474308300394,
+          "RearAntiRollRate": 7885.375494071146,
+          "FrontWidth": 12.51423,
+          "RearWidth": 12.51423,
+          "OffRoadTread": 0,
+          "MaxTireSink": 2.7,
+          "LongitudinalGrip": 138600,
+          "CorneringStiffness": 1491,
+          "PeakCorneringForce": 113400,
+          "SlidingCorneringForce": 79800,
+          "PeakSlipAngle": 9.9,
+          "RearDriftGrip": 0.72,
+          "BrakeForce": 126000,
+          "HandbrakeBrakeScale": 0.56,
+          "HandbrakeLateralGrip": 0.54,
+          "IdleRpm": 760,
+          "RedlineRpm": 7400,
+          "IdleTorque": 158400.5258043001,
+          "RedlineTorque": 185948.44333548273,
+          "EngineBrakeTorque": 24104.4278397848,
+          "ClutchResponse": 0.74,
+          "LaunchTorqueBoost": 0,
+          "TankCapacity": 65,
+          "IdleLitersPerHour": 2.5,
+          "FullThrottleLitersPerHour": 43,
+          "ForwardRatios": [
+            3.43,
+            2.02,
+            1.37,
+            1,
+            0.81
+          ],
+          "ReverseRatio": 4.2532000000000005,
+          "Efficiency": 0.88,
+          "ShiftTime": 0.21,
+          "FinalDrive": 6.68677823615435,
+          "RearDriveBias": 1,
+          "FrontDifferential": "Open",
+          "FrontDifferentialLocking": 0.5,
+          "RearDifferential": "Open",
+          "RearDifferentialLocking": 0.5
+        },
+        "FrameCounts": [
+          40
+        ],
+        "FramePoints": [
+          "-93.90689,-0.00005,1.59316",
+          "98.97319,-0.00002,1.59315",
+          "37.44418,-39.71788,1.59317",
+          "37.44389,39.71914,1.59316",
+          "35.98242,37.99787,-13.54259",
+          "-18.89536,0.00009,39.22876",
+          "-90.42489,34.47796,1.59301",
+          "-90.42526,-34.47653,1.59316",
+          "93.56081,-37.95492,1.33353",
+          "93.56081,37.95619,1.33353",
+          "-91.1966,-0.00015,20.41657",
+          "-18.89309,-24.4055,37.54377",
+          "-18.89556,24.40669,37.54338",
+          "-67.29049,-34.82527,-12.47615",
+          "-88.2342,-28.03472,18.89697",
+          "-67.29049,34.82654,-12.47615",
+          "-88.23421,28.036,18.89695",
+          "59.31594,-33.71375,-12.93816",
+          "11.83004,0.00005,36.65059",
+          "90.82845,-35.70708,9.45763",
+          "90.83099,35.7089,9.4569",
+          "-86.7339,-31.74117,-7.20904",
+          "59.31595,33.71502,-12.93816",
+          "-86.73391,31.74243,-7.20904",
+          "-43.28497,-25.17905,34.54298",
+          "9.07171,23.67118,35.69739",
+          "9.07172,-23.67,35.69737",
+          "35.98242,-37.9966,-13.54259",
+          "-47.00758,39.22481,1.43495",
+          "94.23698,0,10.1108",
+          "-43.28494,25.18032,34.54299",
+          "-57.15149,-34.35332,16.8869",
+          "-90.55739,0.00095,-6.17362",
+          "-64.93117,32.31825,20.34934",
+          "-64.42101,-38.23541,1.59314",
+          "-43.41429,-0.00007,36.26617",
+          "-64.42094,38.2367,1.59315",
+          "-64.93099,-32.31703,20.34925",
+          "-45.12201,36.71483,-12.70507",
+          "-46.57998,34.55788,16.95365"
+        ],
+        "FrontMasks": [],
+        "RearMasks": [],
+        "RearSocket": "-105.907,0,-1.669",
+        "FrontSocket": "110.973,0,4.834"
+      },
+      {
+        "__type": "NLWRig",
+        "__guid": "99b22495-71cb-8be0-a290-5e6787cf1bea",
+        "__enabled": true,
+        "Flags": 0,
+        "Car": {
+          "_type": "component",
+          "go": "d59d9b9e-e972-856c-8359-fc171bf17f7a",
+          "component_id": "b5f14097-e7ab-8a5a-a229-a5b62f473d6c",
+          "component_type": "NLWDrive"
+        },
+        "Rig": {
+          "_type": "component",
+          "go": "e4f59885-fc49-8885-b5d2-db8fcc395669",
+          "component_id": "866447a1-b3bb-8e31-83c9-c52c36fe03a9",
+          "component_type": "Sandbox.SkinnedModelRenderer"
+        },
+        "WheelPivot": {
+          "_type": "gameobject",
+          "go": "909d3db9-2b47-80b0-8e2d-116a3e8448fe"
+        },
+        "GripCenter": "13.07248,15.25899,14.80541",
+        "GripRadius": 7.93014,
+        "WheelLock": 136,
+        "ColumnAxis": "0.95783,0,-0.28735",
+        "LeftFootRest": {
+          "_type": "gameobject",
+          "go": "c8818e5e-c67b-8709-aeb1-e86936283c9d"
+        },
+        "AcceleratorFoot": {
+          "_type": "gameobject",
+          "go": "f63a2e8d-b031-8a6e-adef-34124fbd7cfb"
+        },
+        "BrakeFoot": {
+          "_type": "gameobject",
+          "go": "4979bcb0-caaf-81c1-a59b-c98e76068cf0"
+        },
+        "PoseBones": [
+          "door_dside_f",
+          "door_pside_f",
+          "bonnet",
+          "boot"
+        ],
+        "RestPose": [
+          {
+            "Position": "37.0809,35.8237,4.9852",
+            "Rotation": "0,0,0.70710678,0.70710678",
+            "Scale": "1,1,1"
+          },
+          {
+            "Position": "37.0809,-35.8236,4.9852",
+            "Rotation": "0,0,0.70710678,0.70710678",
+            "Scale": "1,1,1"
+          },
+          {
+            "Position": "37.0891,0,17.2885",
+            "Rotation": "0,0,0.70710678,0.70710678",
+            "Scale": "1,1,1"
+          },
+          {
+            "Position": "-65.2812,0,20.2148",
+            "Rotation": "0,0,0.70710678,0.70710678",
+            "Scale": "1,1,1"
+          }
+        ],
+        "CabinDials": true
+      },
+      {
+        "__type": "NLWAudio",
+        "__guid": "c07a2554-be8c-88e4-b2d4-0bc61dc5703c",
+        "__enabled": true,
+        "Flags": 0,
+        "CoastSound": "sounds/nlw/sedans/warrener/throttle_low.vsnd",
+        "EngineRange": 7400,
+        "HighSound": "sounds/nlw/sedans/warrener/high.vsnd",
+        "HornSound": {
+          "Id": "545ff657-5f61-4270-890a-8a4029559528",
+          "Path": "sounds/nlw/sedans/horns/car_horn_med_4.vsnd"
+        },
+        "IdleSound": "sounds/nlw/sedans/warrener/idle.vsnd",
+        "LowSound": "sounds/nlw/sedans/warrener/low.vsnd",
+        "OnComponentDestroy": null,
+        "OnComponentDisabled": null,
+        "OnComponentEnabled": null,
+        "OnComponentFixedUpdate": null,
+        "OnComponentStart": null,
+        "OnComponentUpdate": null,
+        "SkidSound": "sounds/nlw/wheels/side_skid_road_1.vsnd",
+        "StarterSound": "sounds/nlw/engines/start_1.vsnd"
+      },
+      {
+        "__type": "NLWCamera",
+        "__guid": "e6bf9a12-69a5-8311-8fd5-4a3713a34f10",
+        "__enabled": true,
+        "Flags": 0,
+        "AccelerationLag": 0.045,
+        "Distance": 198,
+        "FollowRate": 3.6,
+        "Height": 74,
+        "LookAhead": 48,
+        "LookHeight": 26,
+        "LookResetDelay": 1.8,
+        "LookResetSpeed": 10,
+        "ReferenceSpeed": 108,
+        "SlideBank": 2.8,
+        "SlideFollow": 0.72,
+        "SlopeFollow": 0.32,
+        "SpeedDistance": 48,
+        "SpeedFov": 7,
+        "SpeedShake": 0.55,
+        "Seats": [
+          {
+            "_type": "component",
+            "go": "72a08e44-48a1-8a2b-b9ae-f4d8d5ad0c8c",
+            "component_id": "a2f03a49-09ae-81fd-838e-d18c4d3fc8c5",
+            "component_type": "NLWSeat"
+          },
+          {
+            "_type": "component",
+            "go": "06331a47-bdc3-8ab6-b67f-4689202a1add",
+            "component_id": "7dabad14-f37f-8a49-961c-9686dd811ff0",
+            "component_type": "NLWSeat"
+          }
+        ]
+      },
+      {
+        "__type": "NLWExhaust",
+        "__guid": "8a505736-606d-8a38-b4b2-1391a7113695",
+        "__enabled": true,
+        "Flags": 0,
+        "ExhaustBackfire": "Street",
+        "Outlets": [
+          {
+            "_type": "component",
+            "go": "a4872ce2-1d35-8f56-9b21-cea48dcc7ae1",
+            "component_id": "63da7c66-3b59-861f-9b38-0b26bed89de8",
+            "component_type": "ParticleEffect"
+          }
+        ]
+      },
+      {
+        "__type": "NLWDamage",
+        "__guid": "7bb6087a-b224-8088-ae74-dd00b33d003f",
+        "__enabled": true,
+        "Flags": 0,
+        "Drive": {
+          "_type": "component",
+          "go": "d59d9b9e-e972-856c-8359-fc171bf17f7a",
+          "component_id": "b5f14097-e7ab-8a5a-a229-a5b62f473d6c",
+          "component_type": "NLWDrive"
+        },
+        "Chassis": {
+          "_type": "component",
+          "go": "e4f59885-fc49-8885-b5d2-db8fcc395669",
+          "component_id": "866447a1-b3bb-8e31-83c9-c52c36fe03a9",
+          "component_type": "Sandbox.SkinnedModelRenderer"
+        },
+        "EngineCenter": "66.3277,0,3.9988",
+        "EngineSize": "32.76,29.12,18.2",
+        "TankCenter": "-40.0057,0,-5.2013",
+        "TankSize": "30,42,13",
+        "EnclosedCabin": true,
+        "ImportedBody": true,
+        "PaneCenters": [
+          "26.4241,0,26.3776",
+          "-56.7909,0,28.4943",
+          "1.1049,29.9946,24.7842",
+          "1.1049,-30.0062,24.7842",
+          "-39.1477,-30.2737,25.2262",
+          "-39.1477,30.297,25.2262"
+        ],
+        "PaneHalves": [
+          "16.3172,31.9251,9.5949",
+          "13.9563,29.2269,8.0365",
+          "21.5393,5.094,10.1648",
+          "21.5393,5.0823,10.1648",
+          "18.3642,4.9777,9.7694",
+          "18.3642,4.9777,9.7694"
+        ],
+        "PanePitch": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "PaneBones": [
+          "",
+          "",
+          "door_dside_f",
+          "door_pside_f",
+          "",
+          ""
+        ],
+        "PaneOffsets": [
+          "0,0,0",
+          "0,0,0",
+          "-35.976,-5.829,19.799",
+          "-35.976,5.8174,19.799",
+          "0,0,0",
+          "0,0,0"
+        ],
+        "PaneKinds": [
+          0,
+          1,
+          2,
+          2,
+          2,
+          2
+        ],
+        "ArmoredHull": false
+      },
+      {
+        "__type": "NLWAppearance",
+        "__guid": "b5930078-8664-89a9-8a1b-3457975b09f5",
+        "__enabled": true,
+        "Flags": 0,
+        "Chassis": {
+          "_type": "component",
+          "go": "e4f59885-fc49-8885-b5d2-db8fcc395669",
+          "component_id": "866447a1-b3bb-8e31-83c9-c52c36fe03a9",
+          "component_type": "Sandbox.SkinnedModelRenderer"
+        },
+        "Drive": {
+          "_type": "component",
+          "go": "d59d9b9e-e972-856c-8359-fc171bf17f7a",
+          "component_id": "b5f14097-e7ab-8a5a-a229-a5b62f473d6c",
+          "component_type": "NLWDrive"
+        },
+        "FactoryPaint": "0.84706,0.45882,0.18039,1",
+        "MapMin": "-42,-105,-19",
+        "MapSpan": "84,205,60",
+        "Hinges": [],
+        "AtlasKey": "nlw_futo"
+      },
+      {
+        "__type": "NorthlineService",
+        "__guid": "e73787ea-bed2-8dec-862a-8a8b25138de7",
+        "__enabled": true,
+        "Flags": 0,
+        "CarTitle": "Northline Sample nlw_futo",
+        "PresetModel": "sample__nlw_futo",
+        "Kits": [
+          "Spoiler",
+          "Front Bumper",
+          "Rear Bumper",
+          "Side Skirts",
+          "Roof",
+          "Chassis",
+          "Exhaust Trim",
+          "Hood",
+          "Grille"
+        ],
+        "Variants": [
+          5,
+          4,
+          4,
+          2,
+          2,
+          2,
+          4,
+          3,
+          3
+        ],
+        "RimPaths": [
+          "models/nlw_catalog/catalog_03/models/northline/gtav/albany_cavalcade/wheel.vmdl",
+          "models/nlw_catalog/catalog_04/models/northline/gtav/albany_cavalcade_2/wheel.vmdl",
+          "models/nlw_catalog/sedans/models/northline/gtav/albany_emperor/wheel_1.vmdl",
+          "models/nlw_catalog/catalog_20261207/models/northline/gtav/albany_esperanto/albany_esperanto_wheel.vmdl",
+          "models/nlw_catalog/catalog_03/models/props_vehicles/lcp/wheel32.vmdl",
+          "models/nlw_catalog/catalog_20261207/models/northline/gtav/albany_primo/wheel.vmdl",
+          "models/nlw_catalog/catalog_04/models/northline/gtav/albany_washington/wheel.vmdl",
+          "models/nlw_catalog/catalog_20261207/models/northline/gtav/albany_washington/wheel.vmdl",
+          "models/nlw_catalog/sports/models/northline/gtav/annis_elegy/wheel.vmdl",
+          "models/nlw_catalog/catalog_05/models/northline/gtav/annis_elegy_rh_7/wheel.vmdl",
+          "models/nlw_catalog/fleet_rp/annis_elegy_rh6/wheel.vmdl",
+          "models/nlw_catalog/catalog_05/models/northline/gtav/annis_euros_custom/wheel.vmdl",
+          "models/nlw_catalog/catalog_05/models/northline/gtav/annis_kawaii/wheel.vmdl",
+          "models/nlw_catalog/catalog_05/models/northline/gtav/annis_requiem_zr/wheel.vmdl",
+          "models/nlw_catalog/sports/models/northline/gtav/annis_roxanne/wheel.vmdl",
+          "models/nlw_catalog/sports/models/northline/gtav/annis_zr350/wheel.vmdl",
+          "models/nlw_catalog/fleet/models/northline/gtav/benefactor_dubsta/wheel.vmdl",
+          "models/nlw_catalog/catalog_05/models/northline/gtav/benefactor_dubsta/wheel_2.vmdl",
+          "models/nlw_catalog/sedans/models/northline/gtav/benefactor_glendale/wheel.vmdl",
+          "models/nlw_catalog/catalog_03/models/props_vehicles/lcp/wheel23.vmdl",
+          "models/nlw_catalog/sedans/models/northline/gtav/benefactor_schafter/wheel.vmdl",
+          "models/nlw_catalog/catalog_20261207/models/northline/gtav/benefactor_serrano/wheel.vmdl",
+          "models/nlw_catalog/catalog_20261207/models/northline/gtav/bf_bifta/wheel.vmdl",
+          "models/nlw_catalog/catalog_04/models/northline/gtav/bf_dune_buggy/wheel_1.vmdl",
+          "models/nlw_catalog/catalog_04/models/northline/gtav/bf_dune_buggy/wheel_2.vmdl",
+          "models/nlw_catalog/catalog_04/models/northline/gtav/bf_injection/wheel_1.vmdl",
+          "models/nlw_catalog/catalog_04/models/northline/gtav/bf_injection/wheel_2.vmdl",
+          "models/nlw_catalog/fleet/models/northline/gtav/bravado_banshee_alien_styling/wheel_1.vmdl",
+          "models/nlw_catalog/fleet/models/northline/gtav/bravado_banshee_alien_styling/wheel_2.vmdl",
+          "models/nlw_catalog/fleet/models/northline/gtav/bravado_bison/wheel.vmdl",
+          "models/nlw_catalog/catalog_05/models/northline/gtav/bravado_bison/wheel.vmdl",
+          "models/nlw_catalog/catalog_05/models/northline/gtav/bravado_buffalo/wheel_usms.vmdl",
+          "models/nlw_catalog/catalog_04/models/northline/gtav/sahp/buffalo_sx/wheel_1.vmdl",
+          "models/nlw_catalog/catalog_03/models/northline/gtav/bravado_duneloader/wheel.vmdl",
+          "models/nlw_catalog/muscle/models/northline/gtav/bravado_gauntlet_classic_1/wheel.vmdl",
+          "models/nlw_catalog/muscle/models/northline/gtav/bravado_gauntlet_facelift/wheel.vmdl",
+          "models/nlw_catalog/catalog_04/models/northline/gtav/bravado_greenwood/wheel_fd.vmdl",
+          "models/nlw_catalog/catalog_20261207/models/northline/gtav/bravado_gresley/wheel.vmdl",
+          "models/nlw_catalog/catalog_04/models/northline/gtav/bravado_rumpo/wheel_usms.vmdl",
+          "models/nlw_catalog/catalog_05/models/northline/gtav/bravado_vulture/wheel.vmdl",
+          "models/nlw_catalog/catalog_20261207/models/northline/gtav/canis_bodhi/wheel.vmdl",
+          "models/nlw_catalog/catalog_03/models/northline/gtav/canis_kalahari/wheel.vmdl",
+          "models/nlw_catalog/fleet/models/northline/gtav/canis_mesa/wheel_1.vmdl",
+          "models/nlw_catalog/catalog_04/models/northline/gtav/canis_mesa/wheel_3.vmdl",
+          "models/nlw_catalog/fleet/models/northline/gtav/canis_seminole/wheel.vmdl",
+          "models/nlw_catalog/sedans/models/northline/gtav/cheval_fugitive/wheel.vmdl",
+          "models/nlw_catalog/catalog_05/models/northline/gtav/cheval_marshall/wheel.vmdl",
+          "models/nlw_catalog/muscle/models/northline/gtav/classique_stallion_remake/wheel.vmdl",
+          "models/nlw_catalog/catalog_20261207/models/northline/gtav/coil_brawler/wheel.vmdl",
+          "models/nlw_catalog/catalog_03/models/props_vehicles/lcp/wheel22.vmdl",
+          "models/nlw_catalog/fleet/models/northline/gtav/declasse_asea/wheel.vmdl",
+          "models/nlw_catalog/catalog_04/models/northline/gtav/declasse_brutus/wheel.vmdl",
+          "models/nlw_catalog/catalog_20261207/models/northline/gtav/declasse_granger/wheel_1.vmdl",
+          "models/nlw_catalog/catalog_04/models/northline/gtav/declasse_granger_3600lx_usss/wheel.vmdl",
+          "models/nlw_catalog/catalog_03/models/props_vehicles/lcp/wheel13.vmdl",
+          "models/nlw_catalog/catalog_20261207/models/northline/gtav/declasse_premier/wheel.vmdl",
+          "models/nlw_catalog/catalog_20261207/models/northline/gtav/declasse_rancher_xl/wheel_1.vmdl",
+          "models/nlw_catalog/fleet_rp/declasse_vigero_bandit/wheel.vmdl",
+          "models/nlw_catalog/catalog_05/models/northline/gtav/declasse_vigero_rumbler/wheel.vmdl",
+          "models/nlw_catalog/fleet/models/northline/gtav/declasse_yosemite_2500/wheel.vmdl",
+          "models/nlw_catalog/catalog_05/models/northline/gtav/dinka_citi/wheel.vmdl",
+          "models/nlw_catalog/catalog_05/models/northline/gtav/dinka_jester/wheel.vmdl",
+          "models/nlw_catalog/fleet/models/northline/gtav/dinka_kanjo_sj_custom/wheel.vmdl",
+          "models/nlw_catalog/sbcore_vehicles_core/models/gta5/vehicles/dukes/wheel.vmdl",
+          "models/nlw_catalog/catalog_03/models/northline/gtav/dundreary_admiral/wheel.vmdl",
+          "models/nlw_catalog/catalog_03/models/northline/gtav/dundreary_landstalker/wheel.vmdl",
+          "models/nlw_catalog/fleet/models/northline/gtav/dundreary_regina/wheel.vmdl",
+          "models/nlw_catalog/catalog_03/models/northline/gtav/emperor_habanero/wheel.vmdl",
+          "models/nlw_catalog/catalog_20261207/models/northline/gtav/enus_huntley_s/wheel.vmdl",
+          "models/nlw_catalog/catalog_20261207/models/northline/gtav/enus_super_diamond/wheel.vmdl",
+          "models/nlw_catalog/catalog_20261207/models/northline/gtav/fathom_fq_2/wheel.vmdl",
+          "models/nlw_catalog/catalog_04/models/northline/gtav/gallivanter_baller/wheel.vmdl",
+          "models/nlw_catalog/catalog_03/models/northline/gtav/gallivanter_baller_2/wheel.vmdl",
+          "models/nlw_catalog/catalog_04/models/northline/gtav/gallivanter_peacemaker/wheel_2.vmdl",
+          "models/nlw_catalog/catalog_05/models/northline/gtav/gallivanter_peacemaker/wheel_1.vmdl",
+          "models/nlw_catalog/fleet/models/northline/gtav/grotti_piccolo/wheel.vmdl",
+          "models/nlw_catalog/fleet_rp/hellenbach_450_ssc/wheel_1.vmdl",
+          "models/nlw_catalog/fleet/models/northline/gtav/invetero_coquette_d5_smc/wheel.vmdl",
+          "models/nlw_catalog/catalog_05/models/northline/gtav/jobuilt_hauler_270/wheel_1.vmdl",
+          "models/nlw_catalog/catalog_05/models/northline/gtav/jobuilt_hauler_270/wheel_2.vmdl",
+          "models/nlw_catalog/catalog_20261207/models/northline/gtav/karin_asterope/wheel.vmdl",
+          "models/nlw_catalog/catalog_05/models/northline/gtav/karin_beejay_xl/wheel.vmdl",
+          "models/nlw_catalog/catalog_03/models/northline/gtav/karin_borneo/wheel_2.vmdl",
+          "models/nlw_catalog/fleet_rp/karin_borneo/wheel_1.vmdl",
+          "models/nlw_catalog/catalog_20261207/models/northline/gtav/karin_intruder/wheel.vmdl",
+          "models/nlw_catalog/fleet/models/northline/gtav/karin_rebel/wheel_1.vmdl",
+          "models/nlw_catalog/catalog_05/models/northline/gtav/karin_sultan_rsv8_mk2/wheel.vmdl",
+          "models/nlw_catalog/catalog_20261207/models/northline/gtav/lampadati_felon/wheel.vmdl",
+          "models/nlw_catalog/catalog_05/models/northline/gtav/maibatsu_monstrociti/wheel.vmdl",
+          "models/nlw_catalog/catalog_05/models/northline/gtav/maibatsu_penumbra_retro/wheel.vmdl",
+          "models/nlw_catalog/catalog_05/models/northline/gtav/maibatsu_sunrise_r/wheel.vmdl",
+          "models/nlw_catalog/catalog_03/models/northline/gtav/mammoth_patriot/wheel.vmdl",
+          "models/nlw_catalog/catalog_03/models/northline/gtav/obey_rocoto/wheel.vmdl",
+          "models/nlw_catalog/catalog_05/models/northline/gtav/obey_tailgater/wheel.vmdl",
+          "models/nlw_catalog/catalog_20261207/models/northline/gtav/ocelot_jackal/wheel.vmdl",
+          "models/nlw_catalog/catalog_04/models/gta5/vehicles/infernus/wheel.vmdl",
+          "models/nlw_catalog/fleet/models/northline/gtav/progen_tyrus_s_custom/wheel.vmdl",
+          "models/nlw_catalog/catalog_03/models/northline/gtav/ubermacht_oracle/wheel.vmdl",
+          "models/nlw_catalog/catalog_20261207/models/northline/gtav/ubermacht_oracle_xs/wheel.vmdl",
+          "models/nlw_catalog/fleet_rp/ubermacht_sentinel_xs4/wheel_custom.vmdl",
+          "models/nlw_catalog/catalog_03/models/northline/gtav/vapid_bobcat_xl/wheel.vmdl",
+          "models/nlw_catalog/catalog_04/models/northline/gtav/vapid_contender_utility/wheel.vmdl",
+          "models/nlw_catalog/catalog_04/models/northline/gtav/vapid_cruiser/wheel.vmdl",
+          "models/nlw_catalog/muscle/models/northline/gtav/vapid_dominator_gtc/wheel.vmdl",
+          "models/nlw_catalog/fleet_rp/vapid_dominator_645/wheel.vmdl",
+          "models/nlw_catalog/catalog_04/models/northline/gtav/vapid_stanier/wheel.vmdl",
+          "models/nlw_catalog/fleet_rp/vapid_interceptor/wheel.vmdl",
+          "models/nlw_catalog/catalog_03/models/northline/gtav/vapid_radius/wheel.vmdl",
+          "models/nlw_catalog/catalog_20261207/models/northline/gtav/vapid_sadler/wheel_1.vmdl",
+          "models/nlw_catalog/catalog_04/models/northline/gtav/vapid_sandking_swb/wheel.vmdl",
+          "models/nlw_catalog/catalog_03/models/northline/gtav/vapid_sandking_xl/wheel.vmdl",
+          "models/nlw_catalog/catalog_04/models/northline/gtav/sahp/scout/wheel.vmdl",
+          "models/nlw_catalog/catalog_04/models/gta5/vehicles/speedo/wheel.vmdl",
+          "models/nlw_catalog/catalog_03/models/northline/gtav/vapid_stanier/wheel.vmdl",
+          "models/nlw_catalog/catalog_03/models/props_vehicles/lcp/wheel19.vmdl",
+          "models/nlw_catalog/fleet/models/northline/gtav/vulcar_ingot/wheel.vmdl",
+          "models/nlw_catalog/sedans/models/northline/gtav/vulcar_warrener/wheel.vmdl",
+          "models/nlw_catalog/fleet/models/northline/gtav/zirconium_stratum/wheel.vmdl",
+          "models/nlw_catalog/aster_64/wheel.vmdl",
+          "models/nlw_catalog/craft/nlw_terminal_wheel0.vmdl",
+          "models/nlw_catalog/craft/nlw_terminal_wheel2.vmdl",
+          "models/nlw_catalog/craft/nlw_rescue_12_wheel0.vmdl",
+          "models/nlw_catalog/craft/nlw_rescue_12_wheel2.vmdl",
+          "models/nlw_catalog/craft/nlw_esperanto_taxi_wheel0.vmdl",
+          "models/nlw_catalog/craft/nlw_kuruma_wheel0.vmdl",
+          "models/nlw_catalog/craft/nlw_coquette_wheel0.vmdl",
+          "models/nlw_catalog/craft/nlw_futo_wheel0.vmdl",
+          "models/nlw_catalog/craft/nlw_voltic2_wheel0.vmdl",
+          "models/nlw_catalog/craft/nlw_zentorno_wheel0.vmdl",
+          "models/nlw_catalog/craft/nlw_bullet_wheel0.vmdl",
+          "models/nlw_catalog/craft/nlw_entityxf_wheel0.vmdl",
+          "models/nlw_catalog/craft/nlw_italigtb_wheel0.vmdl",
+          "models/nlw_catalog/craft/nlw_turismor_wheel0.vmdl",
+          "models/nlw_catalog/craft/nlw_voltic_wheel0.vmdl",
+          "models/nlw_catalog/craft/nlw_vacca_wheel0.vmdl",
+          "models/nlw_catalog/craft/nlw_deluxo_wheel0.vmdl",
+          "models/nlw_catalog/craft/nlw_blazer_hotrod_wheel0.vmdl",
+          "models/nlw_catalog/craft/nlw_blazer_custom_wheel0.vmdl",
+          "models/nlw_catalog/craft/nlw_blazer_wheel0.vmdl",
+          "models/nlw_catalog/craft/nlw_mtl_pounder_wheel0.vmdl",
+          "models/nlw_catalog/craft/nlw_mtl_pounder_wheel2.vmdl",
+          "models/nlw_catalog/craft/nlw_maibatsu_mule_wheel0.vmdl",
+          "models/nlw_catalog/craft/nlw_maibatsu_mule_wheel2.vmdl",
+          "models/nlw_catalog/craft/nlw_riot_wheel0.vmdl",
+          "models/nlw_catalog/craft/nlw_rune_cheburek_wheel0.vmdl"
+        ]
+      },
+      {
+        "__type": "NLWLamps",
+        "__guid": "f93a2327-992e-8281-bcb2-1d96664c49cb",
+        "__enabled": true,
+        "Flags": 0,
+        "HighBeams": [
+          {
+            "_type": "component",
+            "go": "8df2dbd6-fbcd-8500-a513-3a64cec157de",
+            "component_id": "427b50e4-c0c9-8887-b010-94b07276ecf8",
+            "component_type": "SpotLight"
+          },
+          {
+            "_type": "component",
+            "go": "c5c441d8-3d34-863c-8ec5-077e2a54d1ea",
+            "component_id": "b0cd3c9c-2fee-8026-8886-1f2d93c7bff0",
+            "component_type": "SpotLight"
+          }
+        ],
+        "LowBeams": [
+          {
+            "_type": "component",
+            "go": "2af02d0a-56f9-80a4-88aa-c9e3defbcf57",
+            "component_id": "2f9f84aa-865e-8213-813c-3a219644b3d7",
+            "component_type": "SpotLight"
+          },
+          {
+            "_type": "component",
+            "go": "16c93167-09c2-810b-9ade-e02a0c094f8f",
+            "component_id": "21b7e448-2fc3-8ab7-b4f5-2c3b546c8ddd",
+            "component_type": "SpotLight"
+          }
+        ],
+        "SwitchOffSound": null,
+        "SwitchOnSound": null,
+        "Car": {
+          "_type": "component",
+          "go": "d59d9b9e-e972-856c-8359-fc171bf17f7a",
+          "component_id": "b5f14097-e7ab-8a5a-a229-a5b62f473d6c",
+          "component_type": "NLWDrive"
+        },
+        "Chassis": {
+          "_type": "component",
+          "go": "e4f59885-fc49-8885-b5d2-db8fcc395669",
+          "component_id": "866447a1-b3bb-8e31-83c9-c52c36fe03a9",
+          "component_type": "Sandbox.SkinnedModelRenderer"
+        },
+        "FrontLamps": [
+          {
+            "_type": "component",
+            "go": "dcd4c1ab-69ef-8605-a163-3adc0887c1c1",
+            "component_id": "cb3c308b-16e2-8ba5-97cb-a31f171d2674",
+            "component_type": "PointLight"
+          },
+          {
+            "_type": "component",
+            "go": "2abf71be-5cf3-8c80-9bab-72a2a6dac01e",
+            "component_id": "8b232f49-38b9-84d2-bc66-09cdb3732493",
+            "component_type": "PointLight"
+          }
+        ],
+        "HeadlightGlows": [],
+        "TailLamps": [
+          {
+            "_type": "component",
+            "go": "4f5e0e3c-8ca9-854a-ad44-993b31b54b40",
+            "component_id": "096996f7-8a44-8f33-8227-2ca4a8b3402e",
+            "component_type": "PointLight"
+          },
+          {
+            "_type": "component",
+            "go": "84a99253-eb33-8e1b-972a-3abc143b7691",
+            "component_id": "d6e78eb4-d34e-8c32-8ab9-e18df11853c9",
+            "component_type": "PointLight"
+          }
+        ],
+        "BrakeLamps": [
+          {
+            "_type": "component",
+            "go": "2340784e-a758-8d48-ae09-d0060c921aa3",
+            "component_id": "b92e7485-dc90-848c-ad12-661144a2ec4e",
+            "component_type": "PointLight"
+          },
+          {
+            "_type": "component",
+            "go": "b3c16775-ca5e-8e0f-a748-87783ae86f5d",
+            "component_id": "a08ea073-b1e2-8697-8808-2bc102a3ed94",
+            "component_type": "PointLight"
+          }
+        ],
+        "ReverseLamps": [
+          {
+            "_type": "component",
+            "go": "fa46b763-567d-8c06-95f0-ef67c62cc412",
+            "component_id": "dbb02ae6-19a0-8ded-a7f9-8ccb55839bee",
+            "component_type": "PointLight"
+          },
+          {
+            "_type": "component",
+            "go": "efff06fc-cfbc-89ff-8c69-52c77fc894c3",
+            "component_id": "8cf98b44-184b-87d2-9ab1-030d7386f65f",
+            "component_type": "PointLight"
+          }
+        ],
+        "LeftSignals": [
+          {
+            "_type": "component",
+            "go": "27bd7162-e97a-8d9c-aff0-e71d821f7e7d",
+            "component_id": "ef36cfd5-a94b-8c76-812f-0b29483a7fc3",
+            "component_type": "PointLight"
+          },
+          {
+            "_type": "component",
+            "go": "a10a52b0-437e-8d3e-9f19-5b4f51416507",
+            "component_id": "8c39f7ec-be61-8ef2-b7c6-be30cc5da40e",
+            "component_type": "PointLight"
+          }
+        ],
+        "RightSignals": [
+          {
+            "_type": "component",
+            "go": "e961cc0e-4b83-82e2-846c-f10f9ea77149",
+            "component_id": "5ad5c170-31a0-8f73-b059-0fe1463b3750",
+            "component_type": "PointLight"
+          },
+          {
+            "_type": "component",
+            "go": "712c2dd9-9365-8b25-af4d-5e12bfb09a99",
+            "component_id": "18bb1287-c4c8-8584-a923-932191a8b34d",
+            "component_type": "PointLight"
+          }
+        ],
+        "LensKeys": [
+          "FrontLensForward",
+          "FrontLensSection0",
+          "FrontLensStyles0",
+          "RearLensSection0",
+          "BrakeLensSection0",
+          "ReverseLensForward",
+          "ReverseLensSection0"
+        ],
+        "LensZones": [
+          "89.5489,97.048,1,0",
+          "16.4081,2.3587,34.5095,8.4343",
+          "1,0,0,0",
+          "13.3842,7.6854,23.8793,11.9234",
+          "23.4096,7.7319,32.7184,15.7614",
+          "-93.2798,-91.7122,1,0",
+          "18.0829,12.1514,23.8561,15.7614"
+        ],
+        "LensGroups": [],
+        "DedicatedLens": false,
+        "SharedRearAtlas": false,
+        "RotatedLensRoot": false,
+        "TintedRear": false,
+        "SignalLens": false,
+        "DoubleHeadlight": false,
+        "SeparateStop": true,
+        "BeamTint": "1,0.9,0.6,1",
+        "LowBeamRange": 1780,
+        "LowBeamCone": 35,
+        "LowBeamBrightness": 11.5,
+        "HighBeamRange": 3240,
+        "HighBeamCone": 27,
+        "HighBeamBrightness": 17,
+        "WarmUpTime": 0.105,
+        "HoldTime": 0.35
+      }
+    ],
+    "Children": [
+      {
+        "__guid": "e4f59885-fc49-8885-b5d2-db8fcc395669",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Shell",
+        "Position": "0,0,0",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.SkinnedModelRenderer",
+            "__guid": "866447a1-b3bb-8e31-83c9-c52c36fe03a9",
+            "__enabled": true,
+            "Flags": 0,
+            "Model": "models/nlw_catalog/craft/nlw_futo_shell.vmdl",
+            "Tint": "1,1,1,1",
+            "RenderType": "On",
+            "CreateAttachments": false,
+            "UseAnimGraph": false,
+            "BodyGroups": 18446744073248875041
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "b31e26fa-a1bc-8c46-a0ea-e9087453c018",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Hub 0",
+        "Position": "62.5306,33.106,-9.2013",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [],
+        "Children": [
+          {
+            "__guid": "821f1a3f-7001-86fb-8152-f39683ac3102",
+            "__version": 2,
+            "Flags": 0,
+            "Name": "Wheel0",
+            "Position": "0,0,0",
+            "Rotation": "0,0,0,1",
+            "Scale": "1,1,1",
+            "Enabled": true,
+            "NetworkMode": 1,
+            "NetworkFlags": 0,
+            "NetworkOrphaned": 0,
+            "NetworkTransmit": true,
+            "OwnerTransfer": 1,
+            "Components": [
+              {
+                "__type": "Sandbox.ModelRenderer",
+                "__guid": "5be2fe1a-af7a-8a37-a682-09e487a81900",
+                "__enabled": true,
+                "Flags": 0,
+                "Model": "models/nlw_catalog/craft/nlw_futo_wheel0.vmdl",
+                "Tint": "1,1,1,1",
+                "RenderType": "On",
+                "CreateAttachments": false,
+                "UseAnimGraph": false
+              }
+            ],
+            "Children": []
+          }
+        ]
+      },
+      {
+        "__guid": "c61675a8-aeab-8afc-b3eb-6608e5f066d4",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Hub 1",
+        "Position": "62.5306,-33.1082,-9.2013",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [],
+        "Children": [
+          {
+            "__guid": "33a73260-fa19-8dfd-945c-9e5d5c3b3db8",
+            "__version": 2,
+            "Flags": 0,
+            "Name": "Wheel1",
+            "Position": "0,0,0",
+            "Rotation": "0,0,0,1",
+            "Scale": "1,1,1",
+            "Enabled": true,
+            "NetworkMode": 1,
+            "NetworkFlags": 0,
+            "NetworkOrphaned": 0,
+            "NetworkTransmit": true,
+            "OwnerTransfer": 1,
+            "Components": [
+              {
+                "__type": "Sandbox.ModelRenderer",
+                "__guid": "9a868695-ae9c-86d0-8bdc-54d3b64945df",
+                "__enabled": true,
+                "Flags": 0,
+                "Model": "models/nlw_catalog/craft/nlw_futo_wheel1.vmdl",
+                "Tint": "1,1,1,1",
+                "RenderType": "On",
+                "CreateAttachments": false,
+                "UseAnimGraph": false
+              }
+            ],
+            "Children": []
+          }
+        ]
+      },
+      {
+        "__guid": "2dfa93e0-9382-84c5-8654-c8febf72aef2",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Hub 2",
+        "Position": "-51.2893,33.106,-9.2013",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [],
+        "Children": [
+          {
+            "__guid": "68532288-89ab-8b91-b806-aa0b707b2744",
+            "__version": 2,
+            "Flags": 0,
+            "Name": "Wheel2",
+            "Position": "0,0,0",
+            "Rotation": "0,0,0,1",
+            "Scale": "1,1,1",
+            "Enabled": true,
+            "NetworkMode": 1,
+            "NetworkFlags": 0,
+            "NetworkOrphaned": 0,
+            "NetworkTransmit": true,
+            "OwnerTransfer": 1,
+            "Components": [
+              {
+                "__type": "Sandbox.ModelRenderer",
+                "__guid": "1f9d5c5d-b3b3-84f9-b8c4-fc0d755bfc71",
+                "__enabled": true,
+                "Flags": 0,
+                "Model": "models/nlw_catalog/craft/nlw_futo_wheel2.vmdl",
+                "Tint": "1,1,1,1",
+                "RenderType": "On",
+                "CreateAttachments": false,
+                "UseAnimGraph": false
+              }
+            ],
+            "Children": []
+          }
+        ]
+      },
+      {
+        "__guid": "188c7e76-803c-8101-aeec-f7b433794b18",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Hub 3",
+        "Position": "-51.2893,-33.1083,-9.2013",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [],
+        "Children": [
+          {
+            "__guid": "c68c5c42-1524-8243-8050-d3a6c927bab8",
+            "__version": 2,
+            "Flags": 0,
+            "Name": "Wheel3",
+            "Position": "0,0,0",
+            "Rotation": "0,0,0,1",
+            "Scale": "1,1,1",
+            "Enabled": true,
+            "NetworkMode": 1,
+            "NetworkFlags": 0,
+            "NetworkOrphaned": 0,
+            "NetworkTransmit": true,
+            "OwnerTransfer": 1,
+            "Components": [
+              {
+                "__type": "Sandbox.ModelRenderer",
+                "__guid": "a03025f0-64bd-89e0-b22b-4c4693ffba02",
+                "__enabled": true,
+                "Flags": 0,
+                "Model": "models/nlw_catalog/craft/nlw_futo_wheel3.vmdl",
+                "Tint": "1,1,1,1",
+                "RenderType": "On",
+                "CreateAttachments": false,
+                "UseAnimGraph": false
+              }
+            ],
+            "Children": []
+          }
+        ]
+      },
+      {
+        "__guid": "72a08e44-48a1-8a2b-b9ae-f4d8d5ad0c8c",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Seat 0",
+        "Position": "-2.9275,15.259,-20.1946",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "NLWSeat",
+            "__guid": "a2f03a49-09ae-81fd-838e-d18c4d3fc8c5",
+            "__enabled": true,
+            "Flags": 0,
+            "SeatPosition": {
+              "_type": "gameobject",
+              "go": "72a08e44-48a1-8a2b-b9ae-f4d8d5ad0c8c"
+            },
+            "EyePosition": {
+              "_type": "gameobject",
+              "go": "58fc4805-55dd-8c1e-bd9a-c726675d2efc"
+            },
+            "PreferredExit": {
+              "_type": "gameobject",
+              "go": "17fc88cf-3fef-8e8a-a81f-1a56122fdac0"
+            },
+            "ExitPoints": [
+              {
+                "_type": "gameobject",
+                "go": "17fc88cf-3fef-8e8a-a81f-1a56122fdac0"
+              }
+            ],
+            "AllowWeapons": false,
+            "SitPose": "ChairForward",
+            "SitHeight": -0.15,
+            "PitchRange": "-75,58",
+            "YawRange": "-115,115",
+            "TooltipTitle": "Northline Karin Futo"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "58fc4805-55dd-8c1e-bd9a-c726675d2efc",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Eye 0",
+        "Position": "-2.4275,15.259,24.3054",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [],
+        "Children": []
+      },
+      {
+        "__guid": "17fc88cf-3fef-8e8a-a81f-1a56122fdac0",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Exit 0",
+        "Position": "-7.4275,70.3811,4",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [],
+        "Children": []
+      },
+      {
+        "__guid": "06331a47-bdc3-8ab6-b67f-4689202a1add",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Seat 1",
+        "Position": "-2.9275,-15.259,-20.1946",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "NLWSeat",
+            "__guid": "7dabad14-f37f-8a49-961c-9686dd811ff0",
+            "__enabled": true,
+            "Flags": 0,
+            "SeatPosition": {
+              "_type": "gameobject",
+              "go": "06331a47-bdc3-8ab6-b67f-4689202a1add"
+            },
+            "EyePosition": {
+              "_type": "gameobject",
+              "go": "5a84c3f7-a9d1-80c7-ac5d-0e910a4b095f"
+            },
+            "PreferredExit": {
+              "_type": "gameobject",
+              "go": "43ddd303-8b4b-88cb-bb33-177482b5cde7"
+            },
+            "ExitPoints": [
+              {
+                "_type": "gameobject",
+                "go": "43ddd303-8b4b-88cb-bb33-177482b5cde7"
+              }
+            ],
+            "AllowWeapons": false,
+            "SitPose": "ChairForward",
+            "SitHeight": -0.15,
+            "PitchRange": "-75,58",
+            "YawRange": "-115,115",
+            "TooltipTitle": "Northline Karin Futo"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "5a84c3f7-a9d1-80c7-ac5d-0e910a4b095f",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Eye 1",
+        "Position": "-2.4275,-15.259,24.3054",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [],
+        "Children": []
+      },
+      {
+        "__guid": "43ddd303-8b4b-88cb-bb33-177482b5cde7",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Exit 1",
+        "Position": "-7.4275,-70.3811,4",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [],
+        "Children": []
+      },
+      {
+        "__guid": "b31cbad9-ab97-88f5-abde-889e9dda1027",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Driver door",
+        "Position": "37.0809,35.8237,4.9852",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.BoxCollider",
+            "__guid": "bc0ee3de-8c9f-8109-b743-757b31a1e65f",
+            "__enabled": true,
+            "Flags": 0,
+            "Static": false,
+            "IsTrigger": true,
+            "Center": "-30.9517,-2.31668,7.65696",
+            "Scale": "62.31528,19.74829,48.96367"
+          },
+          {
+            "__type": "NLWPanel",
+            "__guid": "316bc928-6c22-8903-ab7b-1af96625e4b8",
+            "__enabled": true,
+            "Flags": 0,
+            "Chassis": {
+              "_type": "component",
+              "go": "e4f59885-fc49-8885-b5d2-db8fcc395669",
+              "component_id": "866447a1-b3bb-8e31-83c9-c52c36fe03a9",
+              "component_type": "Sandbox.SkinnedModelRenderer"
+            },
+            "BoneName": "door_dside_f",
+            "PanelKind": 0,
+            "OpenAngles": "0,-62,0",
+            "UseVehicleRig": true,
+            "BodyGroups": [],
+            "DriverSeat": {
+              "_type": "component",
+              "go": "72a08e44-48a1-8a2b-b9ae-f4d8d5ad0c8c",
+              "component_id": "a2f03a49-09ae-81fd-838e-d18c4d3fc8c5",
+              "component_type": "NLWSeat"
+            }
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "af6b4a9a-c896-891e-8166-de9d496996e6",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Passenger door",
+        "Position": "37.0809,-35.8236,4.9852",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.BoxCollider",
+            "__guid": "30fad6a1-db75-8d21-b652-72952f63ea7c",
+            "__enabled": true,
+            "Flags": 0,
+            "Static": false,
+            "IsTrigger": true,
+            "Center": "-30.95172,2.31664,7.65696",
+            "Scale": "62.31528,19.74828,48.96367"
+          },
+          {
+            "__type": "NLWPanel",
+            "__guid": "f1386b76-ad4c-89a0-9675-f04a309eeff4",
+            "__enabled": true,
+            "Flags": 0,
+            "Chassis": {
+              "_type": "component",
+              "go": "e4f59885-fc49-8885-b5d2-db8fcc395669",
+              "component_id": "866447a1-b3bb-8e31-83c9-c52c36fe03a9",
+              "component_type": "Sandbox.SkinnedModelRenderer"
+            },
+            "BoneName": "door_pside_f",
+            "PanelKind": 1,
+            "OpenAngles": "0,62,0",
+            "UseVehicleRig": true,
+            "BodyGroups": [],
+            "PassengerSeat": {
+              "_type": "component",
+              "go": "06331a47-bdc3-8ab6-b67f-4689202a1add",
+              "component_id": "7dabad14-f37f-8a49-961c-9686dd811ff0",
+              "component_type": "NLWSeat"
+            }
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "d216d7d6-4eb9-81fa-803f-64276ab223fb",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Hood",
+        "Position": "37.0891,0,17.2885",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.BoxCollider",
+            "__guid": "4ff19d1f-ceaf-8113-a63c-3be474b2d251",
+            "__enabled": true,
+            "Flags": 0,
+            "Static": false,
+            "IsTrigger": true,
+            "Center": "29.23861,-0.00001,-4.09973",
+            "Scale": "58.45402,64.19938,10.14164"
+          },
+          {
+            "__type": "NLWPanel",
+            "__guid": "fdc49700-5d84-89bf-9714-ffee82fa7408",
+            "__enabled": true,
+            "Flags": 0,
+            "Chassis": {
+              "_type": "component",
+              "go": "e4f59885-fc49-8885-b5d2-db8fcc395669",
+              "component_id": "866447a1-b3bb-8e31-83c9-c52c36fe03a9",
+              "component_type": "Sandbox.SkinnedModelRenderer"
+            },
+            "BoneName": "bonnet",
+            "PanelKind": 2,
+            "OpenAngles": "-59,0,0",
+            "UseVehicleRig": true,
+            "BodyGroups": []
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "a9712b9d-845f-81d4-87b7-5d531734b4d0",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Trunk",
+        "Position": "-65.2812,0,20.2148",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.BoxCollider",
+            "__guid": "a640beff-bdcf-8585-8891-fca077441f77",
+            "__enabled": true,
+            "Flags": 0,
+            "Static": false,
+            "IsTrigger": true,
+            "Center": "-13.85149,0.00002,-3.87416",
+            "Scale": "27.54061,63.362,9.23448"
+          },
+          {
+            "__type": "NLWPanel",
+            "__guid": "716149c9-e128-8c40-b615-a1ca230b3878",
+            "__enabled": true,
+            "Flags": 0,
+            "Chassis": {
+              "_type": "component",
+              "go": "e4f59885-fc49-8885-b5d2-db8fcc395669",
+              "component_id": "866447a1-b3bb-8e31-83c9-c52c36fe03a9",
+              "component_type": "Sandbox.SkinnedModelRenderer"
+            },
+            "BoneName": "boot",
+            "PanelKind": 3,
+            "OpenAngles": "59,0,0",
+            "UseVehicleRig": true,
+            "BodyGroups": []
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "909d3db9-2b47-80b0-8e2d-116a3e8448fe",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Column",
+        "Position": "13.0385,15.3579,14.7884",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ModelRenderer",
+            "__guid": "673be1b9-c2a9-8ea3-b717-9090f369af5b",
+            "__enabled": true,
+            "Flags": 0,
+            "Model": "models/nlw_catalog/craft/nlw_futo_column.vmdl",
+            "Tint": "1,1,1,1",
+            "RenderType": "On",
+            "CreateAttachments": false,
+            "UseAnimGraph": false
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "c8818e5e-c67b-8709-aeb1-e86936283c9d",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Pedal 8",
+        "Position": "17.07248,23.25899,-5.19459",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [],
+        "Children": []
+      },
+      {
+        "__guid": "f63a2e8d-b031-8a6e-adef-34124fbd7cfb",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Pedal -7",
+        "Position": "22.07248,8.25899,-6.19459",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [],
+        "Children": []
+      },
+      {
+        "__guid": "4979bcb0-caaf-81c1-a59b-c98e76068cf0",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Pedal -1",
+        "Position": "22.07248,14.25899,-6.19459",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [],
+        "Children": []
+      },
+      {
+        "__guid": "a4872ce2-1d35-8f56-9b21-cea48dcc7ae1",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Tailpipe smoke 1",
+        "Position": "-95.5784,-21,-7.2013",
+        "Rotation": "0.0344550684,-0.00256975554,0.996634841,0.07433182",
+        "Scale": "1,1,1",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.ParticleEffect",
+            "__guid": "63da7c66-3b59-861f-9b38-0b26bed89de8",
+            "__enabled": true,
+            "Flags": 0,
+            "__version": 3,
+            "Alpha": {
+              "Type": "Curve",
+              "Evaluation": "Life",
+              "CurveA": [
+                {
+                  "x": 0,
+                  "y": 0.08,
+                  "in": 0,
+                  "out": 0,
+                  "mode": "Linear"
+                },
+                {
+                  "x": 0.18,
+                  "y": 0.3,
+                  "in": 0,
+                  "out": 0,
+                  "mode": "Linear"
+                },
+                {
+                  "x": 0.45,
+                  "y": 0.2,
+                  "in": 0,
+                  "out": 0,
+                  "mode": "Linear"
+                },
+                {
+                  "x": 1,
+                  "y": 0,
+                  "in": 0,
+                  "out": 0,
+                  "mode": "Linear"
+                }
+              ],
+              "CurveB": [
+                {
+                  "x": 0.5,
+                  "y": 0.5,
+                  "in": 0,
+                  "out": 0,
+                  "mode": "Mirrored"
+                }
+              ]
+            },
+            "AngularVelocity": {
+              "X": 0,
+              "Y": 0,
+              "Z": 0
+            },
+            "ApplyAlpha": true,
+            "ApplyColor": true,
+            "ApplyRotation": true,
+            "ApplyShape": true,
+            "Bounce": 1,
+            "Brightness": 1,
+            "Bumpiness": 0,
+            "Collision": false,
+            "CollisionIgnore": null,
+            "CollisionPrefab": null,
+            "CollisionPrefabAlign": false,
+            "CollisionPrefabChance": 1,
+            "CollisionPrefabRotation": 0,
+            "CollisionRadius": 1,
+            "ConstantMovement": {
+              "X": 0,
+              "Y": 0,
+              "Z": 0
+            },
+            "Damping": 0.9,
+            "DieOnCollisionChance": 0,
+            "FollowerPrefab": null,
+            "FollowerPrefabChance": 1,
+            "FollowerPrefabKill": true,
+            "Force": true,
+            "ForceDirection": "0,0,1",
+            "ForceScale": 8,
+            "ForceSpace": "World",
+            "Friction": 1,
+            "Gradient": "1,1,1,1",
+            "InitialPitch": 0,
+            "InitialRoll": {
+              "Type": "Range",
+              "Evaluation": "Seed",
+              "Constants": "-180,180,0,0"
+            },
+            "InitialScale": {
+              "Type": "Range",
+              "Evaluation": "Seed",
+              "Constants": "3,4.5999999,0,0"
+            },
+            "InitialVelocity": {
+              "X": 0,
+              "Y": 0,
+              "Z": 0
+            },
+            "InitialYaw": 0,
+            "Lifetime": {
+              "Type": "Range",
+              "Evaluation": "Seed",
+              "Constants": "0.699999988,1.25,0,0"
+            },
+            "LocalSpace": 0,
+            "MaxParticles": 32,
+            "OnComponentDestroy": null,
+            "OnComponentDisabled": null,
+            "OnComponentEnabled": null,
+            "OnComponentFixedUpdate": null,
+            "OnComponentStart": null,
+            "OnComponentUpdate": null,
+            "OnParticleCreated": null,
+            "OnParticleDestroyed": null,
+            "OrbitalForce": {
+              "X": 0,
+              "Y": 0,
+              "Z": 0
+            },
+            "OrbitalPull": 0,
+            "PerParticleTimeScale": 1,
+            "Pitch": 0,
+            "PreWarm": 0,
+            "PushStrength": 0,
+            "Roll": 0,
+            "Scale": {
+              "Type": "Curve",
+              "Evaluation": "Life",
+              "CurveA": [
+                {
+                  "x": 0,
+                  "y": 1,
+                  "in": 0,
+                  "out": 0,
+                  "mode": "Linear"
+                },
+                {
+                  "x": 0.45,
+                  "y": 2.7,
+                  "in": 0,
+                  "out": 0,
+                  "mode": "Linear"
+                },
+                {
+                  "x": 1,
+                  "y": 4.4,
+                  "in": 0,
+                  "out": 0,
+                  "mode": "Linear"
+                }
+              ],
+              "CurveB": [
+                {
+                  "x": 0.5,
+                  "y": 0.5,
+                  "in": 0,
+                  "out": 0,
+                  "mode": "Mirrored"
+                }
+              ]
+            },
+            "SequenceFitToLifetime": false,
+            "SequenceId": 0,
+            "SequenceSpeed": 1,
+            "SequenceTime": 1,
+            "SheetSequence": false,
+            "SnapToFrame": false,
+            "StartDelay": 0,
+            "StartVelocity": {
+              "Type": "Range",
+              "Evaluation": "Seed",
+              "Constants": "1,5,0,0"
+            },
+            "Stretch": 0,
+            "TimeScale": 1,
+            "Timing": "GameTime",
+            "Tint": "0.56,0.58,0.6,1",
+            "UsePrefabFeature": false,
+            "Yaw": 0
+          },
+          {
+            "__type": "Sandbox.ParticleSpriteRenderer",
+            "__guid": "22752a9a-5b0a-8042-bf99-3d532bbd67c7",
+            "__enabled": true,
+            "Flags": 0,
+            "__version": 2,
+            "Additive": false,
+            "Alignment": "LookAtCamera",
+            "BlurAmount": 0.5,
+            "BlurOpacity": 0.5,
+            "BlurSpacing": 0.5,
+            "CameraFadeFar": 0,
+            "CameraFadeNear": 0,
+            "DepthFeather": 5,
+            "FaceVelocity": false,
+            "FogStrength": 1,
+            "LeadingTrail": true,
+            "Lighting": false,
+            "MotionBlur": false,
+            "NormalTexture": null,
+            "OnComponentDestroy": null,
+            "OnComponentDisabled": null,
+            "OnComponentEnabled": null,
+            "OnComponentFixedUpdate": null,
+            "OnComponentStart": null,
+            "OnComponentUpdate": null,
+            "Opaque": false,
+            "PlaybackSpeed": 1,
+            "Refraction": false,
+            "RefractionStrength": 8,
+            "RenderOptions": {
+              "GameLayer": true,
+              "OverlayLayer": false,
+              "BloomLayer": false,
+              "AfterUILayer": false
+            },
+            "RotationOffset": 0,
+            "Scale": 1,
+            "Shadows": false,
+            "SortMode": "Unsorted",
+            "Sprite": "vehicles/nlw/exhaust_smoke.sprite",
+            "StartingAnimationName": "Default",
+            "StretchFadeIn": 0,
+            "StretchLengthLimits": "0,2000",
+            "StretchTime": 0.1,
+            "TextureFilter": "Bilinear",
+            "VelocityStretch": false
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "dcd4c1ab-69ef-8605-a163-3adc0887c1c1",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "FrontLamps 0",
+        "Position": "99.048,-25.4588,5.3965",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.PointLight",
+            "__guid": "cb3c308b-16e2-8ba5-97cb-a31f171d2674",
+            "__enabled": false,
+            "Flags": 0,
+            "Radius": 60,
+            "Shadows": false,
+            "LightColor": "1,1,1,1"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "2af02d0a-56f9-80a4-88aa-c9e3defbcf57",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "LowBeams 0",
+        "Position": "99.048,-25.4588,5.3965",
+        "Rotation": "0,0.02312,0,0.99973",
+        "Scale": "1,1,1",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.SpotLight",
+            "__guid": "2f9f84aa-865e-8213-813c-3a219644b3d7",
+            "__enabled": false,
+            "Flags": 0,
+            "Radius": 1800,
+            "Shadows": false,
+            "LightColor": "1,1,1,1"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "8df2dbd6-fbcd-8500-a513-3a64cec157de",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "HighBeams 0",
+        "Position": "99.048,-25.4588,5.3965",
+        "Rotation": "0,0.02312,0,0.99973",
+        "Scale": "1,1,1",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.SpotLight",
+            "__guid": "427b50e4-c0c9-8887-b010-94b07276ecf8",
+            "__enabled": false,
+            "Flags": 0,
+            "Radius": 1800,
+            "Shadows": false,
+            "LightColor": "1,1,1,1"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "2abf71be-5cf3-8c80-9bab-72a2a6dac01e",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "FrontLamps 1",
+        "Position": "99.048,25.4588,5.3965",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.PointLight",
+            "__guid": "8b232f49-38b9-84d2-bc66-09cdb3732493",
+            "__enabled": false,
+            "Flags": 0,
+            "Radius": 60,
+            "Shadows": false,
+            "LightColor": "1,1,1,1"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "16c93167-09c2-810b-9ade-e02a0c094f8f",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "LowBeams 1",
+        "Position": "99.048,25.4588,5.3965",
+        "Rotation": "0,0.02312,0,0.99973",
+        "Scale": "1,1,1",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.SpotLight",
+            "__guid": "21b7e448-2fc3-8ab7-b4f5-2c3b546c8ddd",
+            "__enabled": false,
+            "Flags": 0,
+            "Radius": 1800,
+            "Shadows": false,
+            "LightColor": "1,1,1,1"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "c5c441d8-3d34-863c-8ec5-077e2a54d1ea",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "HighBeams 1",
+        "Position": "99.048,25.4588,5.3965",
+        "Rotation": "0,0.02312,0,0.99973",
+        "Scale": "1,1,1",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.SpotLight",
+            "__guid": "b0cd3c9c-2fee-8026-8886-1f2d93c7bff0",
+            "__enabled": false,
+            "Flags": 0,
+            "Radius": 1800,
+            "Shadows": false,
+            "LightColor": "1,1,1,1"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "e961cc0e-4b83-82e2-846c-f10f9ea77149",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "RightSignals 0",
+        "Position": "99.048,-34.5095,5.3965",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.PointLight",
+            "__guid": "5ad5c170-31a0-8f73-b059-0fe1463b3750",
+            "__enabled": false,
+            "Flags": 0,
+            "Radius": 60,
+            "Shadows": false,
+            "LightColor": "1,1,1,1"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "27bd7162-e97a-8d9c-aff0-e71d821f7e7d",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "LeftSignals 0",
+        "Position": "99.048,34.5095,5.3965",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.PointLight",
+            "__guid": "ef36cfd5-a94b-8c76-812f-0b29483a7fc3",
+            "__enabled": false,
+            "Flags": 0,
+            "Radius": 60,
+            "Shadows": false,
+            "LightColor": "1,1,1,1"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "4f5e0e3c-8ca9-854a-ad44-993b31b54b40",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "TailLamps 0",
+        "Position": "-95.9078,-18.6318,9.8044",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.PointLight",
+            "__guid": "096996f7-8a44-8f33-8227-2ca4a8b3402e",
+            "__enabled": false,
+            "Flags": 0,
+            "Radius": 60,
+            "Shadows": false,
+            "LightColor": "1,1,1,1"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "84a99253-eb33-8e1b-972a-3abc143b7691",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "TailLamps 1",
+        "Position": "-95.9078,18.6318,9.8044",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.PointLight",
+            "__guid": "d6e78eb4-d34e-8c32-8ab9-e18df11853c9",
+            "__enabled": false,
+            "Flags": 0,
+            "Radius": 60,
+            "Shadows": false,
+            "LightColor": "1,1,1,1"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "712c2dd9-9365-8b25-af4d-5e12bfb09a99",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "RightSignals 1",
+        "Position": "-95.9078,-23.8793,9.8044",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.PointLight",
+            "__guid": "18bb1287-c4c8-8584-a923-932191a8b34d",
+            "__enabled": false,
+            "Flags": 0,
+            "Radius": 60,
+            "Shadows": false,
+            "LightColor": "1,1,1,1"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "a10a52b0-437e-8d3e-9f19-5b4f51416507",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "LeftSignals 1",
+        "Position": "-95.9078,23.8793,9.8044",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.PointLight",
+            "__guid": "8c39f7ec-be61-8ef2-b7c6-be30cc5da40e",
+            "__enabled": false,
+            "Flags": 0,
+            "Radius": 60,
+            "Shadows": false,
+            "LightColor": "1,1,1,1"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "2340784e-a758-8d48-ae09-d0060c921aa3",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "BrakeLamps 0",
+        "Position": "-95.8148,-28.064,11.7466",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.PointLight",
+            "__guid": "b92e7485-dc90-848c-ad12-661144a2ec4e",
+            "__enabled": false,
+            "Flags": 0,
+            "Radius": 60,
+            "Shadows": false,
+            "LightColor": "1,1,1,1"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "b3c16775-ca5e-8e0f-a748-87783ae86f5d",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "BrakeLamps 1",
+        "Position": "-95.8148,28.064,11.7466",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.PointLight",
+            "__guid": "a08ea073-b1e2-8697-8808-2bc102a3ed94",
+            "__enabled": false,
+            "Flags": 0,
+            "Radius": 60,
+            "Shadows": false,
+            "LightColor": "1,1,1,1"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "fa46b763-567d-8c06-95f0-ef67c62cc412",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "ReverseLamps 0",
+        "Position": "-95.2798,-20.9695,13.9564",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.PointLight",
+            "__guid": "dbb02ae6-19a0-8ded-a7f9-8ccb55839bee",
+            "__enabled": false,
+            "Flags": 0,
+            "Radius": 60,
+            "Shadows": false,
+            "LightColor": "1,1,1,1"
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "efff06fc-cfbc-89ff-8c69-52c77fc894c3",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "ReverseLamps 1",
+        "Position": "-95.2798,20.9695,13.9564",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__type": "Sandbox.PointLight",
+            "__guid": "8cf98b44-184b-87d2-9ab1-030d7386f65f",
+            "__enabled": false,
+            "Flags": 0,
+            "Radius": 60,
+            "Shadows": false,
+            "LightColor": "1,1,1,1"
+          }
+        ],
+        "Children": []
+      }
+    ]
+  },
+  "ResourceVersion": 2,
+  "ShowInMenu": false,
+  "__references": [],
+  "__version": 2
+}

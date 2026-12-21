@@ -1,63 +1,34 @@
-# Northline Dev Kit
+# Northline Vehicles
 
-Build a separate vehicle add-on for [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766) in s&box Sandbox. Edit a small JavaScript configuration, build a project, fit your own artwork and publish it under **your own Steam Workshop item ID**. The host enables Northline Vehicles and your item together. Northline supplies the shared controller, so your item ships without a copy of the game scripts.
+[**Steam Workshop**](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766) · [**Download ZIP**](https://github.com/dispersivia-oss/northline-devkit/archive/refs/heads/main.zip) · [**Documentation**](docs/README.md) · [**Report an issue**](https://github.com/dispersivia-oss/northline-devkit/issues/new/choose)
 
-**Compatibility** · The new road equipment and shared weather keys require the Northline Vehicles update with `HoverEnabled`, `TrailingWheelModels`, road guns and `AtlasKey`. Earlier builds can ignore these fields. Check your installation before reporting missing features. This repository does not update the Steam item.
+Build and publish a vehicle for **Sandbox in s&box**. Copy one complete project from [Controllers](Controllers/README.md), open its `.sbproj` in the s&box editor and edit the `.prefab` and `.sent` as text. No external build tools are required. The host enables [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766) and your item together. Northline provides the shared controller, models and sounds.
 
-[English quick start](Tools/Creator/README.md) · [Руководство по NLWDrive](Tools/Creator/NLWDrive.md) · [169 templates](Tools/Creator/Vehicle-Catalog.md) · [Car setup](Tools/Creator/Vehicle-Setup.md) · [Other vehicles](Tools/Creator/Other-Vehicles.md)
+[**English quick start**](docs/First-Addon.md#quick-start) · [**Vehicle setup**](docs/Vehicle-Setup.md) · [**Other vehicle types**](docs/Other-Vehicles.md) · [**How to contribute**](CONTRIBUTING.md)
 
-## Создать первый аддон
+## Создать свой транспорт
 
-Понадобятся редактор s&box, [Node.js 22.12 или новее](https://nodejs.org/) и подписка на [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766). Скачайте весь репозиторий через **Code → Download ZIP** и распакуйте в отдельную папку вне игровых аддонов. Сторонние библиотеки npm не нужны. В терминале из корня выполните
+1. Подпишитесь на [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766). [Скачайте архив](https://github.com/dispersivia-oss/northline-devkit/archive/refs/heads/main.zip) и распакуйте вне папки игровых аддонов.
+2. Скопируйте **одну папку проекта целиком**, например [Controllers/Car](Controllers/Car/). Откройте `nlw_studio__aster64.sbproj` в редакторе s&box. Для первой правки найдите `TankCapacity` в [префабе](Controllers/Car/Assets/vehicles/nlw_addons/studio/aster64.prefab) и замените `72` на `90`.
+3. Включите оба аддона в Sandbox. Создайте машину через **Q → Northline**. Для публикации задайте свои идентификаторы, модель и иконку, затем добавьте Northline Vehicles в обязательные предметы.
 
-```sh
-node Tools/Creator/Test.cjs
-node Tools/Creator/Build.cjs Tools/Creator/Examples/SkySix.cjs ../northline-sky-six
-node Tools/Creator/Check.cjs ../northline-sky-six
-```
+**[Первый аддон от копирования до Steam](docs/First-Addon.md)** · **[Все настройки NLWDrive](docs/NLWDrive.md)** · **[Игрокам и хостам](docs/Players.md)**
 
-Откройте в редакторе созданный `../northline-sky-six/nlw_studio__skysix.sbproj`. Папка самого Dev Kit служит библиотекой шаблонов. Публиковать её целиком нельзя. Для езды запустите Sandbox с обоими аддонами и найдите **Northline Sky Six** в **Q → Northline → Весь транспорт**. В отдельном редакторе без подключённой базы могут отсутствовать общие модели и типы компонентов. Сохраните исходный префаб перед редактированием. Не пересохраняйте его с потерянными компонентами.
+## Примеры контроллеров
 
-### Шесть колёс, полёт и две пушки
+В [Controllers](Controllers/README.md) лежат 16 проектов для всех 14 режимов `NLWDrive`. В [каталоге](docs/Vehicle-Catalog.md) можно выбрать ещё 170 проектов по 20 категориям. Каждый проект содержит свои настройки и ссылки на общий контроллер из подписки.
 
-[SkySix.cjs](Tools/Creator/Examples/SkySix.cjs) использует трёхосный грузовик. Его штатный кузов служит примером. Контроллер создаёт третью пару колёс, использует две точки тяги и стреляет поочерёдно из двух фиксированных точек. Видимые стволы и другие декоративные детали автор добавляет в свою модель.
-
-```js
-configure({ thirdAxle, hover, fixedGuns }) {
-  thirdAxle(57);
-  hover({ speed: 1320, jets: [[-362,43,13], [-362,-43,13]], fold: false });
-  fixedGuns([[198,42,18], [198,-42,18]], 24);
-}
-```
-
-При работающем двигателе удерживайте **H** для смены режима. В полёте используйте **W/S** для тяги, **A/D** для поворота, **Пробел** для набора высоты и действие приседания для снижения. **ЛКМ** управляет курсовыми пушками и на земле, и в полёте. Перед посадкой снизьте высоту. Третья ось повторяет работу задней подвески с дополнительными точками контакта. Все шесть колёс могут иметь свои модели. Независимую трансмиссию для шести колёс этот пример не добавляет.
-
-### Выбрать другой тип
-
-| Нужная техника | Стартовый файл или ключ |
+| Что собрать | Открыть проект |
 |---|---|
-| Автомобиль с коробкой передач и покраской | [Vehicle.cjs](Tools/Creator/Vehicle.cjs) |
-| Пятиместный вертолёт | [Helicopter.cjs](Tools/Creator/Examples/Helicopter.cjs) |
-| Самолёт с винтом и фиксированным шасси | [Plane.cjs](Tools/Creator/Examples/Plane.cjs) |
-| Мотоцикл, квадроцикл, прицеп, танк, водный транспорт и другие варианты | [FromCatalog.cjs](Tools/Creator/Examples/FromCatalog.cjs) и [каталог](Tools/Creator/Vehicle-Catalog.md) |
+| Автомобиль, мотоцикл, квадроцикл | [Car](Controllers/Car/) · [Motorcycle](Controllers/Motorcycle/) · [ATV](Controllers/ATV/) |
+| Тягач и прицеп | [Tractor](Controllers/Tractor/) · [Trailer](Controllers/Trailer/) |
+| Летающий автомобиль, ракетный ускоритель | [Hovercar](Controllers/Hovercar/) · [Rocket](Controllers/Rocket/) |
+| Вертолёт, самолёт, дирижабль, ранец, летающий байк | [Helicopter](Controllers/Helicopter/) · [Plane](Controllers/Plane/) · [Airship](Controllers/Airship/) · [Jetpack](Controllers/Jetpack/) · [Hoverbike](Controllers/Hoverbike/) |
+| Водный транспорт, пожарная машина, танк | [Watercraft](Controllers/Watercraft/) · [FireEngine](Controllers/FireEngine/) · [Tank](Controllers/Tank/) |
+| Грузовик с шестью колёсами, полётом и пушками | [SkySix](Controllers/SkySix/) · [Разбор по шагам](docs/Sky-Six.md) |
 
-```sh
-node Tools/Creator/Build.cjs Tools/Creator/Vehicle.cjs ../northline-car
-node Tools/Creator/Build.cjs Tools/Creator/Examples/Helicopter.cjs ../northline-heli
-node Tools/Creator/Build.cjs Tools/Creator/Examples/Plane.cjs ../northline-plane
-node Tools/Creator/Build.cjs Tools/Creator/Examples/FromCatalog.cjs ../northline-bike nlw_r_9
-```
+**Совместимость.** Для полёта и пушек на обычном шасси, отдельных моделей третьей оси и общих карт окраски требуется версия Northline Vehicles с поддержкой `HoverEnabled`, `TrailingWheelModels`, курсовых пушек и `AtlasKey`. Предыдущие версии могут пропустить эти поля. Обновление этого репозитория не обновляет подписку Steam.
 
-Для своей работы скопируйте выбранный файл рядом с оригиналом и замените `author`, `id`, `title`, `description` и `icon`. Демонстрационная иконка Aster — заглушка. Не выпускайте разные проекты с одинаковыми идентификаторами. Храните код сборки и исходные ресурсы отдельно от результата. Запускайте только доверенные файлы `.cjs`, поскольку они выполняются на компьютере с правами текущего пользователя.
+## Участие в проекте
 
-## Выпустить свой предмет в Steam Workshop
-
-1. Подгоните кузов, коллизии, сиденья, камеры и точки выхода. Пройдите [проверки по типу техники](Tools/Creator/NLWDrive.md). Проверьте проект через `Check.cjs`. Генератор всегда пишет в **новую папку**, чтобы сохранить правки и Workshop ID существующего проекта.
-2. В редакторе откройте сгенерированный проект. Проверьте содержимое пакета в **Publish → Files**. В нём должны быть ваша регистрация, префаб, иконка, скомпилированные ресурсы, необходимые PNG и сведения об авторах. Уберите из поставки временные файлы и копии базового аддона.
-3. При первой публикации создайте **собственный предмет** для Sandbox. Для первой проверки удобно ограничить видимость. На странице этого предмета Steam выберите **Add/Remove Required Items** и добавьте **Northline Vehicles** с ID `3856802766`. Это ID зависимости. Его нельзя записывать как ID своего проекта.
-4. На чистом клиенте без локальных исходников включите обе подписки. Проверьте спавн через Q, посадку, управление, выход, повторное создание, сетевую синхронизацию с пассажиром и позднее подключение. После проверки выберите желаемую видимость своего предмета.
-5. Для обновлений сохраняйте свой Workshop ID, пути и метаданные `.meta`. Сравнивайте результат новой сборки с действующим проектом перед переносом. Обновляйте созданный ранее предмет.
-
-## Состав и права
-
-Шаблоны содержат параметры, ссылки и геометрию коллизий. Базовые модели, звуки, материалы и игровые скрипты предоставляет Northline Vehicles. Используйте собственное оформление и материалы, на распространение которых у вас есть права. Сохраняйте [лицензию и сведения об авторах](LICENSE).
+Выпускайте свои аддоны самостоятельно. Предложения и исправления примеров принимаются через [Issues](https://github.com/dispersivia-oss/northline-devkit/issues) и [Pull Requests](CONTRIBUTING.md). Сохраняйте [лицензию и сведения об авторах](LICENSE). Используйте графику и звук, на распространение которых у вас есть права.

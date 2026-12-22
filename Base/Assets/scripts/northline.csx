@@ -10116,12 +10116,27 @@ public sealed class NLWDamage : Component
 	}
 	protected override void OnUpdate()
 	{
+		PassToolColor();
 		if(!Chassis.IsValid() || !Drive.IsValid())return;
 		UpdatePartZones();
 		DrawPanes();
 		UpdateBodyDents();
 		if(Drive.IsRoadVehicle)UpdateSportTrim();
 		UpdateWreck();
+	}
+
+	private Color _toolColor = Color.White;
+
+	// Sandbox's Color tool tints the Prop instead of the renderer when both share a GameObject.
+	// NLWDamage's Prop has no model (it only takes damage), so pass the color on to the body.
+	// Runs on every peer: clients get the host's Prop from the tool's network refresh.
+	private void PassToolColor()
+	{
+		if(!_receiver.IsValid())_receiver=GetComponent<Prop>();
+		if(!_receiver.IsValid() || _receiver.Model.IsValid() || _receiver.Tint==_toolColor)return;
+		_toolColor=_receiver.Tint;
+		var body=GetComponent<ModelRenderer>();
+		if(body.IsValid())body.Tint=_toolColor;
 	}
 
 	private const float CatastrophicSpeed=1480f;

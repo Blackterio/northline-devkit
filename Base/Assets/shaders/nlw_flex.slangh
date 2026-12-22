@@ -1,0 +1,40 @@
+// Mesh-space pressure response. The plate of the rim stays rigid.
+float4 NorthlineWheelHub < Attribute("NorthlineWheelHub"); Default4(0,0,0,1); >;
+float4 NorthlineWheelAxis < Attribute("NorthlineWheelAxis"); Default4(0,1,0,1); >;
+float4 NorthlineLoad < Attribute("NorthlineLoad"); Default4(0,0,0,0); >;
+float4 NorthlineCasing < Attribute("NorthlineCasing"); Default4(0,0,0,0); >;
+float3 NorthlineFlex( float3 rest )
+{
+	
+	// Only the separate casing has a source bead. The tread and its UVs
+	// stay fixed when the rim diameter changes.
+	float source = NorthlineCasing.z;
+	if (source > 0.0 && abs(source-NorthlineCasing.x) > 0.0001)
+	{
+		float r = length(rest.xz) / 16.0;
+		float weight = saturate((0.93-r) / max(0.01,0.93-source));
+		rest.xz *= 1.0 + weight*(NorthlineCasing.x-source) / max(0.01,r);
+	}
+	float load = NorthlineLoad.w;
+	if ( load < 0.001 ) return rest;
+	float3 axis = NorthlineWheelAxis.xyz;
+	float3 p = rest - NorthlineWheelHub.xyz;
+	float axial = dot(p,axis);
+	float3 radial = p - axis*axial;
+	float radius = max(0.01, NorthlineWheelHub.w);
+	float side = abs(axial) / max(0.01,NorthlineWheelAxis.w);
+	float r = length(radial) / radius;
+	float bead = NorthlineCasing.x;
+	float rubber = smoothstep(bead+0.006,bead+0.065,r);
+	float flat = smoothstep(0.09,0.17,load);
+	float3 down = NorthlineLoad.xyz;
+	float facing = dot(radial,down) / max(0.01,length(radial));
+	float patch = smoothstep(lerp(0.84,0.51,flat),lerp(0.995,0.88,flat),facing);
+	float shoulder = smoothstep(0.48,0.92,side);
+	float expansion = lerp(min(load*1.35,0.095),0.34,flat);
+	float3 offset = axis*axial*expansion*shoulder*patch;
+	// Sandbox projects the tread onto its contact plane with ModelDeformer.
+	// The standalone renderer performs that projection here.
+	float depth = max(0.0,dot(p,down)-radius*(1.0-load));
+	return rest + rubber*(offset-down*depth*NorthlineCasing.y);
+}

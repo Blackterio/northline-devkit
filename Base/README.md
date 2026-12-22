@@ -1,0 +1,229 @@
+# Northline Vehicles
+
+[Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766) · [Vehicle Dev Kit](https://github.com/dispersivia-oss/northline-devkit) · [Player guide](#player-guide) · [Vehicle credits](#additional-model-credits)
+
+Northline adds 170 vehicles, a fuel pump and two service lifts to Sandbox in s&box. The host enables the add-on for the session. The Workshop item includes vehicle models, collision meshes, sounds, scripts and service menus. It runs in Sandbox without external mounts, a separate code installation or a custom startup scene.
+
+## Source snapshot
+
+**Build 2026-12-23.fb74d094f9eb** · Tested with s&box 26.12.18 · [Open the project](northline_workshop.sbproj)
+
+This identifier combines the local build date and a content hash. The project does not declare a version number. This build includes changes to the controller, shaders and vehicle prefabs made after the installed [Workshop release](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766) of December 22, 2026.
+
+Open this folder’s project directly in the s&box editor and let it compile the assets. The parent game supplies the Sandbox scene. The project retains the original Workshop ID for reference. If you publish your own work, use a new project identity and a separate Workshop item.
+
+| Path | Contents |
+| --- | --- |
+| [northline_workshop.sbproj](northline_workshop.sbproj) | Add-on settings, resource rules and Workshop metadata |
+| [Assets/scripts](Assets/scripts/) | Vehicle controller, spawn menu and service tools |
+| [Assets/models](Assets/models/) | Model definitions, DMX meshes, levels of detail, OBJ collision hulls, materials and textures |
+| [Assets/registrations](Assets/registrations/) and [Assets/vehicles](Assets/vehicles/) | Spawn entries, vehicle and service prefabs, artwork and in-game localization |
+| [Assets/sounds](Assets/sounds/) | 188 WAV source clips |
+| [Assets/shaders](Assets/shaders/), [Assets/surface](Assets/surface/) and [Assets/ui](Assets/ui/) | Shaders and includes, surface properties, styles, icons and the radio page |
+| [Tools](Tools/) | Optional host utility for importing public Steam badges |
+
+Keep each .meta file with its asset to preserve its identifier. The editor regenerates compiled resources and local caches. This snapshot omits local editor preferences and Blender file paths embedded in PNG metadata. The [authoring examples](../Controllers/) and [catalog](../Catalog/) are separate projects and depend on Northline Vehicles.
+
+The [license and credits](LICENSE) distinguish the software from third-party models, textures and audio. Check the original terms before redistributing assets.
+
+## In game
+
+Open **Q → Northline** to spawn a vehicle. Press **E** by the door to get in, **WASD** to drive and **B** or **V** to switch cameras. Hold the middle mouse button to open the radial menu.
+
+Find the Rhino tank under **Special vehicles**. To fit a regular car with armor, tracks or machine guns, spawn the **Military workshop** under **Service**, park on the wide lift and press **R**.
+
+## Working with the project
+
+Open [northline_workshop.sbproj](northline_workshop.sbproj) in the s&box editor. This is the editable base project for `facepunch.sandbox`. The editor builds the compiled assets locally.
+
+Follow the [Dukes registration](Assets/registrations/nlw/dukes.sent) to its [prefab](Assets/vehicles/nlw/dukes.prefab) to see how a vehicle uses the [shared controller](Assets/scripts/northline.csx). The [spawn menu](Assets/scripts/nlw_menu.csx) and [workshop tools](Assets/scripts/nlw_tools.csx) use the same vehicle definitions.
+
+To create a separate vehicle, start with the [public examples](https://github.com/dispersivia-oss/northline-devkit/tree/main/Controllers). Vehicle authors publish their own items and list Northline Vehicles as a required item. The host enables both subscriptions. [Sky Six](https://github.com/dispersivia-oss/northline-devkit/blob/main/docs/Sky-Six.md) demonstrates optional hover flight, a third axle and fixed guns on a road chassis. The base also resolves shared weather maps through `AtlasKey` and supports custom third-axle wheel models through `TrailingWheelModels`.
+
+See [LICENSE](LICENSE) and the [vehicle credits](#additional-model-credits) for attribution. Third-party models, textures and audio retain their original terms.
+
+## Player guide
+
+[Vehicle controls](#vehicle-controls) · [Military workshop](#military-workshop) · [Driving](#driving) · [Settings](#settings-and-tuning) · [Service](#fuel-and-service) · [Customization](#workshop-customization) · [Steam badges](#steam-badges)
+
+Bodywork and stock wheels automatically switch detail levels at approximately 25 and 60 meters from the camera. Your own vehicle stays at full detail. Empty vehicles with the engine off go to sleep on stable, level ground. The suspension wakes when someone gets in, the vehicle moves or the support underneath it disappears.
+
+### Finding a vehicle
+
+- **Dukes** includes the two-seat Dukes Jalopy with an exposed V8 and off-road tires. To remove or restore its trunk stripes, choose **Body → Stripes** in the workshop.
+- **Sports cars** and **Other aircraft** both include the Northline Deluxo Time Machine. It has twin headlights, illuminated arcs, date displays and a distinct stock V6 sound. Hold **H** with the engine running to switch flight modes.
+- **Special vehicles** includes the Albany Esperanto Taxi. Motorcycles, planes and helicopters have their own categories. The 147 road vehicles share instruments, radial menus, fuel and service systems. Motorcycles use their own wheel and balance settings and support servicing, presets, paint, vinyl, lights and engine tuning.
+
+Hosts can enable **Q → Northline → Settings → Vehicle spawning → Prevent players from spawning the Aggressor**. By default everyone can spawn it. With the restriction enabled, only the host and administrators can create one. Existing bikes stay in play. The game saves the host's choice.
+
+Use **Q → Northline → Settings → Preload textures** to disable background loading of vehicle materials and textures if memory is tight. This option starts enabled and is saved per player.
+
+## Vehicle controls
+
+Press **E** by a car door, motorcycle saddle or aircraft body to board. **B** or **V** changes the camera. In flight, the ring shows the mouse steering target. The cross shows the direction of the weapon or nose. At short range, account for the difference between the camera and muzzle positions.
+
+When driving a road vehicle, tap **E** once to get out and turn off the engine. Tap **E** twice within 0.35 seconds to leave the engine idling. It will keep consuming fuel. In both cases the steering wheel and front wheels retain the angle they had on the first press.
+
+| Vehicle or feature | Controls |
+|---|---|
+| Imponte Deluxo | Hold **H** for 0.45 seconds and release. The wheels rotate and the car stays in flight. **Space** climbs, **Ctrl** descends, **W/S** control thrust and **A/D** steer. Descend near the ground and hold **H** again to land. Use the radial menu for the horn. The engine is under the rear glass cover. |
+| Coil Rocket Voltic | Hold the nitro key, **Alt**, for rocket thrust. The dashboard shows charge and recovery. |
+| Nagasaki Blazer | Find the standard, Custom and Hot Rod versions under **ATVs**. Each wheel has its own ground contact. |
+| Aggressor Mk III | Find it under **Other aircraft**. **W** accelerates, **S** brakes and reverses, **A/D** bank into turns and the mouse aims. **Space** climbs and **Ctrl** descends. Release both to hold altitude. **Shift** gives a short boost. Ease off the throttle to recharge. Either mouse button fires a missile. Hold the reticle over a player, NPC or Northline vehicle until the double beep at 100% lock. Without a lock, missiles fly straight. The launch interval is five seconds. |
+| Plane | **W/S** increase or decrease thrust. Hold **W** and guide the ring upward with the mouse to take off. **A/D** roll, **↑/↓** lower and raise the nose and **←/→** control yaw. At speed, hold **A** or **D** for a roll or **↓** for a loop. **Space** activates the air brake or the wheel brakes on the ground. Lower the nose and regain speed to recover from a stall. |
+| Helicopter | Allow 4–5 seconds for the rotors to spin up. **W** climbs and **S** descends. Release both to hold altitude. **↑/↓** lower and raise the nose, **A/D** roll and **←/→** adjust heading. The mouse points the nose. Hold **Space** to brake and hover. The main rotor cannot hold altitude while inverted, so allow room to recover. |
+| Airship and jetpack | **W/S** change altitude. Release both to hold it. **A/D** move sideways, **↑/↓** move forward or back and **←/→** turn. Aim below the horizon to accelerate or above it to reverse. **Space** brakes and holds position. The unarmed jetpack responds quickly. The airship carries momentum. |
+| Armed aircraft | Left-click to fire. On missile-equipped aircraft, right-click to launch a missile. |
+| Tank | **W/S** drive. **A/D** turn even at a standstill. Aim the turret with the mouse. The instrument display shows the actual barrel angle relative to the hull. Left-click fires the cannon, right-click fires the upper machine gun and the circular reticle shows the cannon's reload time. |
+| Landing gear | On the P-996 LAZER and B-11 Strikeforce, press **G** to retract or extend the gear. Wait until clear of the runway before retracting. Check for a downward arrow on the instrument panel before landing. The Mallard has fixed gear. |
+| Motorcycle | **W/S** control throttle and braking, **A/D** steer. While moving, hold **W + ↓** to lift the front wheel or **S + ↑** to lift the rear wheel under braking. **←/→** adjust lean. The arrow keys rotate the motorcycle in the air. A hard impact or rollover can throw the rider off. |
+| Signals | Hold **H** for the horn. Use the radial menu for the Deluxo's horn. On emergency vehicles, **J** toggles the beacons and **K** cycles through the siren tones and off. |
+| Cargo | Open both rear doors of the Maibatsu Mule or MTL Pounder, place cargo on the floor and close the doors before moving. |
+| Taxi, bus and fire engine | Use **WASD** and **Space**. The taxi has four working doors. Tap **E** to enter or hold it to open or close a door. On the fire engine, aim the water cannon with the mouse and left-click to spray. |
+| Lights | Tap the flashlight key to toggle headlights. Hold it for 0.35 seconds to switch between low and high beams. Models with brake and reverse lights use them automatically. |
+| Small trailer | On the lift, select **Towing → Tow hitch**. Align the tow ball with the drawbar and press **R** from the driver's seat or beside the hitch. Hold **R** for about 0.7 seconds to uncouple. |
+| Flat Trailer | Back the JoBuilt Hauler 270's fifth wheel under the kingpin and press **R**. Hold **R** to release. The tractor already has the required coupling. |
+| Winch | On the lift, choose **Towing → Winch**. This removes the tow hitch. Reverse toward either end of an empty vehicle. Within 5 meters, press **R** at low speed to attach the cable. Press it again to release. |
+| Personal watercraft | Spawn on water. **W/S** control thrust and **A/D** change heading while moving. |
+
+Hold the **middle mouse button** to open the current vehicle's radial menu. Point at a sector and release. Right-click to cancel. Passengers can change seats. Additional options include a weapon safety switch, helicopter hover lock, aircraft air brake and tank parking brake.
+
+**Full throttle without Shift** reverses the default throttle behavior. Normally **W** gives half throttle and **Shift + W** gives full throttle. With this option enabled, **W** gives full throttle and **Shift + W** gives half. This per-player setting affects keyboard input on the road, in tanks and on personal watercraft. In aircraft, **W** continues to control thrust or altitude.
+
+## Military workshop
+
+Open **Q → Northline → Service → Military workshop**. Drive a regular car onto the wide rails, stop and press **R**. Wait for the lift to rise. Select a section with the mouse or **W/S** and **Enter**. Use **−/+** or **A/D** to change options. **Backspace** returns to the menu and **R** lowers the car.
+
+- **Tracks** let you turn in place. Release the throttle and brake, then hold **A** or **D**. The two sides move in opposite directions. While moving, the difference in drive force between the sides steers the vehicle, including in reverse. The rollers and track belts follow the terrain. Two long tracks limit top speed to half of stock. Four short tracks allow two thirds of stock. Switching back to wheels restores speed and tire settings.
+- **Suspension and wheels** let you raise the body by up to 102 cm, increase tire diameter to 180% and width to 205% of the current values. Off-road vehicles and pickups have more downward wheel travel over rough ground. Pickup rear wheels tilt with the axle.
+- **Cheval Marshall** has front and rear axles that follow the wheels. When driving over another Northline car, the tires transfer their load to the vehicle underneath. Heavy pressure can dent the body if the server allows body damage. This effect is disabled on a lift.
+- **Camber** changes under load. The top of the wheel tilts inward as the suspension compresses and outward as it extends. Softer springs allow larger changes. In the regular workshop, adjust **Spring stiffness** per axle from 70% to 150%. The military workshop applies it to the whole car. Stock is 100%. The original camber setting is retained. Sports cars and supercars limit tilt and engage the bump stops earlier.
+- **Body protection** adds dark armored glass with viewing slits. Removing the protection restores the previous tint. Choose a small bar, double bar, grille, ram or plow independently for the front and rear.
+- **Armor plates** have adjustable shape, size and angle. Left-click a painted surface to install a mirrored pair on the sides or one plate elsewhere. Undo removes the entire last placement. The limit is 24 plates. Hold the right mouse button to rotate the workshop camera.
+- **Weapons** can use a mount, machine gun, minigun or rocket launcher on the roof, trunk sides or front fenders. Hold the right mouse button while driving an equipped car to enter combat mode. Aim with the mouse and hold the left button to fire with the engine running. Minigun barrels spin up gradually. Release the right button to restore the previous camera. The horn remains available on **H** and in the radial menu.
+- **Presets** save military equipment with other vehicle settings. Apply these presets on the wide lift. To restore a regular configuration on the same lift, load a regular preset.
+
+## Driving
+
+Open **Q → Northline** and choose a vehicle from the full list or by class. The pump and both lifts appear under **Service**. If the tab is missing, verify that the host enabled the add-on in the current Sandbox session. Restart the session after updating so cached vehicle settings reload. Vehicles are also available through **Q → Entities → Vehicles**.
+
+Tap **E** by a door to enter. Hold **E** to open or close it. Drive with **WASD**, hold **Shift** for full throttle and press **Space** for the handbrake. **B** or **V** switches between the cabin and chase cameras. Press **1–5** to move to an available seat.
+
+- **H** sounds the horn on ordinary road vehicles. Use **I** and **P** for the indicators and **O** for the hazard lights.
+- Tap the flashlight key for headlights. Hold it to switch between low and high beams.
+- With hydraulics installed, **Num +/−** raises or lowers the vehicle. **Num 5** resets the suspension. **Num 8/2** controls the front and rear axles. **Num 4/6** controls the left and right sides. The corner keys move individual wheels.
+
+Hold the **middle mouse button**, point at a sector and release. Left-click a submenu action or right-click to close. The driver can control ignition, headlights, indicators, horn, seats and cameras. Neon, hydraulics and the receiver appear after installation. Extra lamps and beacons depend on the parts fitted under **Body**. On equipped vehicles, open **Emergency signals** to switch on the beacons, choose a long or short siren tone or mute it. Passengers can select a seat and a camera.
+
+Rotate the chase camera through 360° with the mouse. It holds its angle while parked and eases back behind the vehicle after a delay when moving. At speed the camera lowers, widens its field of view and looks into corners. During a slide it follows the direction of travel and moves slightly farther back. Adjust the strength under **Chase camera → Dynamic effects**.
+
+A new car starts with a full tank. The center of the round speedometer shows speed and gear. The left side shows engine and fuel indicators, RPM and seat prompts. A nitro gauge appears when equipped. Tires leave marks on the road. Loose ground and mud change traction and dirty the body. Collisions can dent panels, break glass and lights, move wheel mounts or cause a fuel leak.
+
+Install nitro at the workshop. Hold **Alt** while accelerating forward. The camera rises and pulls back slightly. After two seconds of continuous use, two jets of vapor escape from the edges of the engine cover. Release **Alt** to restore the regular view. The effect ends automatically when the bottle is empty.
+
+## Settings and tuning
+
+- **Q → Northline → Settings → Show speed in mph** switches the HUD scale, speed readout and digital cabin displays from km/h to mph. Printed analog gauge markings stay the same. Each player keeps their own preference.
+- **Vehicle audio** controls master volume and individual sounds. Lower **Tire rolling noise** to reduce continuous road rumble. Tire slip, cobblestones and gravel have separate controls. At 0% a sound is muted. The default is 100% and the maximum is 150%. These settings are local to each player.
+- **Settings** also covers steering response, throttle response and drift assistance. The host can control body and wheel deformation and visible dents. Under **Chase camera**, adjust distance, height, movement, return delay and interior camera effects. The game saves these preferences.
+- **Q → Tools → Northline Vehicles · Workshop** contains 12 tuning tools. Right-click a vehicle to read a setting. To apply it with the left mouse button or reset it with **R**, the car must be on a fully raised workshop lift.
+
+## Fuel and service
+
+Place **Northline • Fuel pump** and **Northline • Vehicle lift** on level ground using the spawn menu. Leave clearance on both sides and overhead. The driver can operate the station with the mouse or keyboard.
+
+**Q → Northline → Service** also offers roadside tools. Choose a tool, aim at the relevant part and left-click. Keep the part in view until the job finishes.
+
+- A wrench can realign a wheel mount or partly repair an engine that has stalled from damage. Open the engine cover first.
+- A fuel can holds 20 liters. Fill it at the pump, then transfer fuel to a vehicle. Any unused fuel stays in the can.
+- A sponge lasts five washes. Administrators also have a wrench that fully repairs engines and wheel mounts.
+
+### At the station
+
+1. Stop beside the pump and press **R**. The engine shuts down. Refueling stops when the tank is full or you press **R** again. Repair a leaking tank before refueling.
+2. Move an empty lift by its post or rail. Set it upright on flat ground and release it. A frozen lift stays frozen after service.
+3. Drive between the posts along the rails, stop over the center and press **R**. Controls stay locked while the platform moves. Moving the lift during service interrupts the session.
+4. Under **Body**, select a part at the top and a variant below. A crossed-out circle means no part. Under **Wheels and suspension**, choose an axle and open the **Rim catalog**. Click a card to install. **F** and **R** mark front and rear installation. Scroll over the list or drag the scrollbar on the right to move quickly through long lists.
+5. Select a row and use **−/+** or the color swatches. To adjust the second pattern color, select **Second color** and choose a swatch.
+6. The camera frames the selected section and part. **Reset view** restores this angle. Hold the left mouse button outside the menu and move the mouse to inspect the vehicle. Scroll over the car to zoom. Use the controls for going back, lowering the car or stopping refueling to leave the current mode.
+7. **W/S** select a row, **Enter** opens a section and **A/D** changes a value. **Z/X** cycle through sections and **Backspace** goes back. Hover over **−/+** to compare options. The gauges on the right show current values and the change for the selected option. Power and torque assume a healthy engine at full throttle. Peak power with nitro is shown separately.
+8. **Engine and gearbox → Swap engine** sorts engines by power and hides the one currently installed. Preview engines with the mouse or **W/S**. Select the install button or press **Enter** to swap. **Backspace** restores the original view without installing. After a swap, the factory engine appears in the catalog.
+9. **Repair** restores the mechanical parts and removes dents. **Wash** removes road dirt. Adjust corrosion separately. Start at 30% for moderate wear.
+10. Press **R** to lower the lift and wait for the platform to stop. If the driver gets out, the current operation ends.
+
+Service uses no in-game currency. The server verifies the driver and the occupied station. Tuning applies to the selected vehicle in the current session. Sandbox controls spawn protection, player permissions and access to menus.
+
+## Workshop customization
+
+### Paint, glass and vinyl
+
+- **Paint** includes 64 color swatches, three RGB channels and gloss, satin, matte, metallic and pearlescent finishes. Reset restores the factory color and finish.
+- **Paint → Window Tint** lets you choose a shade. Selecting a color while tint is off turns it on at 50%. **A/D** adjusts tint from 0% to 100% in 5% steps. At 0% the glass looks stock. The Window Tint tool accepts custom colors and 1% steps.
+- **Vinyl** offers 23 patterns under **Wrap 1** and **Wrap 2**. Select **Base** or **Pattern** above the palette, then pick a color. Each wrap keeps its own colors, size, angle and opacity.
+- **Entire body** offers 11 sets for the sides and hood. Adjust opacity with **−/+**. **Remove** clears only the set. You can remove a factory livery saved in an older preset separately.
+- **Decal layers A–J** offer 11 decals under **General**, four under **Ponies**, 14 under **Furry** and eight under **GMod**. Click a thumbnail. For full-color art, choose both sides, a single side, the hood, roof, trunk lid or rear panel. Drag with the left mouse button and rotate the camera with the right. **Reset view** reframes the part. Select **Left** or **Right**, then **Mirror**, to reflect the artwork onto the opposite side. **Other side** turns the camera around. Mirroring reverses text. Choose **Sides** without mirroring to keep text readable on both sides. Stripes support custom colors.
+
+### Body, cabin and lighting
+
+- **Body** lets you select a part and click a variant card. You can also use **W/S** and **A/D**. The parts list at the top and the variants below it scroll independently. **Z/X** moves the selection between rows of parts. Available parts vary by model.
+- **Body and interior → Wheels and levers** includes 52 factory and 10 aftermarket steering wheels under **Steering wheels**. Click a card to install. Click the selected wheel again to cycle through available finishes. Choose **Stock wheel** to restore the original. Motorcycles and ATVs retain their handlebars.
+- **Body and interior → Gear indicator** lets you choose a dashboard mounting point. The center shows the gear, the ring shows RPM and the gauge below shows remaining fuel. The red light flashes above 90% of maximum RPM when a higher gear is available. Choose **No indicator** to remove it.
+- **Body → Dashboard plush toys** offers 13 toys. Choose one with the mouse or **A/D**. Usual the pony has a black mane with a pink streak. Focus the owl holds a camera, Sprout the dragon grows a succulent and Sundae the penguin fishes. Select **Nod head** to preview movement or **No plush** to remove the toy.
+- **Plush toys → Position and size** offers left, center and right placement. Left-drag to move the toy and right-drag to rotate the camera. Use **−/+** to adjust position, height, rotation and size. Size ranges from 50% to 300% in 5% steps. The 100%, 200% and 300% buttons change only the size. **Reset all** restores the toy's defaults.
+- **Body → Tsurikawa straps** lets you select one of four mounts and a hanging shape. Click the body or a bumper to place it. Color the ring and strap separately. The straps swing as the vehicle moves.
+- **Lights and neon** offers five neon modes, separate colors for neon, headlights and taillights, and headlight brightness. The headlights come on for inspection. Leaving the section restores the previous light mode.
+
+### Wheels and suspension
+
+- Choose an axle or both axles. Under **Rims**, open **Rim model**. **W/S** moves the cursor, **Z/X** moves one row and **Enter** installs the selected rims. **A/D** immediately installs the neighboring option. **F** and **R** mark front and rear. Diameter and spacers apply to the selected axle. Ride height applies to the whole vehicle.
+- **Hydraulics** offers 10, 19 or 27 cm of travel. Choose **Lower**, **Center** or **Higher**. Hold **Num 8/2** for the front or rear axle and **Num 4/6** for the left or right side.
+- **Rims** lets you choose model, radius, material and color. On **Rim radius**, use **−/+** or **A/D** to change the radius from 50% to 86% of wheel radius in one-percentage-point increments. Larger rims reduce tire sidewall height while keeping overall wheel diameter constant. **Reset rims** restores the original rims on the selected axle. Finishes include factory, matte, satin, gloss, aluminum and chrome. Outside the catalog, **Z/X** switches between rims and tires.
+- **Tires** include Street, Sport, Semi-slick, All-terrain, Dirt, Mud, Drift and Extreme 4×4. Each changes the tread and surface grip. Extreme 4×4 tires are 35% wider and have studs. Changing a rim preserves the tire. Stock tires use the vehicle's profile. A stripe width of zero hides both stripes. For lettering, enter up to 12 characters and press **Enter** or select **Apply**. Choose stripe and lettering colors separately. Resetting tires preserves the rims.
+
+### Engine, transmission and handling
+
+- **Revving.** While stationary, hold **Space** and repeatedly press and release the throttle. The body rocks on the suspension, especially with a powerful engine. The rocking settles at steady RPM. The engine and accessories also rock around the crankshaft axis. Increasing power above stock raises engine pitch, especially at high RPM. You can hear this under **Listen to engine**.
+- **Drag launch.** Use rear-wheel drive, at least 820 hp without nitro and a Stage 3 supercharger. Under **Wheels and suspension → Tires → Tread**, select **Drag slick** on the rear. Set **Tire size** to 100% at the front and at least 112% at the rear. For other sizes, use a rear percentage at least 12% larger than the front. At rest, hold **Space** and apply full throttle, normally **Shift + W**. At 90–100% of the rev limit, release only **Space**. More RPM and power lift the front higher. More power sustains the wheelie longer. Easing off the throttle brings the front down sooner.
+- **Engine and gearbox.** Adjust torque and fit a supercharger, a single turbo or twin turbos. An engine swap changes the torque curve, rev limit and sound. **Listen to engine** plays a short rev. Enable sport backfires and choose a flame color. **Test backfire** previews it while parked. On the road, it triggers at high RPM on throttle lift, upshifts and the limiter. Sport, racing and long-ratio gearboxes change ratios and shift speed. For nitro, install the kit and hold **Alt** while accelerating forward.
+- **Drivetrain and steering.** Street and Pro drift modes engage rear-wheel drive and differential locking. They adjust steering lock, camber, steering response and rear lateral grip. **Off** restores the settings from before drift mode was enabled.
+- **Maintenance.** Click repair or wash, or select a service with the keyboard and press **Enter**.
+
+## Northline 97 radio and SoundCloud
+
+The [radio page](Assets/ui/nlw_radio.html) ships with the add-on. Its controls use Russian labels. The following steps identify them by location and function.
+
+1. Install the receiver at the workshop and choose a station on the vehicle display. Open the local HTML file in Chrome or Edge. The left button below the presets starts or stops playback. The slider sets volume. The three equalizer sliders adjust bass, midrange and treble.
+2. To follow the vehicle, click the button to the right of the volume slider and select only the `sbox\data\facepunch\sandbox\nlw\radio` folder. The player reads `state.json` and writes levels to `meter.json`. Leave the tab open. If the connection drops, select the folder again.
+3. The connected player follows your car or the nearest active receiver. The driver selects the shared station. Changing the channel in the car switches between stations saved in the tab. Some streams allow playback and volume control only.
+4. Use the station search box to search by name or filter by genre and country. The button next to the search heading restores the presets. The SoundCloud field accepts an artist or track search, or a full public track or playlist URL. Searching opens the browser. Playing a SoundCloud link disconnects the vehicle radio and moves playback controls to the embedded player.
+
+## Steam badges
+
+In **Vinyl**, select a layer from A to J and open the Steam tab. Choose a badge from the driver's public profile and click the body. Each click places another decal. One Steam layer holds up to eight decals. Adjust size and angle before placement. Undo the last decal or clear the layer. Scroll down to load more badges. **Refresh** reloads the list.
+
+For the Workshop add-on, an administrator must populate the host's badge cache with the [import utility](Tools/Import-SteamBadges.ps1) from this project. Supply the player's SteamID64 and the host data directory corresponding to `FileSystem.Data`. Replace the placeholders below and select **Refresh** in game after the import.
+
+```powershell
+.\Tools\Import-SteamBadges.ps1 -SteamId <SteamID64> -DataDirectory "<host data directory>"
+```
+
+The utility saves public badge pages in the `nlw` folder under the host's data directory. Run it again to refresh the cache. Other decal categories work without importing badges.
+
+## Civilian and police vehicles
+
+The Vapid Cruiser, Vapid Interceptor and Hellenbach 450 SSC each have separate civilian and police versions. In police vehicles, **J** toggles the beacons and **K** cycles through two siren tones and off. Switching off the beacons also silences the siren.
+
+## Additional model credits
+
+Credits follow the local Garry’s Mod packages. The add-on includes the models and materials. Verify redistribution rights before publishing. See [LICENSE](LICENSE) for additional credits and terms.
+
+| Model | Authors | Steam Workshop |
+|---|---|---|
+| Vapid Police Cruiser and Police Interceptor | Rockstar Games, Exidnost | [3686765438](https://steamcommunity.com/sharedfiles/filedetails/?id=3686765438) |
+| Vapid Dominator 645 soft top | Rockstar Games, johndoe968, Rodger Dodger, Exidnost | [3662669868](https://steamcommunity.com/sharedfiles/filedetails/?id=3662669868) |
+| Declasse Vigero Bandit | JohnDoe968, RooST4R, Exidnost | [3850693224](https://steamcommunity.com/sharedfiles/filedetails/?id=3850693224) |
+| Übermacht Sentinel XS4 Custom | Rockstar Games, GRtanto, Exidnost | [3850693224](https://steamcommunity.com/sharedfiles/filedetails/?id=3850693224) |
+| Annis Elegy RH6 | Rockstar Games, Hasher, Vanillaworks Team & Community, Exidnost | [3799671083](https://steamcommunity.com/sharedfiles/filedetails/?id=3799671083) |
+| Hellenbach 450 SSC and Police | Rockstar Games, WibFlip, Exidnost | [3625134552](https://steamcommunity.com/sharedfiles/filedetails/?id=3625134552) |
+| Karin Borneo I | Rockstar Games, WibFlip, Exidnost | [3617598134](https://steamcommunity.com/sharedfiles/filedetails/?id=3617598134) |
+| Shared materials | Exidnost | [3673926486](https://steamcommunity.com/sharedfiles/filedetails/?id=3673926486) |

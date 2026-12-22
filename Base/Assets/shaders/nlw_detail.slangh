@@ -1,0 +1,22 @@
+// Match the model's per-view detail level, including zoom and hysteresis.
+// Keep the near sampler. At range put a lower bound on the UV footprint,
+// never choosing a finer mip than the screen-space derivatives require.
+float NorthlineDetail < Attribute( "NorthlineDetail" ); Default( 0.0 ); >;
+
+float4 NorthlineSampleGrad( Texture2D image, float2 uv, float2 dx, float2 dy )
+{
+	[branch] if ( NorthlineDetail < 0.5 ) return image.SampleGrad( g_sAniso, uv, dx, dy );
+	float minWidth = NorthlineDetail > 1.5 ? 1.0 / 128.0 : 1.0 / 512.0;
+	if ( max( dot( dx, dx ), dot( dy, dy ) ) < minWidth * minWidth )
+	{
+		dx = float2( minWidth, 0.0 );
+		dy = float2( 0.0, minWidth );
+	}
+	return image.SampleGrad( g_sTrilinearWrap, uv, dx, dy );
+}
+
+float4 NorthlineSample( Texture2D image, float2 uv )
+{
+	[branch] if ( NorthlineDetail < 0.5 ) return image.Sample( g_sAniso, uv );
+	return NorthlineSampleGrad( image, uv, ddx( uv ), ddy( uv ) );
+}

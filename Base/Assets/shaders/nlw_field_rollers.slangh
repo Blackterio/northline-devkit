@@ -1,0 +1,40 @@
+// One set per track renderer. Displacements are in local model inches from rear to front.
+float4 Belt < Attribute("Belt"); Default4(0,0,0,0); >;
+float4 RollerA < Attribute("RollerA"); Default4(0,0,0,0); >;
+float4 RollerB < Attribute("RollerB"); Default4(0,0,0,0); >;
+float4 RollerC < Attribute("RollerC"); Default4(0,0,0,0); >;
+
+#if ( PROGRAM == VFX_PROGRAM_VS )
+#include "sbox/vertex.slangh"
+
+float RollerTravel(int id)
+{
+    float4 bank=id<4?RollerA:(id<8?RollerB:RollerC);
+    return bank[id&3];
+}
+
+float2 RotateTrackXZ(float2 p,float2 cs)
+{
+    return float2(cs.x*p.x+cs.y*p.y,cs.x*p.y-cs.y*p.x);
+}
+
+// Rotate the tangent frame before applying the vehicle's non-uniform track scale.
+PixelInput RollingVertex(VertexInput i,float2 cs)
+{
+    PixelInput o=ProcessVertex(i);
+    float3 n;
+    float4 t;
+    VS_DecodeObjectSpaceNormalAndTangent(i,n,t);
+    n.xz=RotateTrackXZ(n.xz,cs);
+    t.xz=RotateTrackXZ(t.xz,cs);
+    float3x3 model=(float3x3)GetTransformMatrix(i.nInstanceTransformID,i.nBoneIndex.x);
+    float handed;
+    o.vNormalWs=TransformNormalInverseTranspose(n,model,handed);
+    #if ( PS_INPUT_HAS_TANGENT_BASIS )
+    float3 tangent=mul(model,t.xyz);
+    o.vTangentUWs=normalize(tangent-o.vNormalWs*dot(tangent,o.vNormalWs));
+    o.vTangentVWs=cross(o.vNormalWs,o.vTangentUWs)*t.w*handed;
+    #endif
+    return FinalizeVertex(o);
+}
+#endif

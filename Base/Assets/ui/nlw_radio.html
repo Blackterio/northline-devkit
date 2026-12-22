@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Northline 97 · Радио и SoundCloud</title>
+<meta name="referrer" content="no-referrer">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 42% 10%,#29353d,#0c1015 72%);color:#e6e2d9;font:16px/1.5 system-ui;display:grid;place-items:center}
+main{width:min(94vw,700px);padding:24px 0}
+section{padding:clamp(15px,4vw,36px);border:1px solid #6b747a;border-radius:20px;box-shadow:0 24px 50px #0008,inset 0 2px 3px #ffffff38;background:repeating-linear-gradient(#303439 0,#292c31 1px,#272a2f 3px)}
+.screen{background:linear-gradient(145deg,#172525,#040d10 60%);padding:18px;border:6px solid #101416;box-shadow:0 1px 2px #ffffff63;border-radius:10px}
+header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{font-weight:850;font-style:italic;letter-spacing:1px}
+small,.readout{font:600 13px monospace;letter-spacing:1px;color:#67f8d4}
+h1{font-size:clamp(19px,4vw,32px);line-height:1.2;margin:16px 0 12px;color:#efe9d9}
+canvas{display:block;width:100%;height:auto}
+nav{margin:18px 0;gap:6px}
+button{color:#ebf9f8;font:inherit;cursor:pointer;background:linear-gradient(#303337,#0f1013);border:1px solid #07080a;box-shadow:inset 0 1px 1px #ffffff4d,0 1px 1px #ffffff45;padding:10px;border-radius:7px;min-height:42px}
+button:disabled,input:disabled{opacity:.52;cursor:default}
+button:hover:enabled,button:focus-visible{color:#68fdd7}
+nav button{flex:1;font-size:14px}
+nav button::after{content:'';display:block;margin:7px auto 0;height:3px;width:28px;background:#41605a;border-radius:3px}
+nav button.active::after{background:#ffbf3b;box-shadow:0 0 12px #fb3}
+#play{min-width:110px;color:#67f8d4;font-weight:650}
+label{display:flex;flex-direction:column;flex:1;min-width:0;font-size:14px;color:#ccc}
+input{width:100%;accent-color:#58e7c2;margin:10px 0}
+.eq{margin:16px 0}
+output{color:#73eccf;font:14px monospace}
+p{margin:14px 0;color:#abb8c0;font-size:14px}
+a{color:#74ead2} code{color:#eee;overflow-wrap:anywhere}
+#status{color:#ffd27b;min-height:21px}
+@media(max-width:500px){nav{display:grid;grid-template-columns:1fr 1fr}.row{flex-wrap:wrap}#link{width:100%}}
+
+main{width:min(95vw,1180px);display:grid;grid-template-columns:1.04fr 1fr;gap:22px;align-items:start}
+section,article,.row>*{min-width:0}
+article{padding:0 6px}
+#track,nav button{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+nav button{padding-inline:6px}
+h2{font-size:21px;margin:10px 0 12px}
+h3{font-size:15px;margin:14px 0 7px;color:#e0e1dc}
+.choice{padding:9px 12px;border:1px solid #485156;border-radius:6px;background:#10171d;color:#eef6f4;font:inherit;width:100%;margin:0;min-height:42px}
+button,input,select,a{touch-action:manipulation}
+:focus-visible{outline:2px solid #ffbd52;outline-offset:3px}
+#query,#cloudQuery{flex:1}
+#search{background:#75ebd1;color:#0c1a1b;font-weight:650}
+#search:disabled{opacity:.6}
+#genres{display:flex;flex-wrap:wrap;gap:6px;max-height:160px;overflow:auto;padding:3px}
+#genres button,#reset{background:#212c31;min-height:32px;padding:4px 10px;font-size:14px;border:1px solid #46565e;box-shadow:none}
+#genres button[aria-pressed=true]{border-color:#77efd5;color:#77efd5;background:#0d3835}
+#results{max-height:270px;overflow:auto;display:grid;gap:5px}
+#results button{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;text-align:left;gap:8px}
+#results span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#results small{font-size:11px;letter-spacing:0}
+#feedback,#cloudNote{margin:9px 0}
+#cloud{border-top:1px solid #435058;margin-top:20px;padding-top:10px}
+#cloud a{color:#ffac70}
+#cloud button{color:#ffd9bc}
+iframe{width:100%;border:0;margin-top:12px;border-radius:6px;background:white}
+summary{cursor:pointer;color:#a8e1d6}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr);max-width:660px}}
+@media(max-width:500px){#query,#cloudQuery{flex-basis:100%}#search,#cloudGo,.row select{flex:1}#results button{grid-template-columns:1fr}}
+</style>
+<main>
+<div>
+<section>
+<div class="screen">
+<header>NORTHLINE <small id="source">RP 01</small></header>
+<h1 id="track">Main Mix</h1>
+<canvas id="meter" width="600" height="154"></canvas>
+</div>
+<nav id="presets"></nav>
+<div class="row"><button id="play">▶ Эфир</button>
+<label>Громкость <output id="volOut"></output><input id="vol" type="range" min="0" max="160" value="40"></label>
+<button id="link">Подключить авто</button></div>
+<div class="row eq">
+<label>Бас <output id="out0"></output><input type="range" min="-10" max="26" value="0" id="bass"></label>
+<label>Середина <output id="out1"></output><input type="range" min="-10" max="18" value="0" id="mid"></label>
+<label>Верхи <output id="out2"></output><input type="range" min="-10" max="18" value="0" id="high"></label>
+</div>
+<small class="readout" id="mode">NORTHLINE 97 &nbsp; / &nbsp; STEREO</small>
+</section>
+<p id="status" role="status">Нажмите «Эфир» или подключите магнитолу.</p>
+<details><summary>Как подключить магнитолу</summary>
+<p>Для общего эфира выберите станцию на дисплее автомобиля. Плеер следует за вашей машиной или ближайшей звучащей магнитолой. Откройте этот файл в Chrome или Edge, нажмите «Подключить авто» и выберите только папку <code>sbox\data\facepunch\sandbox\nlw\radio</code>. Плеер читает настройки из <code>state.json</code> и записывает уровни звука в <code>meter.json</code>. Оставьте вкладку открытой.</p>
+<p>Смена канала в машине переключает сохранённые в этой вкладке станции. Если поток не разрешает обработку звука, доступны только громкость и запуск.</p>
+</details>
+<p>Исходные станции — <a href="https://radioparadise.com/" target="_blank" rel="noopener">Radio Paradise</a>. Четыре прямых эфира без отдельной регистрации. При отключении связи воспроизведение остановится.</p>
+</div>
+<article>
+<div class="row"><h2>Поиск радио</h2><button id="reset">Вернуть пресеты</button></div>
+<form id="find">
+<div class="row">
+<input class="choice" type="search" id="query" placeholder="Название станции" maxlength="80" aria-label="Название станции">
+<button id="search">Найти</button>
+</div>
+<div class="row" style="margin-top:10px">
+<select class="choice" id="group" aria-label="Группа жанров"></select>
+<select class="choice" id="country" aria-label="Страна"><option value="">Все страны</option></select>
+</div>
+</form>
+<h3 id="genreTitle">Жанры</h3>
+<div id="genres"></div>
+<p role="status" id="feedback">Выберите жанр или введите название станции. Эфир заменит текущий пресет.</p>
+<div id="results"></div>
+<p>Каталог <a href="https://www.radio-browser.info/" target="_blank" rel="noopener noreferrer">Radio Browser ↗</a> · Только защищённые HTTPS-потоки</p>
+<div id="cloud">
+<div class="row"><h2>SoundCloud</h2><a href="https://soundcloud.com/discover" target="_blank" rel="noopener noreferrer">Открыть сайт ↗</a></div>
+<form class="row" id="cloudForm">
+<input class="choice" id="cloudQuery" aria-label="Поиск или ссылка SoundCloud" required maxlength="480" placeholder="Артист, трек или ссылка SoundCloud">
+<button id="cloudGo">Найти ↗</button>
+</form>
+<p id="cloudNote" role="status">Поиск откроется в браузере. Вставьте ссылку на публичный трек или плейлист, чтобы включить его здесь. Виджет использует свои регуляторы и отключает радио.</p>
+<p>Другие музыкальные сайты &nbsp; <a href="https://audius.co/trending" target="_blank" rel="noopener noreferrer">Audius ↗</a> &nbsp; <a href="https://bandcamp.com/discover" target="_blank" rel="noopener noreferrer">Bandcamp ↗</a></p>
+<div id="widget"></div>
+<button id="closeCloud" hidden>Закрыть плеер</button>
+</div>
+</article>
+</main>
+<script>
+'use strict';
+const byId=id=>document.getElementById(id);
+const factory=[['Main Mix','mp3-192'],['RockIt!','rock-192'],['Mellow Mix','mellow-192'],['The Globe','global-192']];
+const stations=factory.slice();
+const shared=[["DopePhonk","https://listen.atomic.radio/dopephonk/middlequality"],["Phonk Nation","https://radio.mxnticek.eu/listen/phonk/128.mp3"],["Bad Radio","https://s2.radio.co/s2b2b68744/listen"],["CLIAMP NCS Phonk","https://radio.cliamp.stream/ncs-phonk/stream"],["Radio Paradise","https://stream.radioparadise.com/mp3-192"],["Radio Paradise RockIt!","https://stream.radioparadise.com/rock-192"],["Radio Paradise Mellow","https://stream.radioparadise.com/mellow-192"],["Radio Paradise Globe","https://stream.radioparadise.com/global-192"],["Synthwave","https://stream.laut.fm/synthwave"],["Deep FM","https://dirxiph.amgradio.ru/DeepFM"],["laut.fm trap","https://stream.laut.fm/trap"],["laut.fm hiphop","https://stream.laut.fm/hiphop"],["laut.fm lofi","https://stream.laut.fm/lofi"],["laut.fm rock","https://stream.laut.fm/rock"],["laut.fm metal","https://stream.laut.fm/metal"],["laut.fm edm","https://stream.laut.fm/edm"],["laut.fm house","https://stream.laut.fm/house"],["laut.fm dubstep","https://stream.laut.fm/dubstep"],["laut.fm techno","https://stream.laut.fm/techno"],["laut.fm jazz","https://stream.laut.fm/jazz"],["laut.fm trance","https://stream.laut.fm/trance"],["laut.fm chillout","https://stream.laut.fm/chillout"],["laut.fm hardstyle","https://stream.laut.fm/hardstyle"],["laut.fm disco","https://stream.laut.fm/disco"],["laut.fm blues","https://stream.laut.fm/blues"],["laut.fm reggae","https://stream.laut.fm/reggae"],["laut.fm ambient","https://stream.laut.fm/ambient"],["laut.fm funk","https://stream.laut.fm/funk"],["laut.fm 80s","https://stream.laut.fm/80s"],["laut.fm 90s","https://stream.laut.fm/90s"],["laut.fm rap","https://stream.laut.fm/rap"],["laut.fm synthpop","https://stream.laut.fm/synthpop"],["181.FM Hard Rock","https://listen.181fm.com/181-hardrock_128k.mp3"],["181.FM Country","https://listen.181fm.com/181-kickincountry_128k.mp3"],["181.FM Blues","https://listen.181fm.com/181-blues_128k.mp3"],["181.FM 70s","https://listen.181fm.com/181-70s_128k.mp3"],["181.FM 80s Metal","https://listen.181fm.com/181-hairband_128k.mp3"],["181.FM 90s Alternative","https://listen.181fm.com/181-90salt_128k.mp3"],["181.FM 80s","https://listen.181fm.com/181-awesome80s_128k.mp3"],["181.FM Classical Guitar","https://listen.181fm.com/181-classicalguitar_128k.mp3"],["181.FM Soul","https://listen.181fm.com/181-soul_128k.mp3"],["181.FM Pop","https://listen.181fm.com/181-themix_128k.mp3"],["181.FM Chillout","https://listen.181fm.com/181-chilled_128k.mp3"],["181.FM Classical","https://listen.181fm.com/181-classical_128k.mp3"],["181.FM Top 40","https://listen.181fm.com/181-power_128k.mp3"],["181.FM Hip Hop","https://listen.181fm.com/181-jammin_128k.mp3"],["181.FM Old School Rap","https://listen.181fm.com/181-oldschool_128k.mp3"],["181.FM Dance","https://listen.181fm.com/181-energy93_128k.mp3"],["181.FM Techno","https://listen.181fm.com/181-technoclub_128k.mp3"],["181.FM 90s Dance","https://listen.181fm.com/181-90sdance_128k.mp3"],["181.FM Party","https://listen.181fm.com/181-party_128k.mp3"],["181.FM Classic Rock","https://listen.181fm.com/181-eagle_128k.mp3"],["181.FM 90s Country","https://listen.181fm.com/181-90scountry_128k.mp3"],["181.FM Rock","https://listen.181fm.com/181-rock_128k.mp3"],["181.FM Smooth Jazz","https://listen.181fm.com/181-smoothac_128k.mp3"],["181.FM 80s Pop","https://listen.181fm.com/181-lite80s_128k.mp3"]];
+function program(index){return index<4?stations[index]:shared[index-4]}
+const audio=new Audio(),directAudio=new Audio();
+let direct=false,attempt=0;
+function currentAudio(){return direct?directAudio:audio}
+audio.crossOrigin='anonymous';
+const tone=['bass','mid','high'].map(byId),volume=byId('vol'),play=byId('play'),link=byId('link');
+const statusLine=byId('status'),ctx=byId('meter').getContext('2d');
+const bands=new Uint8Array(24),peaks=new Float32Array(24),bins=new Uint8Array(1024);
+let ac,filters,gain,shaper,analyser,station=0,active=false,directory=null,revision=-1,changed=0,seq=0,writing=false,lastWrite=0,retry;
+const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
+const saturation=Float32Array.from({length:2049},(_,i)=>Math.tanh(2.7*(i/1024-1)));
+function eq(){
+ tone.forEach((v,i)=>byId('out'+i).value=v.value+' dB');
+ const over=!direct&&(tone.some(el=>Number(el.value)>=16)||(directory?revision>=1000000000:Number(volume.value)>100));
+ const output=clamp(Number(volume.value)*(directory?.01:.00375)||0,0,.6);
+ byId('volOut').value=directory?'AUTO':volume.value+'%';
+ directAudio.volume=output;
+ tone.forEach(el=>el.disabled=direct||!!directory);
+ byId('mode').textContent=(directory?'AUTO':'NORTHLINE 97')+' / '+(direct?'DIRECT · EQ OFF':over?'OVERDRIVE':'STEREO');
+ if(!ac)return;
+ filters.forEach((f,i)=>f.gain.setTargetAtTime(Number(tone[i].value),ac.currentTime,.018));
+ shaper.curve=over?saturation:null;
+ gain.gain.setTargetAtTime(output,ac.currentTime,.03);
+}
+function power(){
+ if(!ac){
+  ac=new AudioContext();
+  const src=ac.createMediaElementSource(audio);
+  filters=['lowshelf','peaking','highshelf'].map((type,i)=>{
+   const f=ac.createBiquadFilter();f.type=type;f.frequency.value=[145,950,3600][i];return f;
+  });
+  shaper=ac.createWaveShaper();shaper.oversample='2x';
+  gain=ac.createGain();analyser=ac.createAnalyser();analyser.fftSize=2048;
+  const limiter=ac.createDynamicsCompressor();limiter.threshold.value=-5;limiter.ratio.value=12;
+  src.connect(filters[0]).connect(filters[1]).connect(filters[2]).connect(shaper).connect(analyser).connect(gain).connect(limiter).connect(ac.destination);
+  eq();
+ }
+ return ac.resume();
+}
+// The four car channels are local presets. Only the selected audio is requested.
+const genres={
+ 'Для дороги':'phonk|drift phonk|synthwave|retrowave|darksynth|eurodance|house|drum and bass|hip hop|rock|lofi|90s',
+ 'Хип-хоп и бас':'hip hop|rap|phonk|drift phonk|trap|grime|old school hip hop|gangsta rap|r&b|neo soul|chillhop|trip hop|lofi hip hop|drum and bass|dubstep|liquid dnb|jungle|neurofunk|breaks',
+ 'Клубная музыка':'dance|edm|electronic|electro|house|deep house|tech house|progressive house|afro house|soulful house|electro house|future house|vocal house|funky house|disco|italo disco|nu-disco|eurodance|italo dance|rave',
+ 'Техно и транс':'techno|dark techno|melodic techno|minimal techno|deep techno|dub techno|trance|psytrance|vocal trance|uplifting trance|hardcore|hardstyle|hard dance|minimal|industrial|experimental',
+ 'Рок и альтернатива':'rock|classic rock|rock and roll|hard rock|indie rock|alternative rock|progressive rock|soft rock|grunge|punk|post-punk|punk rock|pop rock|blues rock|garage rock|post-rock|russian rock|rock ballads|gothic|psychedelic|j-rock',
+ 'Метал':'metal|heavy metal|death metal|black metal|doom metal|symphonic metal|progressive metal|hair metal',
+ 'Поп и инди':'pop|hits|top hits|classic hits|dance pop|indie|indie pop|alternative|synthpop|electropop|dream pop|hyperpop|k-pop|j-pop|city pop|soft pop|latin pop|french rap|german rap',
+ 'Ретро и синтезаторы':'synthwave|retrowave|new wave|darkwave|darksynth|chillwave|future funk|futurepop|dark electro|synthpop|classic pop|oldies',
+ 'Спокойная музыка':'chillout|ambient|lofi|lounge|downtempo|deep ambient|chill|new age|instrumental|piano|psychill|classical guitar',
+ 'Джаз и блюз':'jazz|classic jazz|smooth jazz|vocal jazz|acid jazz|free jazz|blues|soul|funk|rhythm and blues|big band|swing|country blues',
+ 'Музыка мира':'reggae|ska|rocksteady|dub|dancehall|latin|salsa|reggaeton|bachata|bossa nova|latin urban|folk|indie folk|country|classic country|alternative country|outlaw country',
+ 'Кино, игры и классика':'soundtracks|movie soundtracks|video game music|chiptunes|retro games|classical|opera|classical baroque|piano',
+ 'Десятилетия':'30s|40s|50s|60s|70s|80s|90s|2000s|2010s|2020s'
+};
+const tags=new Set(Object.values(genres).join('|').split('|'));
+const translated={'russian rock':'Русский рок','drift phonk':'Дрифт-фонк',phonk:'Фонк',rock:'Рок',rap:'Рэп','hip hop':'Хип-хоп',classical:'Классика',jazz:'Джаз',pop:'Поп',techno:'Техно',metal:'Метал',lofi:'Lo-fi','drum and bass':'Drum & Bass',edm:'EDM','r&b':'R&B'};
+const group=byId('group'),country=byId('country'),feedback=byId('feedback'),results=byId('results');
+function option(parent,value,text){
+ const el=document.createElement('option');el.value=value;el.textContent=text;parent.append(el);
+}
+for(const name of Object.keys(genres))option(group,name,name);
+const regions=new Intl.DisplayNames(['ru'],{type:'region'});
+const codes='RU UA BY KZ AM AZ GE MD LT LV EE KG UZ US GB DE FR PL NL FI SE NO DK IS IE ES IT GR TR CZ SK PT BE CH AT HU RO RS HR BG SI BA AL MK ME LU MT CY CA MX BR AR CO CL PE CU DO VE UY EC JM BO CR PY PA PR GT AU NZ JP KR CN TW HK SG ID IN PK BD TH VN MY PH IL AE IR IQ SA EG MA TN DZ ZA KE NG GH ET TZ UG'.split(' ');
+for(const [v,label] of codes.map(v=>[v,regions.of(v)]).sort((a,b)=>a[1].localeCompare(b[1],'ru')))option(country,v,label);
+byId('genreTitle').textContent='Жанры и эпохи · '+tags.size;
+let tag='',searchId=0;
+function renderGenres(){
+ const root=byId('genres');root.replaceChildren();
+ for(const t of ['',...genres[group.value].split('|')]){
+  const btn=document.createElement('button');btn.textContent=t?(translated[t]||t[0].toUpperCase()+t.slice(1)):'Любой жанр';
+  btn.setAttribute('aria-pressed',String(tag===t));
+  btn.onclick=()=>{tag=t;renderGenres();findStations()};root.append(btn);
+ }
+}
+group.value=Object.keys(genres)[0];
+group.onchange=()=>{tag='';renderGenres()};
+renderGenres();
+function streamURL(value){
+ try{
+  const u=new URL(value);
+  if(u.protocol!=='https:'||u.username||u.password||!/[.][a-z]{2,}$/.test(u.hostname)||/[.](local|localhost|lan|internal|home|invalid)$/.test(u.hostname))return '';
+  return u.href;
+ }catch{return ''}
+}
+function nameOf(value){return String(value||'').replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,68)}
+function remember(){
+ try{localStorage.setItem('nlw.radio.v2',JSON.stringify(stations))}catch{}
+}
+function tune(item){
+ if(directory&&station>=4){feedback.textContent='Станцию общего эфира выбирает водитель.';return}
+ if(directory&&revision===-1){feedback.textContent='Сначала включите канал WEB в машине или отключите авто.';return}
+ stations[station]=item;
+ remember();select(station);
+ power().then(()=>start(station));
+ feedback.textContent='Пресет 0'+(station+1)+' · '+item[0];
+}
+byId('reset').onclick=()=>{
+ stations.splice(0,4,...factory);
+ remember();select(station);if(active)start(station);
+ feedback.textContent='Восстановлены четыре станции Radio Paradise.';
+};
+async function findStations(){
+ const token=++searchId;
+ const name=byId('query').value.trim(),code=country.value;
+ const params=new URLSearchParams({limit:'80',hidebroken:'true',order:'clickcount',reverse:'true'});
+ if(tag)params.set('tag',tag);
+ if(name)params.set('name',name);
+ if(code)params.set('countrycode',code);
+ results.replaceChildren();feedback.textContent='Ищем станции…';
+ for(const server of ['de1','fi1']){
+  try{
+   const res=await fetch('https://'+server+'.api.radio-browser.info/json/stations/search?'+params,{signal:AbortSignal.timeout(8500),credentials:'omit'});
+   if(!res.ok)throw Error('catalog');
+   const data=await res.json();
+   if(token!==searchId)return;
+   if(!Array.isArray(data))throw Error('response');
+   const seen=new Set();
+   for(const s of data){
+    const url=streamURL(s?.url_resolved)||streamURL(s?.url),title=nameOf(s?.name);
+    if(!url||!title||seen.has(url)||s.hls===1||/\.m3u8(?:[?#]|$)/i.test(url))continue;
+    const btn=document.createElement('button'),label=document.createElement('span'),meta=document.createElement('small');
+    label.textContent='▶  '+title;btn.title=title;
+    meta.textContent=[nameOf(s.countrycode),nameOf(s.codec),s.bitrate>0?Number(s.bitrate)+' кбит/с':''].filter(Boolean).join(' · ');
+    btn.append(label,meta);btn.onclick=()=>tune([title,url]);results.append(btn);
+    seen.add(url);
+    if(seen.size===32)break;
+   }
+   feedback.textContent=seen.size?'Станций в списке · '+seen.size+'. Нажмите для записи в текущий пресет.':'Подходящих потоков нет. Смените жанр или страну.';
+   return;
+  }catch{if(token!==searchId)return}
+ }
+ feedback.textContent='Каталог не отвечает. Повторите поиск позже или запустите сохранённую станцию.';
+}
+byId('find').onsubmit=e=>{e.preventDefault();findStations()};
+const cloudQuery=byId('cloudQuery'),cloudNote=byId('cloudNote');
+function cloudURL(text){
+ try{
+  const u=new URL(text);
+  if(u.protocol!=='https:'||!['soundcloud.com','www.soundcloud.com','m.soundcloud.com'].includes(u.hostname)||u.username||u.password||u.port)return '';
+  if(!/^\/[\w-]+\/(?:sets\/)?[\w-]+\/?$/.test(u.pathname))return '';
+  return 'https://soundcloud.com'+u.pathname;
+ }catch{return ''}
+}
+function closeWidget(){
+ byId('widget').replaceChildren();byId('closeCloud').hidden=true;
+}
+byId('closeCloud').onclick=()=>{closeWidget();cloudNote.textContent='Плеер закрыт.'};
+cloudQuery.oninput=()=>byId('cloudGo').textContent=cloudURL(cloudQuery.value.trim())?'Загрузить':'Найти ↗';
+byId('cloudForm').onsubmit=e=>{
+ e.preventDefault();
+ const q=cloudQuery.value.trim(),url=cloudURL(q);
+ if(!q)return;
+ if(!url){
+  if(/^[a-z][\w+.-]*:/i.test(q)){cloudNote.textContent='Нужна полная ссылка вида https://soundcloud.com/артист/трек или ссылка на плейлист.';return}
+  window.open('https://soundcloud.com/search/sounds?q='+encodeURIComponent(q),'_blank','noopener,noreferrer');
+  cloudNote.textContent='Скопируйте полную ссылку из адресной строки выбранного трека и вставьте сюда.';
+  return;
+ }
+ disconnect('Радио отключено. Управление треком в плеере SoundCloud.');
+ closeWidget();
+ const frame=document.createElement('iframe');
+ frame.title='SoundCloud';frame.height=url.includes('/sets/')?'310':'166';
+ frame.allow='autoplay';frame.referrerPolicy='no-referrer';
+ frame.src='https://w.soundcloud.com/player/?url='+encodeURIComponent(url)+'&color=%23ff713d&auto_play=false&show_artwork=true';
+ byId('widget').append(frame);byId('closeCloud').hidden=false;
+ cloudNote.textContent='Нажмите ▶ в виджете. Если виджет пуст, проверьте доступность сайта или выберите Audius.';
+ const direct=document.createElement('a');direct.href=url;direct.target='_blank';direct.rel='noopener noreferrer';direct.textContent=' Открыть трек ↗';cloudNote.append(direct);
+};
+try{
+ const saved=JSON.parse(localStorage.getItem('nlw.radio.v2'));
+ if(Array.isArray(saved)&&saved.length===4)saved.forEach((v,i)=>{
+  if(Array.isArray(v)&&nameOf(v[0])&&streamURL(v[1]))stations[i]=[nameOf(v[0]),streamURL(v[1])];
+ });
+}catch{}
+function select(index){
+ station=index;
+ byId('track').textContent=program(index)[0];
+ byId('source').textContent=index<4?'WEB 0'+(index+1):'FM '+(index-3);
+ [...byId('presets').children].forEach((el,i)=>{
+  el.classList.toggle('active',i===index);el.textContent=stations[i][0];el.title='0'+(i+1)+' · '+el.textContent;
+ });
+}
+function silence(){
+ clearTimeout(retry);attempt++;
+ for(const a of [audio,directAudio]){
+  a.onerror=a.onended=a.onplaying=null;
+  a.pause();a.removeAttribute('src');a.load();
+ }
+}
+function stop(message){
+ active=false;silence();direct=false;eq();
+ play.textContent='▶ Эфир';statusLine.textContent=message;
+}
+function start(i,plain=false){
+ closeWidget();silence();
+ const id=attempt,source=program(i)[1],custom=source.startsWith('https://');
+ direct=plain;select(i);eq();active=true;play.textContent='■ Стоп';
+ statusLine.textContent='Подключение…';
+ const a=currentAudio();
+ const failed=()=>{
+  if(id!==attempt||!active)return;
+  clearTimeout(retry);
+  if(custom&&!plain){start(i,true);return}
+  statusLine.textContent='Нет сигнала. Выберите другую станцию или дождитесь повтора.';
+  retry=setTimeout(()=>{if(active&&id===attempt)start(i)},12000);
+ };
+ a.onplaying=()=>{
+  if(id!==attempt)return;
+  clearTimeout(retry);
+  statusLine.textContent=(directory?'Авто · ':'')+program(i)[0]+(plain?' · Поток без эквалайзера и спектра':' · В эфире');
+ };
+ a.onended=a.onerror=failed;
+ retry=setTimeout(failed,15000);
+ a.src=custom?source:'https://stream.radioparadise.com/'+source;
+ a.play().catch(e=>{
+  if(id!==attempt||!active||e.name==='AbortError')return;
+  if(e.name==='NotAllowedError'){disconnect('Разрешите звук в браузере и нажмите «Эфир».');return}
+  failed();
+ });
+}
+stations.forEach(([name],i)=>{
+ const btn=document.createElement('button');btn.textContent=name;btn.onclick=async()=>{await power();start(i)};
+ byId('presets').append(btn);
+});
+play.onclick=async()=>{if(active)stop('Эфир остановлен.');else{await power();start(station)}};
+[...tone,volume].forEach(el=>el.oninput=eq);
+function controls(){
+ for(const el of [play,...tone,volume,...byId('presets').children])el.disabled=!!directory;
+ link.textContent=directory?'Отключить авто':'Подключить авто';
+ eq();
+}
+function disconnect(msg){
+ if(directory)volume.value=Math.round(Number(volume.value)/.375);
+ directory=null;revision=-1;stop(msg);if(station>=4)select(0);controls();
+}
+link.onclick=async()=>{
+ if(directory){disconnect('Авто отключено.');return}
+ if(!window.showDirectoryPicker){statusLine.textContent='Для связи с авто откройте файл в Chrome или Edge.';return}
+ try{
+  const [,chosen]=await Promise.all([power(),window.showDirectoryPicker({mode:'readwrite'})]);
+  if(chosen.name.toLowerCase()!=='radio')throw Error('folder');
+  await chosen.getFileHandle('state.json');
+  closeWidget();stop('Ожидание магнитолы…');directory=chosen;changed=Date.now();controls();
+ }catch(e){if(e.name!=='AbortError')statusLine.textContent='Сначала включите станцию в авто и выберите папку nlw/radio.'}
+};
+async function sync(){
+ const d=directory;
+ if(!d||writing)return;
+ writing=true;
+ try{
+  const file=await (await d.getFileHandle('state.json')).getFile();
+  if(file.size>256)throw Error('state');
+  const data=JSON.parse((await file.text()).replace(/^\uFEFF/,''));
+  if(!Array.isArray(data)||data.length!==6||!data.every(Number.isInteger))throw Error('state');
+  if(directory!==d)return;
+  const [stamp,id,vol,lo,mi,hi]=data;
+  if(!stamp||vol<=0||id<0||id>=4+shared.length||Date.now()-file.lastModified>6000){
+   if(active)stop('Ожидание магнитолы…');
+   revision=-1;return;
+  }
+  if(revision!==stamp){
+   revision=stamp;changed=Date.now();
+   volume.value=clamp(vol,0,60);
+   [lo,mi,hi].forEach((v,i)=>tone[i].value=clamp(v,-10,i===0?26:18));
+   eq();
+   if(!active||station!==id)start(id);
+  }
+  if(Date.now()-lastWrite>115){
+   lastWrite=Date.now();
+   const out=await (await d.getFileHandle('meter.json',{create:true})).createWritable();
+   await out.write(JSON.stringify([++seq,station,active&&!currentAudio().paused&&currentAudio().readyState>=2?(direct?2:1):0,...bands,...Array.from(program(station)[0].slice(0,20),c=>c.charCodeAt(0))]));
+   await out.close();
+  }
+ }catch(e){
+  if(directory===d&&Date.now()-changed>6000)disconnect('Связь потеряна. Подключите папку заново.');
+ }finally{writing=false}
+}
+function sample(){
+ if(active&&!direct&&analyser)analyser.getByteFrequencyData(bins);else bins.fill(0);
+ for(let i=0;i<24;i++){
+  const from=Math.floor(2*Math.pow(384,i/24)),to=Math.ceil(2*Math.pow(384,(i+1)/24));
+  let value=0;
+  for(let k=from;k<to;k++)value=Math.max(value,bins[k]);
+  bands[i]=value;
+ }
+}
+function draw(){
+ ctx.clearRect(0,0,600,154);
+ for(let i=0;i<24;i++){
+  const h=Math.round(bands[i]/255*22);
+  peaks[i]=Math.max(h,peaks[i]-.16);
+  ctx.fillStyle='#22e6b9';
+  for(let j=0;j<=h;j++)ctx.fillRect(4+i*25,149-6*j,19,4);
+  ctx.fillStyle='#ffbe31';
+  ctx.fillRect(4+i*25,141-6*Math.round(peaks[i]),19,4);
+ }
+ requestAnimationFrame(draw);
+}
+select(0);eq();draw();
+setInterval(()=>{sample();sync()},100);
+</script>
+</html>

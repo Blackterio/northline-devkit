@@ -1,0 +1,234 @@
+{
+  "RootObject": {
+    "__guid": "f397c836-04cb-1164-5593-225922e06aef",
+    "__version": 2,
+    "Flags": 0,
+    "Name": "northline_lift",
+    "Position": "0,0,0",
+    "Rotation": "0,0,0,1",
+    "Scale": "1,1,1",
+    "Tags": "nlw_lift_masts",
+    "Enabled": true,
+    "NetworkMode": 1,
+    "NetworkFlags": 0,
+    "NetworkOrphaned": 0,
+    "NetworkTransmit": true,
+    "OwnerTransfer": 1,
+    "Components": [
+      {
+        "__type": "NorthlineBay",
+        "__enabled": true,
+        "__guid": "c6db2acc-656e-ff09-bbee-bf74d0ff154d",
+        "Pump": false,
+        "Military": false,
+        "Platform": {
+          "_type": "gameobject",
+          "go": "c3fb5dbd-4875-a278-5cf0-5212aa5b393f"
+        }
+      },
+      {
+        "__guid": "0041a5d1-712b-8dfa-5c9a-87863275cf97",
+        "__type": "Sandbox.ModelRenderer",
+        "__enabled": true,
+        "Model": "models/nlw_catalog/service/lift_frame.vmdl",
+        "Tint": "1,1,1,1",
+        "RenderType": "On"
+      },
+      {
+        "__guid": "029d4f82-39db-8cf0-530b-aec53b94536a",
+        "__type": "Sandbox.Rigidbody",
+        "__enabled": true,
+        "MotionEnabled": true,
+        "MassOverride": 850,
+        "OverrideMassCenter": true,
+        "MassCenterOverride": "0,0,10",
+        "AngularDamping": 1.5,
+        "LinearDamping": 0.25
+      }
+    ],
+    "Children": [
+      {
+        "__guid": "c3fb5dbd-4875-a278-5cf0-5212aa5b393f",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Carriage",
+        "Position": "0,0,0",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__guid": "2702aa43-5ce2-bc71-12c9-fe825eeeb304",
+            "__type": "Sandbox.ModelRenderer",
+            "__enabled": true,
+            "Model": "models/nlw_catalog/service/lift_deck.vmdl",
+            "Tint": "1,1,1,1",
+            "RenderType": "On"
+          },
+          {
+            "__guid": "7a43c47d-df3a-c3e1-27e7-0314ed4d899d",
+            "__type": "Sandbox.BoxCollider",
+            "__enabled": true,
+            "Scale": "218,25,2.25",
+            "Center": "0,-34,1.125",
+            "Static": false
+          },
+          {
+            "__guid": "25e7fabe-e603-def3-652c-ba8249257f69",
+            "__type": "Sandbox.BoxCollider",
+            "__enabled": true,
+            "Scale": "218,25,2.25",
+            "Center": "0,34,1.125",
+            "Static": false
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "25283d09-74a7-a09d-4622-92046bfc9959",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Foot",
+        "Position": "0,-74,1.1",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__guid": "a0e8a03a-a5ea-c129-8726-794ccf2787a5",
+            "__type": "Sandbox.BoxCollider",
+            "__enabled": true,
+            "Scale": "35,23,2.2",
+            "Center": "0,0,0",
+            "Static": false
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "6f348f11-662e-6c6c-8709-017a83ea1fdb",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Post",
+        "Position": "0,-74,66",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__guid": "05dac10a-9419-2a31-776f-7bff63d1cd38",
+            "__type": "Sandbox.BoxCollider",
+            "__enabled": true,
+            "Scale": "16,16,126",
+            "Center": "0,0,0",
+            "Static": false
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "b45aa37c-0105-c216-0abc-fa7a84aa6c30",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Foot",
+        "Position": "0,74,1.1",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__guid": "0640eb45-66f5-d650-d600-16c1f5b73232",
+            "__type": "Sandbox.BoxCollider",
+            "__enabled": true,
+            "Scale": "35,23,2.2",
+            "Center": "0,0,0",
+            "Static": false
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "8298784e-c31d-0a34-ad56-7803aa35ae32",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Post",
+        "Position": "0,74,66",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__guid": "99daed41-cd9d-e30e-308d-93233cfbba2e",
+            "__type": "Sandbox.BoxCollider",
+            "__enabled": true,
+            "Scale": "16,16,126",
+            "Center": "0,0,0",
+            "Static": false
+          }
+        ],
+        "Children": []
+      },
+      {
+        "__guid": "5f268e54-8a11-917f-38fb-fcaff8cd4e81",
+        "__version": 2,
+        "Flags": 0,
+        "Name": "Hydraulics",
+        "Position": "0,87,56",
+        "Rotation": "0,0,0,1",
+        "Scale": "1,1,1",
+        "Tags": "",
+        "Enabled": true,
+        "NetworkMode": 1,
+        "NetworkFlags": 0,
+        "NetworkOrphaned": 0,
+        "NetworkTransmit": true,
+        "OwnerTransfer": 1,
+        "Components": [
+          {
+            "__guid": "4fa81da9-be92-2768-7c24-73d863fd5819",
+            "__type": "Sandbox.BoxCollider",
+            "__enabled": true,
+            "Scale": "14.5,10,56",
+            "Center": "0,0,0",
+            "Static": false
+          }
+        ],
+        "Children": []
+      }
+    ]
+  },
+  "ResourceVersion": 2,
+  "ShowInMenu": false,
+  "__references": [],
+  "__version": 2
+}

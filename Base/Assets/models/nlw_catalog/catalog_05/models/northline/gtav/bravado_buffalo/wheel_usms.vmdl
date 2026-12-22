@@ -1,0 +1,23 @@
+<!-- kv3 encoding:text:version{e21c7f3c-8a33-41c5-9977-a76d3a32aa0d} format:modeldoc29:version{3cec427c-1b0e-4d48-a90a-0436f33a6041} -->
+{ rootNode = { _class = "RootNode" children = [
+{ _class = "RenderMeshList" children = [
+{ _class = "RenderMeshFile" name = "part_00_00_lod_0" filename = "models/nlw_catalog/catalog_05/models/northline/gtav/bravado_buffalo/wheel_usms/render/part_00_00_lod_0.dmx" import_scale = 1.0 },
+{ _class = "RenderMeshFile" name = "part_00_00_lod_1" filename = "models/nlw_lod/catalog_05/models/northline/gtav/bravado_buffalo/wheel_usms/render/part_00_00_lod_1.dmx" import_scale = 1.0 },
+{ _class = "RenderMeshFile" name = "part_00_00_lod_2" filename = "models/nlw_lod/catalog_05/models/northline/gtav/bravado_buffalo/wheel_usms/render/part_00_00_lod_2.dmx" import_scale = 1.0 },
+] },
+{ _class = "BodyGroupList" children = [
+{ _class = "BodyGroup" name = "Body" children = [ { _class = "BodyGroupChoice" name = "mesh" meshes = [ "part_00_00_lod_0", "part_00_00_lod_1", "part_00_00_lod_2" ] } ] },
+] },
+{ _class = "LODGroupList" children = [
+{ _class = "LODGroup" name = "lod_0" switch_threshold = 0 meshes = [ "part_00_00_lod_0" ] },
+{ _class = "LODGroup" name = "lod_1" switch_threshold = 1000 meshes = [ "part_00_00_lod_1" ] },
+{ _class = "LODGroup" name = "lod_2" switch_threshold = 2400 meshes = [ "part_00_00_lod_2" ] },
+] },
+{ _class = "MaterialGroupList" children = [
+{ _class = "DefaultMaterialGroup" use_global_default = false remaps = [ { from = "vehicle_generic_tyrewallblack" to = "models/nlw_catalog/materials/vehicle_generic_tyrewallblack_db54031f9777.vmat" },
+{ from = "vehicle_generic_tyrewallblack.vmat" to = "models/nlw_catalog/materials/vehicle_generic_tyrewallblack_db54031f9777.vmat" } ] },
+] },
+{ _class = "PhysicsShapeList" children = [
+{ _class = "PhysicsHullFile" name = "hull_1" filename = "models/nlw_catalog/catalog_05/models/northline/gtav/bravado_buffalo/wheel_usms/physics/hull_1.obj" import_scale = 1.0 import_mode = "SingleHull" surface_prop = "rubber" collision_tags = "solid" },
+] },
+] model_archetype = "" primary_associated_entity = "" anim_graph_name = "" } }

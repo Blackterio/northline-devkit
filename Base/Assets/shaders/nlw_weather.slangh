@@ -1,0 +1,840 @@
+// Channels are cavity, exposed edge and normalized depth in the assembled bind pose.
+// Comparing depth rejects projections from mirrors, spoilers and overlapping panels.
+Texture2D WeatherAtlas < Attribute( "WeatherAtlas" ); SrgbRead( false ); >;
+Texture2D OxideGrain < Attribute( "OxideGrain" ); SrgbRead( false ); >;
+float3 WeatherOrigin < Attribute( "WeatherOrigin" ); Default3( 0, 0, 0 ); >;
+float4 WeatherBounds < Attribute( "WeatherBounds" ); Default4( 0, 0, 0, 0 ); >;
+float4 WeatherFinish < Attribute( "WeatherFinish" ); Default4( 0, 0.8, 1, 1 ); >;
+
+// Ten independently placed vinyl cuts in the assembled body frame, before damage and soil.
+// x = pattern, y = width, z = offset, w = slope.
+float4 NLWFinish < Attribute("NLWFinish"); Default4(0,0,0,0); >;
+float4 NLWCutA < Attribute("NLWCutA"); Default4(0,0,0,0); >;
+float4 NLWCutB < Attribute("NLWCutB"); Default4(0,0,0,0); >;
+float4 NLWInkA < Attribute("NLWInkA"); Default4(0,0,0,0); >;
+float4 NLWInkB < Attribute("NLWInkB"); Default4(0,0,0,0); >;
+float4 NLWCutC < Attribute("NLWCutC"); Default4(0,0,0,0); >;
+float4 NLWInkC < Attribute("NLWInkC"); Default4(0,0,0,0); >;
+Texture2D NLWPrintC < Attribute("NLWPrintC"); SrgbRead(true); >;
+float4 NLWCutD < Attribute("NLWCutD"); Default4(0,0,0,0); >;
+float4 NLWInkD < Attribute("NLWInkD"); Default4(0,0,0,0); >;
+Texture2D NLWPrintD < Attribute("NLWPrintD"); SrgbRead(true); >;
+float4 NLWCutE < Attribute("NLWCutE"); Default4(0,0,0,0); >;
+float4 NLWInkE < Attribute("NLWInkE"); Default4(0,0,0,0); >;
+Texture2D NLWPrintE < Attribute("NLWPrintE"); SrgbRead(true); >;
+float4 NLWPlaceA < Attribute("NLWPlaceA"); Default4(0,0,1,0); >;
+float4 NLWPlaceB < Attribute("NLWPlaceB"); Default4(0,0,1,0); >;
+float4 NLWPlaceC < Attribute("NLWPlaceC"); Default4(0,0,1,0); >;
+float4 NLWPlaceD < Attribute("NLWPlaceD"); Default4(0,0,1,0); >;
+float4 NLWPlaceE < Attribute("NLWPlaceE"); Default4(0,0,1,0); >;
+Texture2D NLWPrintA < Attribute("NLWPrintA"); SrgbRead(true); >;
+Texture2D NLWPrintB < Attribute("NLWPrintB"); SrgbRead(true); >;
+float4 NLWCutF < Attribute("NLWCutF"); Default4(0,0,0,0); >;
+float4 NLWInkF < Attribute("NLWInkF"); Default4(0,0,0,0); >;
+float4 NLWPlaceF < Attribute("NLWPlaceF"); Default4(0,0,0,0); >;
+Texture2D NLWPrintF < Attribute("NLWPrintF"); SrgbRead(true); >;
+float4 NLWCutG < Attribute("NLWCutG"); Default4(0,0,0,0); >;
+float4 NLWInkG < Attribute("NLWInkG"); Default4(0,0,0,0); >;
+float4 NLWPlaceG < Attribute("NLWPlaceG"); Default4(0,0,0,0); >;
+Texture2D NLWPrintG < Attribute("NLWPrintG"); SrgbRead(true); >;
+float4 NLWCutH < Attribute("NLWCutH"); Default4(0,0,0,0); >;
+float4 NLWInkH < Attribute("NLWInkH"); Default4(0,0,0,0); >;
+float4 NLWPlaceH < Attribute("NLWPlaceH"); Default4(0,0,0,0); >;
+Texture2D NLWPrintH < Attribute("NLWPrintH"); SrgbRead(true); >;
+float4 NLWCutI < Attribute("NLWCutI"); Default4(0,0,0,0); >;
+float4 NLWInkI < Attribute("NLWInkI"); Default4(0,0,0,0); >;
+float4 NLWPlaceI < Attribute("NLWPlaceI"); Default4(0,0,0,0); >;
+Texture2D NLWPrintI < Attribute("NLWPrintI"); SrgbRead(true); >;
+float4 NLWCutJ < Attribute("NLWCutJ"); Default4(0,0,0,0); >;
+float4 NLWInkJ < Attribute("NLWInkJ"); Default4(0,0,0,0); >;
+float4 NLWPlaceJ < Attribute("NLWPlaceJ"); Default4(0,0,0,0); >;
+Texture2D NLWPrintJ < Attribute("NLWPrintJ"); SrgbRead(true); >;
+
+float4 NLWMark0 < Attribute("NLWMark0"); Default4(0,0,0,0); >;
+float4 NLWFace0 < Attribute("NLWFace0"); Default4(0,0,0,0); >;
+Texture2D NLWBadge0 < Attribute("NLWBadge0"); SrgbRead(true); >;
+float4 NLWMark1 < Attribute("NLWMark1"); Default4(0,0,0,0); >;
+float4 NLWFace1 < Attribute("NLWFace1"); Default4(0,0,0,0); >;
+Texture2D NLWBadge1 < Attribute("NLWBadge1"); SrgbRead(true); >;
+float4 NLWMark2 < Attribute("NLWMark2"); Default4(0,0,0,0); >;
+float4 NLWFace2 < Attribute("NLWFace2"); Default4(0,0,0,0); >;
+Texture2D NLWBadge2 < Attribute("NLWBadge2"); SrgbRead(true); >;
+float4 NLWMark3 < Attribute("NLWMark3"); Default4(0,0,0,0); >;
+float4 NLWFace3 < Attribute("NLWFace3"); Default4(0,0,0,0); >;
+Texture2D NLWBadge3 < Attribute("NLWBadge3"); SrgbRead(true); >;
+float4 NLWMark4 < Attribute("NLWMark4"); Default4(0,0,0,0); >;
+float4 NLWFace4 < Attribute("NLWFace4"); Default4(0,0,0,0); >;
+Texture2D NLWBadge4 < Attribute("NLWBadge4"); SrgbRead(true); >;
+float4 NLWMark5 < Attribute("NLWMark5"); Default4(0,0,0,0); >;
+float4 NLWFace5 < Attribute("NLWFace5"); Default4(0,0,0,0); >;
+Texture2D NLWBadge5 < Attribute("NLWBadge5"); SrgbRead(true); >;
+float4 NLWMark6 < Attribute("NLWMark6"); Default4(0,0,0,0); >;
+float4 NLWFace6 < Attribute("NLWFace6"); Default4(0,0,0,0); >;
+Texture2D NLWBadge6 < Attribute("NLWBadge6"); SrgbRead(true); >;
+float4 NLWMark7 < Attribute("NLWMark7"); Default4(0,0,0,0); >;
+float4 NLWFace7 < Attribute("NLWFace7"); Default4(0,0,0,0); >;
+Texture2D NLWBadge7 < Attribute("NLWBadge7"); SrgbRead(true); >;
+Texture2D NLWPattern < Attribute("NLWPattern"); SrgbRead(false); >;
+float4 NLWWrap < Attribute("NLWWrap"); Default4(0,36,0,0); >;
+float4 NLWPrimary < Attribute("NLWPrimary"); Default4(0,0,0,0); >;
+float4 NLWSecondary < Attribute("NLWSecondary"); Default4(1,1,1,0); >;
+Texture2D NLWPattern2 < Attribute("NLWPattern2"); SrgbRead(false); >;
+float4 NLWWrap2 < Attribute("NLWWrap2"); Default4(0,36,0,0); >;
+float4 NLWPrimary2 < Attribute("NLWPrimary2"); Default4(0,0,0,0); >;
+float4 NLWSecondary2 < Attribute("NLWSecondary2"); Default4(1,1,1,0); >;
+// Style, overall coverage and native width/height of the two prints.
+float4 NLWLivery < Attribute("NLWLivery"); Default4(0,0,2.5,1); >;
+Texture2D NLWLiverySide < Attribute("NLWLiverySide"); SrgbRead(true); >;
+Texture2D NLWLiveryTop < Attribute("NLWLiveryTop"); SrgbRead(true); >;
+
+// An independent top coat of click-placed Steam badges. Work in the same
+// bind pose as paint so the mark follows doors and never spills onto the floor.
+void NorthlineBadge( inout float3 paint, inout float roughness, inout float metal,
+    float3 pos, float4 center, float4 face, Texture2D badge )
+{
+    [branch] if (center.w < 0.1) return;
+    float3 delta = pos - center.xyz;
+    float3 n = face.xyz;
+    float3 up = abs(n.z) > 0.80 ? float3(1,0,0) : float3(0,0,1);
+    float3 right = normalize(cross(up,n));
+    up = cross(n,right);
+    float2 p = float2(dot(delta,right),dot(delta,up)) / max(1.0,center.w);
+    float2 axis = float2(cos(face.w),sin(face.w));
+    float2 uv = 0.5 + float2(dot(p,axis), dot(p,float2(axis.y,-axis.x)));
+    float2 edge = min(uv, 1.0-uv) / max(fwidth(uv),0.00001);
+    float depth = abs(dot(delta,n));
+    float range = max(3.0,center.w*0.36);
+    float mask = saturate(min(edge.x,edge.y)) * (1.0-smoothstep(range,range+2.0,depth));
+    float2 sampleUv = clamp(uv,0.001,0.999);
+    float2 dx = ddx(sampleUv), dy = ddy(sampleUv);
+    [branch] if (mask <= 0.0) return;
+    float4 ink = NorthlineSampleGrad(badge,sampleUv,dx,dy);
+    float coverage = mask*ink.a;
+    paint = lerp(paint,ink.rgb*0.72,coverage);
+    roughness = lerp(roughness,0.32,coverage);
+    metal = lerp(metal,0.025,coverage);
+}
+
+float3 NorthlineTile( float2 uv, float2 axis )
+{
+	float2 rotated = float2( dot(uv,axis), dot(uv,float2(-axis.y,axis.x)) );
+	return NorthlineSample( NLWPattern, rotated ).rgb;
+}
+
+void NorthlineWrap1( inout float3 paint, inout float roughness, inout float metal, float3 p )
+{
+	[branch] if ( NLWWrap.x <= 0.0 ) return;
+	// Physical, assembled coordinates keep the repeat continuous between parts.
+	// The three projections cover horizontal panels, flanks and end caps.
+	p /= max(1.0,NLWWrap.y);
+	float3 weights = abs( cross( ddx(p), ddy(p) ) );
+	weights /= max(1e-12, max(weights.x,max(weights.y,weights.z)));
+	weights *= weights;
+	weights *= weights;
+	weights /= max(1e-6,weights.x+weights.y+weights.z);
+	float2 axis = float2( cos(NLWWrap.z), sin(NLWWrap.z) );
+	float3 tile = NorthlineTile( float2(p.y,-p.z), axis ) * weights.x
+		+ NorthlineTile( float2(p.x,-p.z), axis ) * weights.y
+		+ NorthlineTile( p.yx, axis ) * weights.z;
+	// Red and green hold pigment coverage. Blue controls the lacquer response.
+	float2 ink = saturate(tile.rg) * NLWWrap.x;
+	float coverage = saturate(ink.x+ink.y);
+	float3 base = pow(saturate(NLWPrimary.rgb),2.2) * 0.64 + 0.002;
+	float3 accent = pow(saturate(NLWSecondary.rgb),2.2) * 0.64 + 0.002;
+	paint = paint * (1.0-coverage) + base * ink.x + accent * ink.y;
+	metal = lerp(metal,0.055,coverage);
+	roughness = lerp(roughness,lerp(0.23,0.51,tile.b),coverage);
+}
+
+float3 NorthlineTile2( float2 uv, float2 axis )
+{
+	float2 rotated = float2( dot(uv,axis), dot(uv,float2(-axis.y,axis.x)) );
+	return NorthlineSample( NLWPattern2, rotated ).rgb;
+}
+
+void NorthlineWrap2( inout float3 paint, inout float roughness, inout float metal, float3 p )
+{
+	[branch] if ( NLWWrap2.x <= 0.0 ) return;
+	// Physical, assembled coordinates keep the repeat continuous between parts.
+	// The three projections cover horizontal panels, flanks and end caps.
+	p /= max(1.0,NLWWrap2.y);
+	float3 weights = abs( cross( ddx(p), ddy(p) ) );
+	weights /= max(1e-12, max(weights.x,max(weights.y,weights.z)));
+	weights *= weights;
+	weights *= weights;
+	weights /= max(1e-6,weights.x+weights.y+weights.z);
+	float2 axis = float2( cos(NLWWrap2.z), sin(NLWWrap2.z) );
+	float3 tile = NorthlineTile2( float2(p.y,-p.z), axis ) * weights.x
+		+ NorthlineTile2( float2(p.x,-p.z), axis ) * weights.y
+		+ NorthlineTile2( p.yx, axis ) * weights.z;
+	// Red and green hold pigment coverage. Blue controls the lacquer response.
+	float2 ink = saturate(tile.rg) * NLWWrap2.x;
+	float coverage = saturate(ink.x+ink.y);
+	float3 base = pow(saturate(NLWPrimary2.rgb),2.2) * 0.64 + 0.002;
+	float3 accent = pow(saturate(NLWSecondary2.rgb),2.2) * 0.64 + 0.002;
+	paint = paint * (1.0-coverage) + base * ink.x + accent * ink.y;
+	metal = lerp(metal,0.055,coverage);
+	roughness = lerp(roughness,lerp(0.23,0.51,tile.b),coverage);
+}
+
+
+void NorthlineWrap( inout float3 paint, inout float roughness, inout float metal, float3 p )
+{
+	NorthlineWrap1( paint, roughness, metal, p );
+	NorthlineWrap2( paint, roughness, metal, p );
+}
+
+float CutStripe( float x, float halfWidth, float aa )
+{
+	return 1.0 - smoothstep( halfWidth - aa, halfWidth + aa, abs( x ) );
+}
+
+// All distances below are in body widths. Filter the continuous coordinates
+// before folding them into cells, so fine dots and ruled lines fade at distance.
+float LiveryDots( float2 p, float radius, float aa )
+{
+	float2 d = frac( p ) - 0.5;
+	float dots = 1.0 - smoothstep( radius - aa, radius + aa, length(d) );
+	return lerp( dots, 3.14159 * radius * radius, smoothstep(0.13,0.44,aa) );
+}
+
+float LiveryGlints( float2 p, float aa )
+{
+	float seed = GrainHash( float3( floor(p), 2.73 ) );
+	float2 d = abs( frac(p) - 0.5 + float2(0.36,-0.28) * (seed-0.5) );
+	float star = max(d.x,d.y) + 3.4 * min(d.x,d.y);
+	return CutStripe( star, 0.085 + seed*0.18, aa ) * (1.0-smoothstep(0.04,0.18,aa));
+}
+
+float3 LiveryDispersivia( float2 p, float2 crest, float aa )
+{
+	float3 white = float3(0.92,0.86,0.79);
+	float3 mint = float3(0.022,0.63,0.52);
+	float3 dark = float3(0.045,0.021,0.026);
+	float3 orange = lerp( float3(0.92,0.072,0.008), float3(0.96,0.245,0.033), saturate(1.0-p.y) );
+	float3 color = lerp( orange, white, LiveryGlints(p*5.4,aa*5.4) );
+
+	// Both edges and all three rows follow the same ribbon, including the end caps.
+	float band = p.y-0.432-0.12*sin(4.4*p.x+0.31)-0.07*p.x;
+	float2 cells = float2( p.x*13.0-band*3.1, band*15.0 );
+	float2 parity = clamp((abs(frac(cells*0.5)-0.5)-0.25)/(aa*8.0),-1.0,1.0);
+	float3 flag = lerp(mint,white,0.5+0.5*parity.x*parity.y);
+	color = lerp( color, white, CutStripe(band,0.123,aa) );
+	color = lerp( color, mint, CutStripe(band,0.113,aa) );
+	color = lerp( color, flag, CutStripe(band,0.10,aa) );
+	color = lerp( color, white, CutStripe(band-0.151,0.006,aa) );
+	color = lerp( color, mint, CutStripe(band-0.177,0.009,aa) );
+
+	// Four toe beans and one softly lobed pad, backed by an ivory keyline.
+	float2 a = float2(abs(crest.x),crest.y);
+	float toes = min( length((a-float2(0.043,0.101))*float2(1.0,0.77))-0.034,
+	                  length((a-float2(0.111,0.038))*float2(1.0,0.82))-0.030 );
+	float pad = min( length(a-float2(0.044,-0.070))-0.055, length(a-float2(0,-0.031))-0.066 );
+	float paw = min(toes,pad);
+	color = lerp( color, white, 1.0-smoothstep(0.016-aa,0.016+aa,paw) );
+	color = lerp( color, dark, 1.0-smoothstep(0.009-aa,0.009+aa,paw) );
+	return lerp( color, float3(0.92,0.27,0.24), 1.0-smoothstep(-aa,aa,paw) );
+}
+
+float GrungeStar( float2 p, float aa )
+{
+	float2 d = abs(p);
+	float axis = max(d.x,d.y) + 7.1*min(d.x,d.y);
+	float diagonal = max(d.x,d.y) + 3.6*abs(d.x-d.y);
+	float rays = max( CutStripe(axis,0.158,aa*1.6), CutStripe(diagonal,0.068,aa) );
+	float core = min(axis,diagonal*1.8);
+	return rays * smoothstep(0.031-aa,0.031+aa,core) + CutStripe(length(d),0.006,aa);
+}
+
+float3 LiveryGrunge( float2 p, float2 crest, float3 q, float aa )
+{
+	float3 black = float3(0.003,0.002,0.004);
+	float3 chalk = float3(0.56,0.48,0.55);
+	// Long torn tips across the shoulders. Coarse flecks interrupt the stroke,
+	// fine dry-brush marks follow it and fade below a pixel.
+	float skew = p.y-0.49*p.x;
+	float2 brush = float2(p.x+0.27*p.y,skew);
+	float flecks = GrainHash(float3(floor(brush*float2(91.0,155.0)),3.1));
+	float scuff = GrainHash(float3(floor(brush*float2(17.0,246.0)),1.6));
+	float fine = 1.0-smoothstep(0.001,0.006,aa);
+	float edge = ((flecks-0.5)*0.065+(scuff-0.5)*0.119)*fine;
+	float row = skew*4.8 + 0.22*sin(4.5*p.x);
+	float shard = frac(brush.x*1.91+floor(row)*0.37)-0.5;
+	float width = saturate(1.0-2.0*abs(shard));
+	float rip = frac(row)-0.5 + 0.22*shard + edge;
+	float wide = CutStripe(rip,0.119*width,aa*5.4);
+	float narrow = CutStripe(rip-0.166+0.28*shard,0.045*width,aa*5.4);
+	float scratch = CutStripe(frac(skew*17.0-p.x*1.36)-0.5,0.015,aa*17.0);
+	float wear = lerp(0.76, smoothstep(0.08,0.24,flecks)*(0.58+0.42*scuff), fine);
+	float stroke = max(max(wide,narrow),scratch*width*0.52);
+	float3 color = lerp(black,chalk,stroke*wear);
+
+	// Broken checks on the skirts and the corners of the bumpers.
+	float2 cells = float2(p.x-p.y*0.26,p.y)*38.0;
+	float2 parity = clamp((abs(frac(cells*0.5)-0.5)-0.25)/(aa*19.0),-1.0,1.0);
+	float check = 0.5+0.5*parity.x*parity.y;
+	float patch = CutStripe(frac(p.x*1.85+0.72*p.y)-0.5,0.161+edge,aa*2.0);
+	float corner = smoothstep(0.18,0.24,abs(q.x))*(1.0-smoothstep(0.36,0.41,abs(q.x)));
+	float ends = corner*smoothstep(0.411,0.478,abs(q.y));
+	float checks = max(ends,patch*smoothstep(0.31,0.39,abs(q.x)))*(1.0-smoothstep(0.176,0.256,q.z+edge));
+	color = lerp(color,lerp(black,chalk,check*wear),checks);
+	color = lerp(color,chalk,LiveryGlints(p*5.8,aa*5.8)*0.63);
+
+	// Project the stern emblem vertically. The roof keeps a separate horizontal
+	// projection so the star remains centred even on a short or sloped boot.
+	float2 rear = float2(q.x*0.73,(q.z-(NLWWrap.w>0.5 ? 0.48 : 0.414))*WeatherBounds.z/max(1.0,WeatherBounds.x));
+	float tail = smoothstep(0.392,0.452,-q.y);
+	float flare = abs(rear.y)-abs(rear.x)*0.62+edge*0.15;
+	float streak = CutStripe(flare,0.013,aa)*smoothstep(0.058,0.15,abs(rear.x));
+	color = lerp(color,chalk,streak*tail*wear);
+	float rays = max(GrungeStar(crest*0.84,aa),tail*GrungeStar(rear,aa));
+	float clear = max(CutStripe(length(crest),0.115,aa),tail*CutStripe(length(rear),0.094,aa));
+	return lerp(lerp(color,black,clear*0.85),chalk,saturate(rays));
+}
+
+// These four sheets use the same two transparent prints as styles 1–5.
+// The backing is drawn entirely in the assembled body frame, without extra maps.
+float3 LiveryColdOrbit( float2 p, float2 crest, float aa )
+{
+	float3 silver = float3(0.73,0.83,0.95);
+	float3 cyan = float3(0.001,0.92,0.81);
+	float3 blue = float3(0.004,0.071,0.98);
+	float3 violet = float3(0.33,0.012,0.89);
+	float3 color = lerp(float3(0.009,0.011,0.024),float3(0.033,0.045,0.082),saturate(p.y));
+	color = lerp(color,silver,LiveryGlints(p*7.9,aa*7.9));
+	color = lerp(color,cyan,LiveryGlints(p*14.5+0.38,aa*14.5)*0.84);
+
+	// Parallel ribbons meet the tail of the shooting star at the belt line.
+	float band = p.y-0.568-0.122*sin(p.x*3.1+0.37)-0.07*p.x;
+	float3 trail = lerp(float3(0.12,0.94,0.042),cyan,smoothstep(-0.049-aa,-0.049+aa,band));
+	trail = lerp(trail,blue,smoothstep(-aa,aa,band));
+	trail = lerp(trail,violet,smoothstep(0.049-aa,0.049+aa,band));
+	color = lerp(color,trail,CutStripe(band,0.098,aa));
+	color = lerp(color,silver,CutStripe(abs(band)-0.112,0.003,aa));
+
+	// A ringed planet above the cabin and its smaller moon towards the boot.
+	float latitude = crest.y-crest.x*0.34;
+	float ring = length(float2(crest.x,latitude*3.55));
+	float disk = CutStripe(length(crest),0.126,aa);
+	float3 planet = lerp(violet,blue,smoothstep(-0.084,0.084,latitude));
+	color = lerp(color,planet,disk);
+	color = lerp(color,silver,CutStripe(ring-0.214,0.014,aa*2.9)*(1.0-disk*step(0.0,latitude)));
+	return lerp(color,cyan,CutStripe(length(crest-float2(0.064,-0.783)),0.067,aa));
+}
+
+float3 LiveryUsual( float2 p, float2 crest, float aa )
+{
+	float3 pink = float3(0.85,0.002,0.50);
+	float3 blue = float3(0.003,0.133,1.0);
+	float3 silver = float3(0.57,0.63,0.73);
+	// Fine silver fractures divide the graphite into hard triangular facets.
+	float2 cells = float2(2.14*p.x+0.89*p.y,3.8*p.y-0.93*p.x);
+	float2 tile = frac(cells);
+	float value = GrainHash(float3(floor(cells),step(tile.x,tile.y)));
+	float2 edge = min(tile,1.0-tile);
+	float fracture = min(min(edge.x,edge.y),abs(tile.x-tile.y));
+	float3 color = lerp(float3(0.005,0.006,0.011),float3(0.073,0.08,0.098),value*value);
+	color = lerp(color,silver,CutStripe(fracture,0.009,aa*4.8)*0.52);
+	float cut = p.y-0.457-0.55*abs(frac(p.x*0.89+0.16)-0.5);
+	float taper = abs(frac(p.x*1.52-0.25*p.y)-0.5);
+	color = lerp(color,pink,CutStripe(cut,0.014+0.112*taper,aa));
+	color = lerp(color,blue,CutStripe(cut-0.098,0.043-0.071*taper,aa));
+	color = lerp(color,silver,CutStripe(cut+0.091,0.004,aa));
+	// A split crystal repeats the two accent colours on the roof.
+	float gem = abs(crest.x)+0.71*abs(crest.y);
+	color = lerp(color,silver,CutStripe(gem-0.144,0.005,aa));
+	return lerp(color,lerp(pink,blue,step(0.0,crest.x)),CutStripe(gem-0.081,0.028,aa));
+}
+
+float3 LiveryRibbon( float2 p, float2 crest, float aa )
+{
+	float3 charcoal = float3(0.016,0.020,0.029);
+	float3 silver = float3(0.41,0.46,0.54);
+	float3 white = float3(0.83,0.87,0.94);
+	float3 blue = float3(0.006,0.62,0.99);
+	float3 lime = float3(0.28,0.95,0.006);
+	// Striped satin alternates with broad silver fields, edged with lime piping.
+	float lane = p.y+0.31*p.x+0.107*abs(p.x+0.15);
+	float panel = abs(frac(lane*1.68+0.22)-0.5);
+	float stripe = CutStripe(frac(14.0*(p.x*0.46-p.y))-0.5,0.216,aa*16.0);
+	float3 fabric = lerp(float3(0.003,0.004,0.008),white,stripe);
+	float3 color = lerp(silver,charcoal,smoothstep(0.033,0.22,panel));
+	color = lerp(color,fabric,CutStripe(panel-0.305,0.113,aa*1.9));
+	color = lerp(color,blue,CutStripe(panel-0.165,0.016,aa*1.9));
+	color = lerp(color,lime,CutStripe(panel-0.456,0.021,aa*1.9));
+	// Outline the knot, two loops and ribbon ends in the same blue.
+	float2 h = float2(abs(crest.x),crest.y);
+	float loopEdge = max(abs(h.y)-0.42*h.x-0.014,h.x+0.21*abs(h.y)-0.16);
+	float tail = max(abs(h.x+0.57*h.y)-0.029,abs(h.y+0.087)-0.060);
+	float bow = min(loopEdge,tail);
+	color = lerp(color,charcoal,1.0-smoothstep(0.012-aa,0.012+aa,bow));
+	color = lerp(color,blue,1.0-smoothstep(-aa,aa,bow));
+	float knot = max(h.x,abs(h.y)*0.84);
+	color = lerp(color,charcoal,CutStripe(knot,0.035,aa));
+	return lerp(color,lime,CutStripe(knot,0.025,aa));
+}
+
+float3 LiveryPixels( float2 p, float3 q, float aa )
+{
+	float3 cyan = float3(0.001,0.76,1.0);
+	float3 magenta = float3(0.84,0.002,0.57);
+	float3 color = float3(0.007,0.009,0.016);
+	// Woven blue-grey checks run along the lower edge of the actual body.
+	float2 weave = abs(frac(p*11.0+0.16)-0.5);
+	float2 band = 1.0-smoothstep(0.233-aa*11.0,0.233+aa*11.0,weave);
+	float3 plaid = lerp(color,float3(0.125,0.207,0.34),0.5*(band.x+band.y));
+	float seam = min(abs(weave.x-0.34),abs(weave.y-0.34));
+	plaid = lerp(plaid,float3(0.49,0.58,0.72),CutStripe(seam,0.021,aa*11.0));
+	float hem = q.z-0.251-0.054*sin(p.x*7.4);
+	color = lerp(plaid,color,smoothstep(-aa,aa,hem));
+	color = lerp(color,magenta,CutStripe(hem,0.009,aa));
+
+	// Jittered cells hold either a hollow square or a plus. The sparser cells
+	// around them leave room for the character and the halftone sparkles.
+	float2 grid = p*10.0;
+	float seed = GrainHash(float3(floor(grid),6.2));
+	float2 d = abs(frac(grid)-0.5+float2(0.32,-0.23)*(seed-0.5));
+	float radius = 0.102+0.18*frac(9.7*seed);
+	float box = abs(max(d.x,d.y)-radius)-0.033;
+	float crosshair = max(max(d.x,d.y)-radius,min(d.x,d.y)-0.043);
+	float sdf = lerp(box,crosshair,step(0.55,seed));
+	float icon = (1.0-smoothstep(-aa*10.0,aa*10.0,sdf))*step(0.18,seed);
+	float3 ink = lerp(cyan,magenta,step(0.48,frac(seed*3.3)));
+	return lerp(color,ink,icon*smoothstep(0.0,0.06,hem)*(1.0-smoothstep(0.009,0.028,aa)));
+}
+
+float3 NorthlineLiveryBase( float style, float2 p, float2 crest, float3 q )
+{
+	float2 footprint = fwidth(p);
+	float aa = max(0.0004,0.6*max(footprint.x,footprint.y));
+	float r = length(crest);
+	float3 ink = float3(0.005,0.004,0.011);
+	float3 paper = float3(0.80,0.76,0.73);
+	float3 color = ink;
+
+	[branch] if ( style > 7.5 )
+	{
+		[branch] if ( style < 8.5 ) color = LiveryColdOrbit(p,crest,aa);
+		else [branch] if ( style < 9.5 ) color = LiveryUsual(p,crest,aa);
+		else [branch] if ( style < 10.5 ) color = LiveryRibbon(p,crest,aa);
+		else color = LiveryPixels(p,q,aa);
+	}
+	else [branch] if ( style < 1.5 )
+	{
+		// Manga: offset screentone, broken panel borders and a pink heart.
+		float3 pink = float3(0.83,0.027,0.25);
+		float slash = p.y + p.x*0.33 + abs(p.x+0.12)*0.27 - 0.51;
+		float panel = abs(frac(p.x*1.52 - p.y*0.81 + 0.24)-0.5);
+		float2 screen = float2(p.x+p.y,p.x-p.y) * 29.0;
+		float tone = LiveryDots( screen, 0.11+0.24*saturate(1.0-abs(slash)*3.2), aa*48.0 );
+		color = lerp( paper, ink, smoothstep(-aa,aa,slash) );
+		color = lerp( color, ink, CutStripe(panel,0.064,aa*1.8) );
+		color = lerp( color, pink, tone*0.51 );
+		color = lerp( color, pink, max(CutStripe(slash+0.048,0.023,aa),CutStripe(panel-0.064,0.012,aa*1.8)) );
+		color = lerp( color, paper, CutStripe(slash-0.032,0.006,aa) );
+		color = lerp( color, paper, LiveryGlints(p*5.0,aa*5.0)*smoothstep(0.03,0.13,slash) );
+		float2 h = float2(abs(crest.x),crest.y);
+		float heart = min( length(h-float2(0.060,0.048))-0.078, max(h.x-0.82*(h.y+0.143),h.y-0.033) );
+		color = lerp( color, ink, 1.0-smoothstep(0.011-aa,0.011+aa,heart) );
+		color = lerp( color, pink, 1.0-smoothstep(-aa,aa,heart) );
+	}
+	else [branch] if ( style < 2.5 )
+	{
+		// Stage lights: an equalizer on the belt line and a record on the roof.
+		float3 mint = float3(0.016,0.73,0.51);
+		float3 yellow = float3(0.92,0.70,0.018);
+		float wave = p.y - 0.51 - 0.139*sin(4.5*p.x+0.25);
+		color = lerp( float3(0.008,0.012,0.026),float3(0.015,0.17,0.18),saturate(p.y*1.19) );
+		color = lerp( color, mint, 0.40*LiveryDots(p*34.0,0.24,aa*34.0) );
+		float bar = (p.x-0.29*p.y)*22.0;
+		float peak = 0.048 + 0.21*GrainHash(float3(floor(bar),3.0,8.0));
+		float meter = CutStripe(frac(bar)-0.5,0.34,aa*23.0) * CutStripe(wave-0.03,peak,aa);
+		color = lerp( color, mint, meter*(1.0-smoothstep(0.10,0.38,aa*23.0)) );
+		color = lerp( color, mint, CutStripe(wave,0.071,aa) );
+		color = lerp( color, ink, CutStripe(wave-0.045,0.022,aa) );
+		color = lerp( color, yellow, max(CutStripe(wave-0.045,0.011,aa),CutStripe(wave+0.114,0.014,aa)) );
+		color = lerp( color, ink, 1.0-smoothstep(0.178-aa,0.178+aa,r) );
+		float groove = max( CutStripe(r-0.167,0.005,aa), CutStripe(r-0.131,0.003,aa) );
+		color = lerp( color, mint, max(groove,CutStripe(r-0.071,0.052,aa)) );
+		color = lerp( color, yellow, max(CutStripe(r-0.075,0.030,aa),CutStripe(r,0.011,aa)) );
+	}
+	else [branch] if ( style < 3.5 )
+	{
+		// Pastel sky, scalloped cloud banks, ribbon and crescent.
+		float3 peach = float3(0.89,0.40,0.23);
+		float3 cream = float3(0.90,0.76,0.67);
+		float3 lilac = float3(0.32,0.15,0.62);
+		color = lerp( lilac, float3(0.77,0.34,0.52), smoothstep(0.02,0.84,p.y) );
+		color = lerp( color, cream, LiveryGlints(p*5.6,aa*5.6) );
+		float ribbon = p.y - 0.32 - 0.12*sin(4.9*p.x-0.31);
+		color = lerp( color, peach, CutStripe(ribbon,0.064,aa) );
+		color = lerp( color, cream, CutStripe(ribbon-0.015,0.013,aa) );
+		color = lerp( color, float3(0.28,0.68,0.79), CutStripe(ribbon+0.037,0.014,aa) );
+		float sky = p.y + 0.093*sin(5.2*p.x+0.4);
+		float bank = min( length(float2(frac(p.x*3.1)-0.5,(sky-0.73)*3.1))-0.57,
+		                  length(float2(frac(p.x*3.1+0.5)-0.5,(sky-0.75)*3.1))-0.41 );
+		bank = min(bank,(0.73-sky)*3.1);
+		color = lerp( color, cream, 1.0-smoothstep(-aa*3.1,aa*3.1,bank) );
+		color = lerp( color, float3(0.65,0.45,0.76), 1.0-smoothstep(-0.15-aa*3.1,-0.15+aa*3.1,bank) );
+		float moon = max( r-0.142, 0.123-length(crest-float2(0.060,0.042)) );
+		color = lerp( color, cream, 1.0-smoothstep(-aa,aa,moon) );
+	}
+	else [branch] if ( style < 4.5 )
+	{
+		// Fractured ink, scarlet scan-line tears and a slitted iris.
+		float3 red = float3(0.78,0.004,0.022);
+		float3 violet = float3(0.18,0.023,0.39);
+		float row = p.y*72.0;
+		float seed = GrainHash(float3(floor(row),4.1,0.2));
+		float tear = smoothstep(0.64,0.81,seed) * (1.0-smoothstep(0.12,0.4,aa*72.0));
+		float cut = p.x*1.65 + p.y*0.91 - 0.33*abs(p.y-0.53) + 0.19*tear;
+		float claw = frac(cut)-0.5;
+		color = lerp( ink, violet, 0.68*CutStripe(claw,0.166,aa*2.0) );
+		color = lerp( color, red, CutStripe(claw-0.076,0.046,aa*2.0) );
+		color = lerp( color, paper, CutStripe(claw+0.10,0.008,aa*2.0) );
+		float gaps = abs(frac(p.x*2.7+seed*3.1)-0.5);
+		color = lerp( color, lerp(violet,red,step(0.83,seed)), tear*CutStripe(gaps,0.17,aa*3.0) );
+		float eye = abs(crest.y-crest.x*0.15)+0.47*abs(crest.x);
+		color = lerp( color, paper, CutStripe(eye,0.093,aa) );
+		color = lerp( color, ink, CutStripe(eye,0.076,aa) );
+		color = lerp( color, red, CutStripe(r,0.057,aa) );
+		color = lerp( color, ink, CutStripe(crest.x,0.009,aa)*CutStripe(r,0.049,aa) );
+	}
+	else [branch] if ( style < 5.5 )
+	{
+		// Phonk: a receding violet grid, green fire and a sliced sunset.
+		float3 purple = float3(0.35,0.025,0.73);
+		float3 acid = float3(0.36,0.91,0.014);
+		float haze = sin(6.7*p.x + 3.2*p.y);
+		float2 grid = float2( p.x, p.y*(1.45-0.53*p.y) )*9.0;
+		float2 lines = abs(frac(grid+0.5)-0.5);
+		color = lerp( ink, purple, 0.12+0.10*haze );
+		color = lerp( color, purple, CutStripe(min(lines.x,lines.y),0.033,aa*10.0)*0.72 );
+		float flame = p.y-0.74 + 0.108*haze + 0.087*sin(p.x*19.0-7.5*p.y+2.6*haze);
+		color = lerp( color, acid, smoothstep(-aa,aa,flame) );
+		color = lerp( color, ink, smoothstep(0.044-aa,0.044+aa,flame) );
+		color = lerp( color, acid, CutStripe(flame+0.045,0.006,aa) );
+		float gap = CutStripe(frac(crest.y*37.0)-0.5,0.095,aa*37.0);
+		float sun = CutStripe(r,0.163,aa) * (1.0-gap*smoothstep(0.0,0.045,-crest.y));
+		color = lerp( color, lerp(purple,acid,smoothstep(-0.12,0.13,crest.y)), sun );
+	}
+	else [branch] if ( style < 6.5 )
+	{
+		color = LiveryDispersivia( p, crest, aa );
+	}
+	else
+	{
+		color = LiveryGrunge( p, crest, q, aa );
+	}
+	return color;
+}
+
+float3 LiveryPrint( float3 base, Texture2D image, float2 uv, float panel )
+{
+	float2 dx = ddx(uv), dy = ddy(uv);
+	float2 edge = min(uv,1.0-uv) / max(0.00001,abs(dx)+abs(dy));
+	float mask = saturate(min(edge.x,edge.y)) * panel;
+	[branch] if (mask > 0.0)
+	{
+		float4 pigment = NorthlineSampleGrad( image, clamp(uv,0.0006,0.9994), dx, dy );
+		float3 printColor = pigment.rgb * (NLWLivery.x > 7.5 ? 0.96 : 0.74);
+		base = lerp( base, printColor, pigment.a*mask );
+	}
+	return base;
+}
+
+void NorthlineLivery( inout float3 paint, inout float roughness, inout float metal, float3 q )
+{
+	[branch] if ( NLWLivery.x < 0.5 || NLWLivery.y <= 0.0 ) return;
+	// In this frame +Y is the nose, +X the passenger side and +Z up.
+	// The Dukes atlas excludes the roof and has a reversed bind pose.
+	bool dukes = NLWWrap.w > 0.5;
+	if (dukes) q.xy = -q.xy;
+	float3 span = max(WeatherBounds.xyz,1.0);
+	float3 pos = q*span;
+	float3 n = abs(cross(ddx(pos),ddy(pos)));
+	n /= max(1e-8,length(n));
+
+	// One continuous field rolls over the shoulders and down both bumpers.
+	// Only the illustrations are constrained to individual facing planes.
+	float down = max(0.0,span.z-pos.z)/span.x;
+	float along = pos.y/span.x + sign(q.y)*smoothstep(0.32,0.49,abs(q.y))*down;
+	float across = abs(q.x)*(1.0+1.86*down);
+	float2 crest = float2(pos.x,pos.y+0.067*span.y)/span.x;
+	float3 color = NorthlineLiveryBase( NLWLivery.x, float2(along,across), crest, q );
+
+	bool grunge = NLWLivery.x > 6.5 && NLWLivery.x < 7.5;
+	bool coldSeries = NLWLivery.x > 7.5;
+	float sideAspect = max(0.1,NLWLivery.z);
+	float doorHeight = (dukes ? 0.675 : 0.54) * (coldSeries ? 1.07 : 1.0);
+	float height = min( span.z*doorHeight, span.y*0.66/sideAspect );
+	float2 door = (q.yz-(dukes ? float2(0.047,0.47) : float2(0.006,0.345)))*span.yz;
+	// The cold series has directional, text-free art. Keep the trail towards the rear on both doors.
+	float direction = coldSeries ? -1.0 : sign(q.x);
+	float2 sideUV = 0.5 + float2(door.x*direction,-door.y) / (height*float2(sideAspect,1.0));
+	float side = smoothstep(0.27,0.36,abs(q.x))*smoothstep(0.26,0.61,n.x);
+	[branch] if (grunge)
+	{
+		// Keep the eyes and muzzle in proportion in the centre of the door.
+		// Ease the flowing strands out to both ends of each wheelbase.
+		float h = clamp(span.z*(dukes ? 0.96 : 0.722),span.y*0.151,span.y*0.26);
+		float centre = dukes ? 0.039 : 0.002;
+		float x = q.y - centre;
+		float run = 0.499 - sign(x)*centre;
+		float t = x/run;
+		float slope = clamp(2.0*run*span.y/(h*sideAspect),0.84,1.86);
+		float ease = saturate(1.0-abs(t));
+		float u = t * (1.0+(slope-1.0)*ease*ease);
+
+		// Shift the skull's eye (u=0.89) to the quarter behind the rear arch.
+		// The cubic vanishes at the edge and preserves the slope at the face.
+		float rear = saturate(-t);
+		u += 1.06*rear*rear*(1.0-rear);
+		float rise = smoothstep(0.37,0.73,rear)*(1.0-0.31*smoothstep(0.80,1.0,rear));
+		float centreZ = dukes ? 0.507+0.072*rise : 0.349+0.097*rise;
+		sideUV = float2(0.5-0.5*u,0.5-(q.z-centreZ)*span.z/h);
+		side = smoothstep(0.20,0.32,abs(q.x))*smoothstep(0.08,0.46,n.x);
+	}
+	color = LiveryPrint( color, NLWLiverySide, sideUV, side );
+
+	// Read upright from in front of the car, with the top towards the windshield.
+	float topAspect = max(0.1,NLWLivery.w);
+	float depth = grunge ? min(span.y*(dukes ? 0.226 : 0.211), span.x*0.66/topAspect)
+	                     : min(span.y*(dukes ? 0.307 : 0.278), span.x*0.83/topAspect);
+	float centreY = grunge ? (dukes ? 0.375 : 0.365) : (dukes ? 0.333 : 0.321);
+	float2 hood = float2(-pos.x,pos.y-span.y*centreY);
+	float2 hoodUV = 0.5 + hood / (depth*float2(topAspect,1.0));
+	float top = smoothstep(0.45,0.80,n.z)*smoothstep(0.28,0.42,q.z)*smoothstep(0.14,0.17,q.y);
+	color = LiveryPrint( color, NLWLiveryTop, hoodUV, top );
+
+	float opacity = saturate(NLWLivery.y);
+	paint = lerp(paint,color,opacity);
+	roughness = lerp(roughness,grunge ? 0.267 : 0.315,opacity);
+	metal = lerp(metal,0.034,opacity);
+}
+
+void NorthlineVinyl( inout float3 paint, inout float roughness, inout float metal,
+	float3 q, float3 fw, float4 cut, float4 ink, float4 placement, Texture2D graphic )
+{
+	if ( cut.x < 0.5 ) return;
+	// The original Dukes chassis has the opposite bind orientation to the catalogue.
+	if ( NLWWrap.w > 0.5 ) q.xy = -q.xy;
+	float width = max( cut.y, 0.25 );
+	// Match the printed aspect ratio in physical units. Keep the two sides
+	// symmetrical and rotate around the graphic's centre in the bind pose.
+	[branch] if ( cut.x > 8.5 )
+	{
+		// 0 both sides, 1 left, 2 right, 3 bonnet, 4 roof, 5 boot, 6 tail.
+		// Work in chassis inches so the print keeps its aspect on long cars.
+		float zone = placement.y;
+		float aspect = max(0.1, placement.z);
+		// A negative zone draws both panels in the source side's frame. This
+		// reflects position, rotation and lettering without a second texture sample.
+		float facing = zone < -0.5 ? (zone < -1.5 ? 1.0 : -1.0) : (q.x < 0.0 ? -1.0 : 1.0);
+		float doorCenter = NLWWrap.w > 0.5 && cut.x >= 32.0 ? 0.48 : 0.357;
+		float2 p = float2( q.y*facing, q.z - doorCenter ) * WeatherBounds.yz;
+		float h = min(WeatherBounds.z * 0.49, WeatherBounds.y * 0.63 / aspect);
+		float maskZone = smoothstep(0.235,0.333,abs(q.x));
+		if (zone > 0.5 && zone < 2.5) maskZone *= zone < 1.5 ? step(q.x,0.0) : step(0.0,q.x);
+		if (zone > 2.5)
+		{
+			float3 pos = q * WeatherBounds.xyz;
+			float3 n = abs(cross(ddx(pos),ddy(pos)));
+			n /= max(1e-8,length(n));
+			if (zone < 5.5)
+			{
+				bool hood = zone < 3.5;
+				bool roof = !hood && zone < 4.5;
+				float center = hood ? 0.303 : (roof ? -0.035 : -0.351);
+				float signView = hood ? -1.0 : 1.0;
+				p = signView * float2(q.x, q.y-center) * WeatherBounds.xy;
+				float depth = WeatherBounds.y * (hood ? 0.285 : (roof ? 0.325 : 0.19));
+				h = min(depth,WeatherBounds.x*0.84/aspect);
+				// Full-bleed hood paintings allow cropping at the panel perimeter.
+				if(placement.w>0.5) h=max(depth,WeatherBounds.x*0.87/aspect);
+				maskZone = smoothstep(0.46,0.81,n.z)*smoothstep(0.28,0.41,q.z);
+				// The belt line and mirror caps can also have upward-facing polygons.
+				float roofPanel = smoothstep(0.72,0.82,q.z)*(1.0-smoothstep(0.326,0.37,abs(q.x)));
+				float front = smoothstep(0.136,0.162,q.y);
+				float rear = 1.0-smoothstep(-0.253,-0.226,q.y);
+				maskZone *= hood ? front : (roof ? roofPanel*(1.0-rear)*(1.0-front) : rear);
+			}
+			else
+			{
+				p=float2(q.x,q.z-0.412)*WeatherBounds.xz;
+				h=min(WeatherBounds.z*0.31,WeatherBounds.x*0.76/aspect);
+				maskZone=smoothstep(0.30,0.41,-q.y)*smoothstep(0.35,0.68,n.y);
+			}
+		}
+		h = max(1.0,h*width);
+		p -= float2( placement.x, cut.z ) * (zone < 2.5 ? WeatherBounds.yz : (zone < 5.5 ? WeatherBounds.xy : WeatherBounds.xz));
+		float2 axis = float2( cos(cut.w), sin(cut.w) );
+		float2 local = float2( dot(p,axis), dot(p,float2(axis.y,-axis.x)) );
+		float2 uv = 0.5 + local / float2( h * aspect, h );
+		float2 border = min(uv, 1.0-uv) / max(fwidth(uv), 0.00001);
+		float alpha = saturate(min(border.x,border.y)) * ink.a * maskZone;
+		float2 sampleUv = clamp(uv,0.0006,0.9994);
+		float2 dx = ddx(sampleUv), dy = ddy(sampleUv);
+		[branch] if (alpha <= 0.0) return;
+		float4 image = NorthlineSampleGrad(graphic,sampleUv,dx,dy);
+		alpha *= image.a;
+		paint = lerp(paint, image.rgb * 0.72, alpha);
+		metal = lerp(metal, 0.025, alpha);
+		roughness = lerp(roughness, 0.32, alpha);
+		return;
+	}
+	float lateral = q.x - cut.z + q.y * cut.w;
+	float aa = max( 0.0004, fw.x + abs( cut.w ) * fw.y ) * 0.62;
+	float belt = q.z - 0.40 - cut.z + cut.w * q.y;
+	float soft = max( 0.0004, fw.z + abs( cut.w ) * fw.y ) * 0.62;
+	float side = smoothstep( 0.24, 0.34, abs( q.x ) );
+	float mask;
+	if (cut.x < 1.5)
+		mask = CutStripe( abs(lateral) - 0.075 * width, 0.054 * width, aa );
+	else if (cut.x < 2.5)
+		mask = max( CutStripe( lateral, 0.062 * width, aa ), CutStripe( abs(lateral) - 0.085 * width, 0.006 * width, aa ) );
+	else if (cut.x < 3.5)
+		mask = side * max( CutStripe( belt, 0.048 * width, soft ), CutStripe( belt + 0.076 * width, 0.008 * width, soft ) );
+	else if (cut.x < 4.5)
+	{
+		float d = q.y - cut.z + (0.32 + cut.w) * (q.z - 0.38);
+		float edge = max(0.0005, fw.y + fw.z * abs(0.32 + cut.w));
+		mask = side * max( CutStripe( d, 0.043 * width, edge ), max( CutStripe( d - 0.071 * width, 0.015 * width, edge ), CutStripe( d - 0.111 * width, 0.008 * width, edge ) ) );
+	}
+	else if (cut.x < 5.5)
+	{
+		float grid = sin( 85.0 * q.y / width ) * sin( 23.0 * belt / width );
+		float fade = saturate( (85.0 * fw.y + 23.0 * soft) / width );
+		mask = side * CutStripe( belt, 0.1365 * width, soft ) * lerp( smoothstep( -0.02-fade, 0.02+fade, grid ), 0.5, fade );
+	}
+	else if (cut.x < 6.5)
+		mask = side * (1.0 - smoothstep( -0.08 * width - soft, -0.08 * width + soft, belt + 0.11 * sin(5.8*q.y) ));
+	else if (cut.x < 7.5)
+		mask = CutStripe( abs(lateral) - 0.32, 0.011 * width, aa );
+	else
+		mask = smoothstep( 0.46 - soft, 0.46 + soft, belt + 0.40 + (width-1.0)*0.20 );
+	mask *= ink.a;
+	paint = lerp( paint, pow( saturate(ink.rgb), 2.2 ) * 0.64 + 0.002, mask );
+	metal = lerp( metal, 0.03, mask );
+	roughness = lerp( roughness, 0.35, mask );
+}
+
+float2 WeatherView( float2 uv, float depth, float span, float footprint )
+{
+	float3 profile = WeatherAtlas.SampleLevel( g_sBilinearClamp, uv, NorthlineDetail * 2.0 ).rgb;
+	float delta = abs( profile.b - depth ) * span;
+	float visible = 1.0 - smoothstep( 0.85 + footprint, 2.8 + footprint * 2.0, delta );
+	return profile.rg * visible;
+}
+
+float2 CavityProfile( float3 p, float3 weights, float footprint )
+{
+	float3 q = (p - WeatherOrigin) / max( WeatherBounds.xyz, 1.0 );
+	float2 side = WeatherView( float2( q.y, (q.z + step( q.x, 0.5 )) * 0.25 ), q.x, WeatherBounds.x, footprint );
+	float2 end = WeatherView( float2( (q.x + step( q.y, 0.5 )) * 0.5, 0.8125 + q.z * 0.1875 ), q.y, WeatherBounds.y, footprint );
+	float2 roof = WeatherView( float2( q.y, 0.5 + q.x * 0.3125 ), q.z, WeatherBounds.z, footprint );
+	return side * weights.x + end * weights.y + roof * weights.z;
+}
+
+float3 OxideField( float3 p, float3 weights )
+{
+	return OxideGrain.Sample( g_sAniso, p.yz ).rgb * weights.x
+		+ OxideGrain.Sample( g_sAniso, p.xz ).rgb * weights.y
+		+ OxideGrain.Sample( g_sAniso, p.yx ).rgb * weights.z;
+}
+
+// Apply the weathering below road dirt. Blue-black pits, brown scale and
+// orange oxide have different roughness and height from the clear coat.
+float NorthlinePatina( inout Material m, PixelInput i, PaintDamage damage, inout float clearCoat )
+{
+	// modeldoc imports the source DMX frame rotated 90 degrees around Z.
+	float3 p = float3( i.BodyPosition.y, -i.BodyPosition.x, i.BodyPosition.z );
+	// No cavity atlas, pits or runoff at long range. Retain the overall
+	// oxidation, its bias toward the sills and the paint's broad colour.
+	[branch] if ( NorthlineDetail > 1.5 )
+	{
+		float ageFar = saturate( WeatherFinish.x );
+		[branch] if ( ageFar > 0.0001 )
+		{
+			float lowFar = 1.0 - smoothstep( 0.03, 0.49, (p.z - WeatherOrigin.z) / max( WeatherBounds.z, 1.0 ) );
+			float noiseFar = Grain( p * 0.057 + WeatherFinish.w );
+			float tint = ageFar * ageFar * (0.25 + 0.48 * lowFar) * (1.0 - WeatherFinish.y * 0.55) * noiseFar;
+			m.Albedo = lerp( m.Albedo, float3( 0.12, 0.035, 0.009 ), tint );
+			m.Roughness = lerp( m.Roughness, 0.83, tint );
+			clearCoat *= 1.0 - tint;
+		}
+		return 0.0;
+	}
+	float3 dx = ddx( p ), dy = ddy( p );
+	float footprint = max( 0.001, max( length( dx ), length( dy ) ) );
+	float3 w = abs( cross( dx, dy ) );
+	w /= max( max( w.x, max( w.y, w.z ) ), 1e-10 );
+	w = w * w * w;
+	w /= max( dot( w, float3( 1, 1, 1 ) ), 0.00001 );
+	float2 profile = 0.0;
+	if ( WeatherBounds.w > 0.5 ) profile = CavityProfile( p, w, footprint );
+
+	// Curvature supplements the projection on changed body kits and live dents.
+	float3 n = normalize( i.vNormalWs );
+	float3 tx = ddx( i.vPositionWithOffsetWs ), ty = ddy( i.vPositionWithOffsetWs );
+	float bend = (dot( ddx( n ), tx ) + dot( ddy( n ), ty )) / max( 0.00001, dot( tx, tx ) + dot( ty, ty ) );
+	float crease = saturate( -bend * 1.35 ) * 0.58;
+	float cavity = saturate( max( profile.r, crease * 0.60 ) + 0.18 * damage.Strain + 0.35 * damage.FoldShadow );
+	// Keep full cavity contrast for rust placement while softening the painted seams.
+	float occlusion = 0.15 * min( 0.94, WeatherFinish.z * (cavity * 0.87 + profile.g * 0.08) );
+	m.AmbientOcclusion *= 1.0 - occlusion;
+	m.Albedo *= 1.0 - occlusion * 0.76;
+	m.Roughness = lerp( m.Roughness, 0.59, occlusion * 0.68 );
+	clearCoat *= 1.0 - occlusion;
+	float height = -0.024 * occlusion;
+	float age = saturate( WeatherFinish.x );
+	[branch] if ( age <= 0.0001 ) return height;
+
+	float seed = WeatherFinish.w;
+	float3 local = p + frac( seed * float3( 0.75488, 0.56984, 0.31831 ) ) * 137.0;
+	float3 patch = OxideField( local / 47.0, w );
+	float3 grit = OxideField( local / 11.7, w );
+	float broad = Grain( local * 0.057 );
+	float breakUp = (patch.r - 0.5) * 0.71 + (grit.r - 0.5) * 0.32 + (broad - 0.5) * 0.49;
+	float chips = max( damage.Steel, max( damage.Scratches, damage.Abrasion ) );
+	float edge = max( pow( saturate( profile.g ), 0.77 ), saturate( abs( bend ) * 0.94 ) * 0.42 );
+	float traps = saturate( max( edge, cavity ) + damage.Strain * 0.34 + chips );
+	float low = 1.0 - smoothstep( 0.03, 0.49, (p.z - WeatherOrigin.z) / max( WeatherBounds.z, 1.0 ) );
+	low *= WeatherBounds.w;
+	float bias = saturate( WeatherFinish.y );
+	// Isolated blooms follow the distance field. High edge bias keeps even
+	// heavily weathered paint intact across the centres of large panels.
+	float island = Grain( local * float3( 0.094, 0.094, 0.18 ) + 13.0 );
+	float moisture = saturate( broad * 0.60 + island * 0.65 + low * 0.24 - 0.15 );
+	float growth = age * 0.70 - 0.90 + breakUp + low * 0.10
+		+ traps * (0.23 + bias * 0.44) + (moisture - 0.49) * 0.40;
+	growth += (1.0 - bias) * age * 0.28;
+	growth -= (1.0 - smoothstep( 0.02, 0.48, traps )) * (bias * 0.24);
+	float runoff = 0.0;
+	[branch] if ( WeatherBounds.w > 0.5 && w.z < 0.75 )
+	{
+		float streak = Grain( local * float3( 2.4, 2.4, 0.13 ) );
+		float travel = (0.6 + 4.7 * streak * streak) * age;
+		float3 above = p + float3( 0, 0, travel );
+		float source = CavityProfile( above, w, footprint + 1.25 ).g;
+		runoff = smoothstep( 0.43, 0.86, streak ) * source * moisture * age * (1.0 - w.z);
+		growth += runoff * 0.46;
+	}
+	float aa = 0.017 + min( 0.078, footprint * 0.09 );
+	float coverage = smoothstep( -aa, aa, growth ) * smoothstep( 0.0, 0.13, age );
+	float rim = smoothstep( -0.105-aa, -0.055+aa, growth ) * (1.0 - coverage) * saturate( age * 6.0 );
+	float bloom = smoothstep( -0.24, 0.04, growth ) * (1.0 - coverage) * age;
+	float scale = saturate( patch.g * 0.62 + grit.g * 0.53 - growth * 0.58 );
+	float pits = smoothstep( 0.65, 0.93, patch.b * 0.78 + grit.b * 0.22 );
+	float3 oxide = lerp( float3( 0.028, 0.010, 0.005 ), float3( 0.111, 0.029, 0.008 ), smoothstep( 0.12, 0.60, scale ) );
+	oxide = lerp( oxide, float3( 0.207, 0.059, 0.011 ), smoothstep( 0.55, 0.95, scale ) );
+	oxide *= (0.60 + 0.70 * grit.b) * (1.0 - pits * 0.70) * (1.0 - occlusion * 0.57);
+	m.Albedo = lerp( m.Albedo, float3( 0.145, 0.046, 0.012 ), saturate( bloom * 0.65 + runoff * 0.85 ) );
+	m.Albedo = lerp( m.Albedo, float3( 0.028, 0.015, 0.009 ), rim * 0.72 );
+	m.Albedo = lerp( m.Albedo, oxide, coverage );
+	m.Roughness = lerp( m.Roughness, 0.71 + 0.25 * grit.g, saturate( coverage + rim * 0.74 + bloom ) );
+	m.Metalness *= 1.0 - 0.98 * coverage;
+	m.AmbientOcclusion *= 1.0 - pits * coverage * 0.45;
+	clearCoat *= 1.0 - saturate( coverage + rim + bloom * 0.7 );
+	return height + 0.011 * rim + coverage * (0.052 * (grit.b - 0.52) + 0.034 * (patch.g - 0.5) - 0.027 * pits - 0.009);
+}

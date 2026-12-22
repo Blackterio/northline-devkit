@@ -1,0 +1,157 @@
+NLWFlightPanel {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    pointer-events: none;
+    font-family: Poppins;
+    font-weight: 600;
+    align-items: flex-end;
+    justify-content: center;
+    .missile-lock {
+        position: absolute;
+        width: 82px;
+        height: 82px;
+        transform: translate(-50%, -50%);
+        .corner {
+            position: absolute;
+            width: 18px;
+            height: 18px;
+            border: 0 solid #ffbd52;
+        }
+        .tl { top: 0; left: 0; border-top-width: 3px; border-left-width: 3px; }
+        .tr { top: 0; right: 0; border-top-width: 3px; border-right-width: 3px; }
+        .bl { bottom: 0; left: 0; border-bottom-width: 3px; border-left-width: 3px; }
+        .br { bottom: 0; right: 0; border-bottom-width: 3px; border-right-width: 3px; }
+        .target-info {
+            position: absolute;
+            bottom: 90px;
+            left: -32px;
+            width: 146px;
+            padding: 1px 5px;
+            text-align: center;
+            font-size: 15px;
+            font-weight: 700;
+            background-color: rgba(15, 21, 28, .81);
+            border-radius: 2px;
+        }
+        .progress {
+            position: absolute;
+            top: 87px;
+            height: 4px;
+            width: 100%;
+            background-color: rgba(15, 21, 28, .81);
+            .fill { height: 100%; }
+        }
+    }
+    .readout {
+        margin-bottom: 48px;
+        padding: 8px 19px;
+        color: #fff7dd;
+        background-color: rgba(15, 21, 28, 0.88);
+        border-bottom: 3px solid #ffc549;
+        border-radius: 6px;
+        font-size: 19px;
+    }
+    .aim, .pipper {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        color: white;
+        font-size: 34px;
+        text-shadow: 0 1px 3px black;
+    }
+    .pipper {
+        color: #ffe192;
+        font-size: 26px;
+    }
+}
+NLWFlightPanel .optic {
+    left: 50%; top: 50%;
+    transform: translate(-50%, -210px);
+    &.compact { transform: translate(-50%, -102px); }
+    label { text-shadow: 0 1px 3px black; }
+}
+NLWFlightPanel .impact {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    width: 15px; height: 15px;
+    border-radius: 50%;
+    border: 2px solid #ff7d1f;
+    box-shadow: 0 1px 3px black;
+}
+
+NLWFlightPanel {
+    .cluster { right:28px; bottom:28px; }
+    .cluster, .optic {
+        position:absolute; flex-shrink:0;
+        background-size:100% 100%; background-repeat:no-repeat; pointer-events:none;
+        label {
+            position:absolute; font-family:Inconsolata; font-weight:700; white-space:nowrap;
+            align-items:center; text-align:left; pointer-events:none;
+            &.centered { text-align:center; }
+            &.counter {
+                background-size:100% 100%; background-repeat:no-repeat;
+                text-shadow:0px 0px 6px rgba(255,199,80,0.42);
+            }
+        }
+        .nlw-scan { position:absolute; left:0; top:0; width:100%; height:100%; z-index:2;
+            pointer-events:none; background-size:100% 100%; background-repeat:no-repeat; }
+    }
+}
+
+NLWFlightPanel .nlw-wheel-menu {
+    position:absolute;
+    left:0; top:0; width:100%; height:100%;
+    align-items:center;
+    justify-content:center;
+    pointer-events:none;
+
+    .wheel, .highlight {
+        background-size:100% 100%;
+        background-repeat:no-repeat;
+    }
+    .wheel {
+        position:relative;
+        width:500px; height:500px;
+        flex-shrink:0;
+        opacity:0;
+        transform:scale(.88);
+        transition:all .12s ease-out;
+    }
+    &.open .wheel { opacity:1; transform:scale(1); }
+    .highlight, .middle {
+        position:absolute;
+        left:0; top:0; width:100%; height:100%;
+        align-items:center; justify-content:center;
+    }
+    .item {
+        position:absolute;
+        width:48px; height:48px;
+        margin-left:-24px; margin-top:-24px;
+        transition:transform .08s ease-out;
+        &.unavailable:not(.selected) { opacity:.32; }
+        &.hovered .vehicle-icon { filter:brightness(1.45); }
+    }
+    .vehicle-icon {
+        width:100%; height:100%;
+        justify-content:center; align-items:center;
+        text-align:center;
+        font-size:37px;
+    }
+    .middle {
+        flex-direction:column;
+        font-family:Inconsolata;
+        font-weight:700;
+        .vehicle-icon { position:absolute; top:218px; height:64px; font-size:60px; }
+        .brand, .name {
+            position:absolute; width:252px;
+            justify-content:center; align-items:center;
+            text-align:center;
+        }
+        .brand { top:156px; height:30px; font-size:16px; letter-spacing:4px; }
+        .name { top:309px; height:54px; font-size:20px; }
+    }
+}

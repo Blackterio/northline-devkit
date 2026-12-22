@@ -1,0 +1,53 @@
+float4 WeatherPivot0 < Attribute( "WeatherPivot0" ); Default4( 0, 0, 0, 0 ); >;
+float4 WeatherPivot1 < Attribute( "WeatherPivot1" ); Default4( 0, 0, 0, 0 ); >;
+float4 WeatherPivot2 < Attribute( "WeatherPivot2" ); Default4( 0, 0, 0, 0 ); >;
+float4 WeatherPivot3 < Attribute( "WeatherPivot3" ); Default4( 0, 0, 0, 0 ); >;
+float4 WeatherPivot4 < Attribute( "WeatherPivot4" ); Default4( 0, 0, 0, 0 ); >;
+float4 WeatherPivot5 < Attribute( "WeatherPivot5" ); Default4( 0, 0, 0, 0 ); >;
+float4 WeatherPivot6 < Attribute( "WeatherPivot6" ); Default4( 0, 0, 0, 0 ); >;
+float4 WeatherPivot7 < Attribute( "WeatherPivot7" ); Default4( 0, 0, 0, 0 ); >;
+// Coordinates from the first (chassis) transform of the same instance the
+// engine just drew. Vertices of a swinging panel use their own bone in
+// ProcessVertex, but the dirt/sticker projection uses the assembled frame.
+// The columns include scale. Both outputs are independent of world position.
+float3 NorthlineLocalPosition( VertexInput i, float3 world, out float3 metric )
+{
+	float3x4 frame = GetTransformMatrix( i.nInstanceTransformID );
+	float3 d = world - mul( frame, float4( 0, 0, 0, 1 ) );
+	float3 x = mul( frame, float4( 1, 0, 0, 0 ) );
+	float3 y = mul( frame, float4( 0, 1, 0, 0 ) );
+	float3 z = mul( frame, float4( 0, 0, 1, 0 ) );
+	float3 projected = float3( dot( d, x ), dot( d, y ), dot( d, z ) );
+	float3 inv = rsqrt( max( float3( dot( x, x ), dot( y, y ), dot( z, z ) ), 1e-12 ) );
+	metric = projected * inv;
+	return metric * inv;
+}
+
+
+// Mesh-local bone indices can differ on separately drawn bumpers and hoods.
+// Match the hinge in the assembled frame. Use world coordinates only to select
+// a rigid offset, never to generate UVs, so motion cannot crawl across paint.
+float3 BodyBindPosition( VertexInput i, float3 localPoint )
+{
+	float4 pivots[8] = { WeatherPivot0, WeatherPivot1, WeatherPivot2, WeatherPivot3,
+		WeatherPivot4, WeatherPivot5, WeatherPivot6, WeatherPivot7 };
+	float3 p = i.vPositionOs;
+	if ( WeatherPivot0.w < 0.5 ) return p;
+	float3 offset = float3( -localPoint.xy, localPoint.z ) - p;
+	float best = dot( offset, offset );
+	float3 hinge = 0.0;
+	[unroll] for ( int j = 0; j < 8; ++j )
+	{
+		float3 diff = offset - pivots[j].xyz;
+		float dist = dot( diff, diff );
+		bool match = pivots[j].w == float( (i.nBoneIndex & 255u) + 1u );
+		// Prefer the actual bone on hinged doors after they swing open.
+		if ( match && best > 64.0 ) dist *= 0.02;
+		if ( pivots[j].w > 0.5 && dist < best )
+		{
+			hinge = pivots[j].xyz;
+			best = dist;
+		}
+	}
+	return p + hinge;
+}

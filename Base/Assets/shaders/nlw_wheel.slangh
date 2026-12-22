@@ -1,0 +1,174 @@
+float NLWWheelPart < Attribute("NLWWheelPart"); Default(0.0); >;
+// Most Northline wheels use one 512-unit UV layout for the brake, alloy,
+// sidewall (annulus) and tread (central rectangle). Rim diameters vary by model.
+void NorthlineWheelFinish( inout Material m, float2 uv, float radius, bool sharedAtlas )
+{
+	float2 p = frac( uv ) * 512.0;
+	float ring = length( p - 256.0 );
+	bool sidewall = ring > 166.0 && ring < 249.0;
+	bool tread = all( abs( p - float2( 254.0, 256.0 ) ) < float2( 127.0, 116.0 ) );
+	float tire = sharedAtlas ? ((sidewall || tread) && radius > 0.43 ? 1.0 : 0.0) : smoothstep( 0.74, 0.81, radius );
+	tire = max( tire, smoothstep( 0.88, 0.92, radius ) );
+
+	// Leave pigmented brake calipers and dark gaps visible through the spokes.
+	if ( NLWWheelPart > 0.5 ) tire = NLWWheelPart < 1.5 ? 1.0 : 0.0;
+	float3 base = saturate( m.Albedo );
+	float3 alloy = saturate( sqrt( base ) * 1.25 + base * 0.35 );
+	float3 rubber = min( base * 0.78 + 0.006, 0.095 );
+	m.Albedo = lerp( alloy, rubber, tire );
+	// Polished highlights only on bright neutral alloy. Leave brakes and rubber matte.
+	float bright = max( base.r, max( base.g, base.b ) );
+	float chroma = bright - min( base.r, min( base.g, base.b ) );
+	float polished = smoothstep( 0.14, 0.54, bright ) * (1.0 - smoothstep( 0.04, 0.18, chroma ));
+	m.Metalness = lerp( 0.80 + 0.16 * polished, 0.0, tire );
+	m.Roughness = lerp( 0.33 - 0.18 * polished, 0.86, tire );
+}
+
+// Per-renderer values, shared by the weathered and standalone wheel passes.
+float4 NorthlineWheelSpec < Attribute("NorthlineWheelSpec"); Default4(0,0,0,0); >;
+float4 NorthlineWheelRim < Attribute("NorthlineWheelRim"); Default4(0,0,0,0); >;
+float4 NorthlineWheelStripe < Attribute("NorthlineWheelStripe"); Default4(0,0,0,0); >;
+float4 NorthlineWheelText < Attribute("NorthlineWheelText"); Default4(0,0,0,0); >;
+float4 NorthlineWheelHub < Attribute("NorthlineWheelHub"); Default4(0,0,0,1); >;
+float4 NorthlineWheelAxis < Attribute("NorthlineWheelAxis"); Default4(1,0,0,1); >;
+float4 NorthlineWheelUp < Attribute("NorthlineWheelUp"); Default4(0,0,1,0); >;
+float4 NorthlineLetters0 < Attribute("NorthlineLetters0"); Default4(0,0,0,0); >;
+float4 NorthlineLetters1 < Attribute("NorthlineLetters1"); Default4(0,0,0,0); >;
+float4 NorthlineLetters2 < Attribute("NorthlineLetters2"); Default4(0,0,0,0); >;
+
+float NorthlineGlyph( float x, float y )
+{
+	int slot = (int)floor(x);
+	if ( slot < 0 || slot >= (int)NorthlineWheelText.w || y < 0.0 || y >= 1.0 ) return 0.0;
+	float4 group = slot < 4 ? NorthlineLetters0 : (slot < 8 ? NorthlineLetters1 : NorthlineLetters2);
+	uint bits = (uint)group[slot % 4];
+	float column = frac(x) * 5.0;
+	if ( column >= 4.0 ) return 0.0;
+	return float( (bits >> (uint)(23 - (int)column - (int)(y * 6.0) * 4)) & 1u );
+}
+
+float NorthlineGroove( float phase, float width )
+{
+	float aa = clamp( fwidth(phase)*0.45, 0.012, 0.45 );
+	return 1.0 - smoothstep( width-aa, width+aa, abs(frac(phase+0.5)-0.5) );
+}
+
+float NorthlinePattern( float kind, float turn, float across )
+{
+	float a = abs(across);
+	float ribs = NorthlineGroove( across*2.7+0.5, 0.075 );
+	if ( kind < 1.5 ) return max( ribs, NorthlineGroove(turn*62.0+a*1.6,0.07)*smoothstep(0.25,0.4,a) );
+	if ( kind < 2.5 ) return max( NorthlineGroove(across*2.0+0.5,0.09), NorthlineGroove(turn*43.0+a*2.6,0.09) );
+	if ( kind < 3.5 ) return max( NorthlineGroove(a*1.8-0.64,0.055), NorthlineGroove(turn*28.0+a,0.06)*smoothstep(0.5,0.68,a) );
+	if ( kind < 4.5 ) return max( NorthlineGroove(across*3.0+0.25*sin(turn*188.496),0.11), NorthlineGroove(turn*30.0+across*1.6,0.14) );
+	if ( kind < 5.5 ) return max( NorthlineGroove(turn*36.0+a*2.2,0.17), NorthlineGroove(across*2.5,0.10) );
+	if ( kind < 6.5 ) return max( NorthlineGroove(turn*21.0+a*1.1+step(0.0,across)*0.5,0.22), NorthlineGroove(across*1.7,0.16) );
+	return max( ribs, NorthlineGroove(turn*49.0+across*2.1,0.11) );
+}
+
+void NorthlineCustomizeWheel( inout Material m, float2 uv, float3 rest, float3 normalWs, float3 positionWs, bool sharedAtlas )
+{
+	float4 spec = NorthlineWheelSpec;
+	[branch] if ( !any(spec > 0.0) && NorthlineWheelText.w < 0.5 ) return;
+	float3 p = rest - NorthlineWheelHub.xyz;
+	float3 axis = NorthlineWheelAxis.xyz;
+	float3 up = NorthlineWheelUp.xyz;
+	float x = dot(p,cross(up,axis));
+	float y = dot(p,up);
+	float radius = length(float2(x,y)) / max(NorthlineWheelHub.w,0.01);
+	float across = dot(p,axis) / max(NorthlineWheelAxis.w,0.01);
+	float turn = atan2(x,y) * 0.15915494;
+	float ring = length(frac(uv)-0.5)*512.0;
+	bool wall = sharedAtlas ? (ring > 176.0 && ring < 249.0 && radius > 0.43) : radius > 0.76;
+	// Raised tread uses its own UV islands. The sidewall retains the original rubber atlas.
+	bool slick = spec.z > 8.5;
+	bool molded = spec.z > 7.5 && !slick;
+	bool casing = molded && uv.x >= 2.0 && uv.x < 3.0;
+	if ( molded && uv.x >= 4.0 )
+	{
+		bool stud = uv.x >= 6.0;
+		float wear = smoothstep(0.91,0.99,radius);
+		// The centre of the tire atlas contains a rubber swatch with molded sipes.
+		// Keep the two fine zig-zag cuts legible through the lower texture mips.
+		float2 tile = frac(uv)-0.5;
+		float line = tile.y + (abs(frac(tile.x*4.6)-0.5)-0.25)*0.035;
+		float aa = clamp(fwidth(line)*0.6,0.001,0.025);
+		float cut = 1.0-smoothstep(0.005-aa,0.005+aa,abs(abs(line)-0.107));
+		cut *= wear*(1.0-smoothstep(0.125,0.175,abs(tile.x)));
+		m.Albedo = stud ? float3(0.37,0.38,0.40) : m.Albedo*lerp(0.34,1.22,wear)*(1.0-0.8*cut);
+		m.Metalness = stud ? 0.90 : 0.0;
+		m.Roughness = stud ? 0.32 : 0.83-0.11*wear;
+		m.Normal = normalize(normalWs);
+		return;
+	}
+	if ( casing )
+	{
+		float shoulder = smoothstep(229.0,240.0,ring);
+		m.Albedo = lerp(m.Albedo,float3(0.009,0.009,0.010),shoulder);
+		m.Metalness = 0.0;
+		m.Roughness = 0.84;
+		if (ring > 239.0) return;
+		wall = true;
+	}
+	bool crown = !molded && (radius > 0.945 || (radius > 0.88 && abs(across)<0.78));
+	// The rotor, pad and hub share the alloy atlas, but sit behind the spoke faces.
+	// Test axial depth in the unscaled wheel frame on both sides of the car.
+	bool face = across > 0.35 && (NLWWheelPart > 1.5 || (NLWWheelPart < 0.5 && !wall && !crown));
+	if ( face && (spec.x>0.0 || spec.y>0.0) )
+	{
+		float light = max(m.Albedo.r,max(m.Albedo.g,m.Albedo.b));
+		float chroma = light-min(m.Albedo.r,min(m.Albedo.g,m.Albedo.b));
+		float mask = smoothstep(0.04,0.18,light)*(1.0-smoothstep(0.08,0.28,chroma));
+		if ( spec.y > 0.0 ) m.Albedo = lerp(m.Albedo, NorthlineWheelRim.rgb*(0.32+0.68*light),mask);
+		if ( spec.x > 0.0 )
+		{
+			float rough = spec.x<1.5?0.79:spec.x<2.5?0.42:spec.x<3.5?0.17:spec.x<4.5?0.29:0.085;
+			float metal = spec.x<1.5?0.07:spec.x<2.5?0.46:spec.x<3.5?0.18:spec.x<4.5?0.86:0.99;
+			m.Roughness = lerp(m.Roughness,rough,mask);
+			m.Metalness = lerp(m.Metalness,metal,mask);
+		}
+	}
+	// Keep the rim finish and sidewall stripe. Fine grooves and lettering
+	// are below a pixel on the far wheel and flicker as it spins.
+	if ( spec.z > 0.0 && crown && (slick || NorthlineDetail < 1.5) )
+	{
+		float cut = slick ? 0.0 : NorthlinePattern(spec.z,turn,across);
+		float edge = slick ? 1.0 : smoothstep(0.938,0.974,radius);
+		m.Albedo = lerp(m.Albedo, float3(0.036,0.038,0.041)*(1.0-0.81*cut),edge);
+		m.Metalness *= 1.0-edge;
+		m.Roughness = lerp(m.Roughness,0.69+cut*0.25,edge);
+		float3 n = normalize(normalWs);
+		// Reconstruct the slope of the grooves in world space, including the flat part of the footprint.
+		float3 ds = ddx(positionWs), dt = ddy(positionWs);
+		float3 s = cross(dt,n), tdir = cross(n,ds);
+		float det = dot(ds,s);
+		float depth = spec.z >= 3.5 && spec.z <= 6.5 ? 0.18 : 0.075;
+		float3 slope = sign(det)*(ddx(cut)*s+ddy(cut)*tdir)/max(abs(det),0.00001);
+		m.Normal = normalize(lerp(m.Normal,n+depth*slope,edge));
+	}
+	if ( !wall || across < 0.50 || (spec.w==0.0 && NorthlineWheelText.w==0.0) ) return;
+	float t = (sharedAtlas || casing) ? (ring-187.0)/49.0 : (radius-0.775)/0.154;
+	if ( t<0.0 || t>1.0 ) return;
+	float aa = clamp(fwidth(t)*0.5,0.005,0.12);
+	float halfBand = spec.w*(NorthlineWheelText.w>0.0?0.016:0.034);
+	float center = NorthlineWheelText.w>0.0?0.20:0.45;
+	float band = 1.0-smoothstep(halfBand-aa,halfBand+aa,abs(t-center));
+	if ( NorthlineWheelRim.w>0.0 )
+		band=max(band,1.0-smoothstep(0.036-aa,0.036+aa,abs(t-0.94)));
+	if ( spec.w==0.0 ) band=0.0;
+	[branch] if ( NorthlineDetail > 1.5 )
+	{
+		m.Albedo = lerp(m.Albedo,NorthlineWheelStripe.rgb*0.85,band);
+		return;
+	}
+	float height = NorthlineWheelStripe.w==0.0?0.42:NorthlineWheelStripe.w==1.0?0.51:0.32;
+	float ty = ((spec.w>0.0?0.64:0.5)-t)/height+0.5;
+	float tx = (frac(turn*2.0+0.5)-0.5)*33.0*(0.42/height)+NorthlineWheelText.w*0.5;
+	if ( y < 0.0 ) { tx = NorthlineWheelText.w - tx - 0.2; ty = 1.0 - ty; }
+	float2 aaText = clamp(fwidth(float2(tx,ty))*0.25,0.001,0.06);
+	float glyph = 0.25*(NorthlineGlyph(tx-aaText.x,ty-aaText.y)+NorthlineGlyph(tx-aaText.x,ty+aaText.y)
+		+NorthlineGlyph(tx+aaText.x,ty-aaText.y)+NorthlineGlyph(tx+aaText.x,ty+aaText.y));
+	m.Albedo = lerp(lerp(m.Albedo, NorthlineWheelStripe.rgb*0.85,band),NorthlineWheelText.rgb*0.88,glyph);
+	m.Metalness = 0.0;
+	m.Roughness = lerp(m.Roughness,0.65,max(glyph,band));
+}

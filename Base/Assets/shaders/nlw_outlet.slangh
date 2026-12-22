@@ -1,0 +1,24 @@
+// The opening is fixed to the hinge, independent of engine vibration.
+#if ( PROGRAM == VFX_PROGRAM_VS )
+float4 NorthlineOutlet < Attribute( "NorthlineOutlet" ); Default4( 0, 0, 0, 0 ); >;
+float4 NorthlineAlong < Attribute( "NorthlineAlong" ); Default4( 0, 0, 0, 0 ); >;
+float4 NorthlineAcross < Attribute( "NorthlineAcross" ); Default4( 0, 0, 0, 0 ); >;
+float4 NorthlineOpening( float3 world )
+{
+	if ( NorthlineOutlet.w <= 0.0 ) return float4( 0, 0, 0, 0 );
+	float3 d = world - NorthlineOutlet.xyz;
+	float3 axis = cross( NorthlineAlong.xyz, NorthlineAcross.xyz );
+	return float4( dot( d, NorthlineAlong.xyz ) / NorthlineAlong.w,
+		dot( d, NorthlineAcross.xyz ) / NorthlineAcross.w,
+		dot( d, axis ) / NorthlineOutlet.w, 1 );
+}
+#endif
+#if ( PROGRAM == VFX_PROGRAM_PS )
+void NorthlineClipOutlet( float4 p )
+{
+	if ( p.w < 0.5 || abs( p.z ) > 1.0 ) return;
+	// Rounded corners. The same cut is applied in the depth and colour passes.
+	float2 corner = max( ( abs( p.xy ) - float2( 0.86, 0.74 ) ) * float2( 1.857, 1 ), 0.0 );
+	clip( dot( corner, corner ) - 0.0676 );
+}
+#endif

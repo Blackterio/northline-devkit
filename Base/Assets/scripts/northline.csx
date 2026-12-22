@@ -12780,7 +12780,7 @@ public sealed class NLWLamps : Component
 		SetHeadlightGlow( beam );
 		var tail = !RearBroken && beam != 0;
 		var fallbackRear = !SwitchExists(2) && !SwitchExists(3);
-		SetLamps( TailLamps, TailColor, brake ? 0.85f : tail ? 0.28f : 0f, 0.16f, fallbackRear && (!brake || BrakeLamps.Length == 0) );
+		SetLamps( TailLamps, TailColor, brake ? 0.85f : tail ? 0.28f : 0f, 0.16f, fallbackRear && (!brake || BrakeLamps is null || BrakeLamps.Length == 0) );
 		SetLamps( BrakeLamps, TailColor, brake ? 0.80f : 0f, 0.10f, fallbackRear );
 		SetLamps( ReverseLamps, ReverseColor, reverse ? 0.85f : 0f, 0.19f, !SwitchExists(4) );
 		UpdateIndicators( left, true );
@@ -13231,9 +13231,23 @@ public sealed class NLWRig : Component
 		_panels = GetComponentsInChildren<NLWPanel>( true ).ToArray();
 	}
 
+	// A vehicle without a skinned mesh still turns its WheelPivot and poses the driver.
+	private void UpdateWithoutSkin()
+	{
+		if ( !Car.RefreshRig ) return;
+		UpdateDriver();
+		if ( !WheelPivot.IsValid() ) return;
+		var axis = ColumnAxis.IsNearZeroLength ? Vector3.Forward : ColumnAxis.Normal;
+		var turn = Math.Clamp( Car.SteeringAngle / Car.EffectiveSteerAngle, -1f, 1f ) * -WheelLock;
+		WheelPivot.Enabled = !(Car.Service.IsValid() && Car.Service.CustomRim);
+		WheelPivot.LocalRotation = Rotation.FromAxis( axis, turn + WheelClocking ) * _pivotRest;
+	}
+
 	protected override void OnUpdate()
 	{
-		if ( !Car.IsValid() || !Rig.IsValid() || !Rig.Model.IsValid() || Rig.Model.IsError ) return;
+		if ( !Car.IsValid() ) return;
+		if ( Rig is null ) { UpdateWithoutSkin(); return; }
+		if ( !Rig.IsValid() || !Rig.Model.IsValid() || Rig.Model.IsError ) return;
 		if (!Car.RefreshRig && _model==Rig.Model && _poseObjects!=null &&
 			_beamPitch == (_lights.IsValid() && _lights.Mode > 0 && (_lights.BrokenBanks & 1) == 0 ? HeadlightOpenPitch : 0f)) return;
 		if ( NeedsRebind() ) BindRig();

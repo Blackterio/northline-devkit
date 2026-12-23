@@ -324,6 +324,36 @@ public static class NLWGround
 	}
 }
 
+// Change notifications for other add-ons. Each handler runs on its own, so one that throws does not stop the
+// remaining handlers or the component's update.
+internal static class NLWNotify
+{
+	internal static void Raise( List<Action<bool>> handlers, bool value, Component source, string name )
+	{
+		if ( handlers.Count == 0 ) return;
+		// A copy, so a handler can unsubscribe while it runs.
+		foreach ( var handler in handlers.ToArray() )
+		{
+			try { handler( value ); }
+			catch ( Exception e ) { Report( e, source, name ); }
+		}
+	}
+
+	internal static void Raise( List<Action<int>> handlers, int value, Component source, string name )
+	{
+		if ( handlers.Count == 0 ) return;
+		// A copy, so a handler can unsubscribe while it runs.
+		foreach ( var handler in handlers.ToArray() )
+		{
+			try { handler( value ); }
+			catch ( Exception e ) { Report( e, source, name ); }
+		}
+	}
+
+	private static void Report( Exception e, Component source, string name ) =>
+		Log.Warning( $"Northline • a {name} handler failed on {source.GameObject.Root.Name}: {e}" );
+}
+
 internal static class NLWSlope
 {
 	internal static float LowRange( Vector3 forward, Vector3 normal, float pedal, float speed, float tread, int contacts )
@@ -6545,13 +6575,17 @@ protected override void OnDestroy()
 
 	
 
-	// For other add-ons. Raised on every peer when the value changes: car.EngineChanged += on => ...
-	public Action<bool> EngineChanged { get; set; }
+	// For other add-ons. Raised on every peer when the value changes. Call the returned action to stop listening:
+	// var stop = car.SubscribeEngineChanged( on => ... ); stop();
+	// A method instead of a C# event because a script cannot subscribe to another script's event, and it cannot
+	// remove a handler by passing the method again, which makes a new delegate each time.
+	private readonly List<Action<bool>> _engineChanged = new();
+	public Action SubscribeEngineChanged( Action<bool> handler ) { _engineChanged.Add( handler ); return () => _engineChanged.Remove( handler ); }
 	private bool _engineSeen;
 
 	protected override void OnUpdate()
 	{
-		if(EngineRunning!=_engineSeen){_engineSeen=EngineRunning;EngineChanged?.Invoke(_engineSeen);}
+		if(EngineRunning!=_engineSeen){_engineSeen=EngineRunning;NLWNotify.Raise(_engineChanged,_engineSeen,this,"EngineChanged");}
 		if(!IsRoadVehicle){PresentCraft();return;}
 		if(!IsBike)PresentTow();
 		if(UsesRoadAccessory)ReadRoadAccessory();
@@ -12761,15 +12795,17 @@ public sealed class NLWLamps : Component
 		}
 	}
 	// For other add-ons. Raised on every peer when the value changes.
-	public Action<int> HeadlightsChanged { get; set; }
-	public Action<int> SignalsChanged { get; set; }
+	private readonly List<Action<int>> _headlightsChanged = new();
+	private readonly List<Action<int>> _signalsChanged = new();
+	public Action SubscribeHeadlightsChanged( Action<int> handler ) { _headlightsChanged.Add( handler ); return () => _headlightsChanged.Remove( handler ); }
+	public Action SubscribeSignalsChanged( Action<int> handler ) { _signalsChanged.Add( handler ); return () => _signalsChanged.Remove( handler ); }
 	private int _modeSeen;
 	private int _signalsSeen;
 
 	protected override void OnUpdate()
 	{
-		if(Mode!=_modeSeen){_modeSeen=Mode;HeadlightsChanged?.Invoke(_modeSeen);}
-		if(Signals!=_signalsSeen){_signalsSeen=Signals;SignalsChanged?.Invoke(_signalsSeen);}
+		if(Mode!=_modeSeen){_modeSeen=Mode;NLWNotify.Raise(_headlightsChanged,_modeSeen,this,"HeadlightsChanged");}
+		if(Signals!=_signalsSeen){_signalsSeen=Signals;NLWNotify.Raise(_signalsChanged,_signalsSeen,this,"SignalsChanged");}
 		if(!Car.IsValid())return;
 		if(Car.QuietFrame && _lastLampState==0 && Mode==0 && Signals==0 && DamageState==0 && _lowLevel==0f && _highLevel==0f) return;
 		if(_rearWash==null)InitRearBeams();
@@ -13162,12 +13198,13 @@ public sealed class NLWPanel : Component, Component.IPressable
 	}
 
 	// For other add-ons. Raised on every peer when the panel opens or closes.
-	public Action<bool> OpenChanged { get; set; }
+	private readonly List<Action<bool>> _openChanged = new();
+	public Action SubscribeOpenChanged( Action<bool> handler ) { _openChanged.Add( handler ); return () => _openChanged.Remove( handler ); }
 	private bool _openSeen;
 
 	protected override void OnUpdate()
 	{
-		if(IsOpen!=_openSeen){_openSeen=IsOpen;OpenChanged?.Invoke(_openSeen);}
+		if(IsOpen!=_openSeen){_openSeen=IsOpen;NLWNotify.Raise(_openChanged,_openSeen,this,"OpenChanged");}
 		if ( Chassis.IsValid() && Chassis.Model.IsValid() && _model != Chassis.Model )
 			BindPanel();
 		if ( IsDetached )

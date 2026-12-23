@@ -7,6 +7,7 @@
 | I want to… | Read |
 |---|---|
 | Install Northline, host a game or learn the controls | [Players and hosts](Players.md) |
+| Inspect the released controller and compile the original assets | [Base project and release details](https://github.com/dispersivia-oss/northline-devkit/blob/main/Base/README.md) |
 | Make a vehicle and publish it on Steam | [Your first add-on](First-Addon.md) |
 | Choose the right vehicle physics | [16 examples covering all 14 modes](../Controllers/README.md) |
 | Match the body, seats and running gear of an existing vehicle | [170 projects in 20 categories](Vehicle-Catalog.md) |

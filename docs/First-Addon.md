@@ -4,7 +4,7 @@
 
 ## Quick start
 
-1. Subscribe to [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766). Extract the [Dev Kit ZIP](https://github.com/dispersivia-oss/northline-devkit/archive/refs/heads/main.zip) outside the game's add-ons directory.
+1. Subscribe to [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766). Extract the [Dev Kit ZIP](https://github.com/dispersivia-oss/northline-devkit/archive/refs/heads/main.zip) outside the game's add-ons directory. The `Base/` directory contains the original project for reference. Leave it out of your vehicle package.
 2. Copy one **whole project folder** from [Controllers](../Controllers/README.md) or the [vehicle catalog](Vehicle-Catalog.md) into a separate working directory. Start with [Car](../Controllers/Car/) for this tutorial.
 3. Open the copied `.sbproj` in the s&box editor and edit the `.sent` and `.prefab` in a text editor. You do not need Java, Node.js, npm or an external build tool.
 4. Start Sandbox with both the base and your item enabled. Spawn a new vehicle under **Q → Northline**. Check handling, seats, exits and equipment.

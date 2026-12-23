@@ -22,10 +22,16 @@ struct PixelInput
 	float2 GlassPane : TEXCOORD8;
 	float2 GlassFinishUv : TEXCOORD9;
 	float3 GlassMudPosition : TEXCOORD10;
+	nointerpolation float4 CabinOrigin : TEXCOORD12;
+	nointerpolation float3 CabinForward : TEXCOORD13;
+	nointerpolation float3 CabinLeft : TEXCOORD14;
 };
 
 #if ( PROGRAM == VFX_PROGRAM_VS )
 #include "sbox/vertex.slangh"
+float4 GlassCabinCenter < Attribute( "GlassCabinCenter" ); Default4( 0, 0, 0, 0 ); >;
+float3 GlassCabinForward < Attribute( "GlassCabinForward" ); Default3( 1, 0, 0 ); >;
+float3 GlassCabinLeft < Attribute( "GlassCabinLeft" ); Default3( 0, 1, 0 ); >;
 float4 GlassAcross < Attribute( "GlassAcross" ); Default4( 0.0, 1.0, 0.0, 0.0 ); >;
 float4 SoilBasisX < Attribute( "SoilBasisX" ); Default4( 1, 0, 0, 0 ); >;
 float4 SoilBasisY < Attribute( "SoilBasisY" ); Default4( 0, 1, 0, 0 ); >;
@@ -35,6 +41,19 @@ float4 SoilBasisZ < Attribute( "SoilBasisZ" ); Default4( 0, 0, 1, 0 ); >;
 {
 	PixelInput o = ProcessVertex( i );
 	o.NorthlineCut = NorthlineOpening( o.vPositionWs );
+	if ( GlassCabinCenter.w > 1.5 )
+	{
+	    float3x4 frame = GetTransformMatrix( i.nInstanceTransformID );
+	    o.CabinOrigin = float4( mul( frame, float4( GlassCabinCenter.xyz, 1 ) ), 1 );
+	    o.CabinForward = normalize( mul( frame, float4( 1, 0, 0, 0 ) ) );
+	    o.CabinLeft = normalize( mul( frame, float4( 0, 1, 0, 0 ) ) );
+	}
+	else
+	{
+	    o.CabinOrigin = GlassCabinCenter;
+	    o.CabinForward = GlassCabinForward;
+	    o.CabinLeft = GlassCabinLeft;
+	}
 	float3 normal;
 	float4 tangent;
 	VS_DecodeObjectSpaceNormalAndTangent( i, normal, tangent );
@@ -76,10 +95,7 @@ float NorthlineHoodFinish < Attribute( "NorthlineHoodFinish" ); Default( 0.0 ); 
 float NorthlineHoodShattered < Attribute( "NorthlineHoodShattered" ); Default( 0.0 ); >;
 float GlassSoiling < Default( 0.35 ); Range( 0.0, 1.0 ); UiGroup( "Glass" ); >;
 float GlassRefraction < Default( 1.0 ); Range( 0.0, 2.0 ); UiGroup( "Glass" ); >;
-float4 GlassCabinCenter < Attribute( "GlassCabinCenter" ); Default4( 0, 0, 0, 0 ); >;
 float4 WindowTint < Attribute( "WindowTint" ); Default4( 0, 0, 0, 0 ); >;
-float3 GlassCabinForward < Attribute( "GlassCabinForward" ); Default3( 1, 0, 0 ); >;
-float3 GlassCabinLeft < Attribute( "GlassCabinLeft" ); Default3( 0, 1, 0 ); >;
 float4 SoilWheel0 < Attribute( "SoilWheel0" ); Default4( 0, 0, 0, 0 ); >;
 float4 SoilWheel2 < Attribute( "SoilWheel2" ); Default4( 0, 0, 0, 0 ); >;
 // One dynamic 6x1 RGBA16F texture per dirty vehicle. Slots 1..4 select a
@@ -262,16 +278,16 @@ float3 GlassNormal( float3 position, float3 normal, float height )
 	return normalize( normal - slope * min( 1.0, 0.012 / max( length( slope ), 1e-5 ) ) );
 }
 
-float3 CabinSpace( float3 position )
+float3 CabinSpace( PixelInput i, float3 position )
 {
-	float3 delta = position - GlassCabinCenter.xyz;
-	float3 cabinUp = cross( GlassCabinForward, GlassCabinLeft );
-	return float3( dot( delta, GlassCabinForward ), dot( delta, GlassCabinLeft ), dot( delta, cabinUp ) );
+	float3 delta = position - i.CabinOrigin.xyz;
+	float3 cabinUp = cross( i.CabinForward, i.CabinLeft );
+	return float3( dot( delta, i.CabinForward ), dot( delta, i.CabinLeft ), dot( delta, cabinUp ) );
 }
 
-float CabinDistanceSquared( float3 position )
+float CabinDistanceSquared( PixelInput i, float3 position )
 {
-	float3 p = CabinSpace( position ) / float3( 43.0, 31.0, 22.0 );
+	float3 p = CabinSpace( i, position ) / float3( 43.0, 31.0, 22.0 );
 	return dot( p, p );
 }
 
@@ -307,11 +323,11 @@ float3 WindowMud( float3 p, bool sidePane )
 {
 	NorthlineClipOutlet( i.NorthlineCut );
 	float3 position = i.vPositionWithOffsetWs + g_vHighPrecisionLightingOffsetWs.xyz;
-	float3 radial = position - GlassCabinCenter.xyz;
+	float3 radial = position - i.CabinOrigin.xyz;
 	float3 geometricNormal = normalize( i.vNormalWs );
-	float across = dot( radial, GlassCabinLeft );
+	float across = dot( radial, i.CabinLeft );
 	bool sidePane = (abs( across ) > 14.0 || abs( i.GlassPane.x ) > 17.0)
-		&& max( abs( dot( geometricNormal, GlassCabinLeft ) ), i.GlassPane.y ) > 0.56;
+		&& max( abs( dot( geometricNormal, i.CabinLeft ) ), i.GlassPane.y ) > 0.56;
 	// Door windows have an interior and exterior mesh. Blending both faces exposes their depth seams.
 	clip( sidePane && !i.face ? -1.0 : 1.0 );
 	float broken = sidePane ? (i.GlassPane.x > 0.0 ? BrokenGlassZones.x : BrokenGlassZones.y) : BrokenGlassZones.z;
@@ -333,14 +349,14 @@ float3 WindowMud( float3 p, bool sidePane )
 		normal = GlassNormal( i.vPositionWithOffsetWs, geometricNormal, (finish.r - 0.5) * 0.0025 );
 	}
 	float3 toEye = CalculatePositionToCameraDirWs( position );
-	float interior = GlassCabinCenter.w * (1.0 - smoothstep( 0.72, 1.12, CabinDistanceSquared( g_vCameraPositionWs ) ));
-	float3 outward = sidePane ? GlassCabinLeft : GlassCabinForward;
+	float interior = i.CabinOrigin.w * (1.0 - smoothstep( 0.72, 1.12, CabinDistanceSquared( i, g_vCameraPositionWs ) ));
+	float3 outward = sidePane ? i.CabinLeft : i.CabinForward;
 	outward *= dot( radial, outward ) < 0.0 ? -1.0 : 1.0;
 	float outsideFacing = dot( normal, outward ) < 0.0 ? -dot( normal, toEye ) : dot( normal, toEye );
 	// Fade the far side by its chassis direction. A vertex normal changing across the seam cannot punch a hole.
 	float paneVisibility = sidePane ? lerp( 0.13, 1.0, smoothstep( -0.38, 0.12, dot( outward, toEye ) ) )
 		: smoothstep( -0.11, 0.11, outsideFacing );
-	float visibility = lerp( 1.0, lerp( paneVisibility, 1.0, interior ), GlassCabinCenter.w );
+	float visibility = lerp( 1.0, lerp( paneVisibility, 1.0, interior ), i.CabinOrigin.w );
 	float facing = dot( normal, toEye );
 	if ( facing < 0.0 ) normal = -normal;
 	float incidence = saturate( abs( facing ) );
@@ -391,9 +407,9 @@ float3 WindowMud( float3 p, bool sidePane )
 			{
 				float3 hitPosition = Depth::GetWorldPosition( hit.HitUv / g_vInvViewportSize );
 				// The opaque copy also contains this car's seats, roof and body. They belong to transmission.
-				float3 clearance = abs( CabinSpace( hitPosition ) ) - float3( 115.0, 41.0, 38.0 );
+				float3 clearance = abs( CabinSpace( i, hitPosition ) ) - float3( 115.0, 41.0, 38.0 );
 				float edge = max( clearance.x, max( clearance.y, clearance.z ) );
-				float outside = lerp( 1.0, smoothstep( 0.0, 14.0, edge ), GlassCabinCenter.w );
+				float outside = lerp( 1.0, smoothstep( 0.0, 14.0, edge ), i.CabinOrigin.w );
 				outside *= smoothstep( 10.0, 34.0, length( hitPosition - position ) );
 				float3 local = SceneColorCopy.SampleLevel( g_sBilinearClamp, hit.HitUv * FrameBufferCopyRectangle.zw, 0 ).rgb;
 				reflected = lerp( reflected, local, hit.Confidence * outside );
@@ -454,8 +470,8 @@ float3 WindowMud( float3 p, bool sidePane )
 	{
 		float3 fromHit = position - damage.xyz;
         float radius = length( fromHit );
-        float3 cabinUp = cross( GlassCabinForward, GlassCabinLeft );
-        float2 delta = float2( dot( fromHit, sidePane ? GlassCabinForward : GlassCabinLeft ), dot( fromHit, cabinUp ) );
+        float3 cabinUp = cross( i.CabinForward, i.CabinLeft );
+        float2 delta = float2( dot( fromHit, sidePane ? i.CabinForward : i.CabinLeft ), dot( fromHit, cabinUp ) );
         Fracture fracture = GlassFracture( i.GlassFinishUv * 34.0, radius );
         [branch] if ( radius < 20.0 )
         {

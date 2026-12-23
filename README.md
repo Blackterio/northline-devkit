@@ -6,6 +6,12 @@ Build and publish your own vehicle for **Sandbox in s&box**. Each example is a c
 
 **Here to play?** Subscribe to [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766) and any vehicles you want to use. The host enables those items together. See [installation and controls](docs/Players.md).
 
+## Explore the base project
+
+Open [Base/northline_workshop.sbproj](https://github.com/dispersivia-oss/northline-devkit/blob/main/Base/northline_workshop.sbproj) in the s&box editor to inspect the shared controller, vehicle prefabs, shaders and source assets. The [Base guide](https://github.com/dispersivia-oss/northline-devkit/blob/main/Base/README.md) identifies the matching Steam release and lists the credits. Let the editor compile the assets before testing.
+
+For your own add-on, start with a project in `Controllers/` or `Catalog/`. Keep its files separate from `Base/`. The base project retains the official Workshop ID.
+
 ## Make your first vehicle
 
 1. Download the [ZIP](https://github.com/dispersivia-oss/northline-devkit/archive/refs/heads/main.zip) and extract it outside your game's add-ons folder. Copy one complete project, such as [Controllers/Car](Controllers/Car/), into its own working directory.
@@ -28,7 +34,7 @@ Build and publish your own vehicle for **Sandbox in s&box**. Each example is a c
 | Watercraft, fire engine or tank | [Watercraft](Controllers/Watercraft/) · [FireEngine](Controllers/FireEngine/) · [Tank](Controllers/Tank/) |
 | Six wheels, hover flight and twin guns | [Sky Six](Controllers/SkySix/) · [Step-by-step build](docs/Sky-Six.md) |
 
-**Compatibility.** Sky Six requires a version of Northline Vehicles that supports `HoverEnabled`, `TrailingWheelModels` and fixed guns on road vehicles. Shared weather maps use `AtlasKey`. Older versions can ignore these settings. Update the base subscription and restart Sandbox after installing a controller update. Downloading this repository only updates the examples.
+**Compatibility.** Sky Six requires a version of Northline Vehicles that supports `HoverEnabled`, `TrailingWheelModels` and fixed guns on road vehicles. Shared weather maps use `AtlasKey`. Older versions can ignore these settings. The ZIP includes the editable base and the examples. Update the Steam subscription separately and restart Sandbox after a controller update.
 
 ## Publishing and contributions
 

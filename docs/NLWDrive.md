@@ -32,7 +32,7 @@ The example below uses Sky Six. All paths are relative to `Assets/`.
 | `Sandbox.Rigidbody.MassOverride` and `NLWDrive.CurbMass` | Use the same mass in kilograms for both on road vehicles. Start by scaling `SpringRate`, `DampingRate` and any `FrontAntiRollRate` and `RearAntiRollRate` by the new mass divided by the original mass. | Suspension sag at rest and after landing |
 | `Handling` | `TankCapacity` in litres, `ForwardRatios` from first gear to top gear, `FinalDrive` for the final ratio and `RearDriveBias` from 0 to 1 for the share sent to the rear | Launch, shifts and refueling |
 | `EngineTorqueScale`, `TireGripScale` and `MaxSteerAngle` | Adjust the torque multiplier, grip multiplier and steering angle in degrees. | Braking, turning and sliding |
-| `DriverSeat` and `RiderSeats` | Include the driver's seat in the complete seat list. Trailers have no seats. | Entry on both sides and clear exits |
+| `DriverSeat` and `RiderSeats` | Include the driver in the seat list. Keep the vehicle root in **Object** mode and every `SeatPosition` object in **Snapshot** mode. Trailers have no seats. | A second player can board, drive and leave. Both players see the same occupied seat. |
 | `Speed`, `Response` and `ViewDistance` | Motion and camera settings for specialized vehicles. `Speed` uses controller units. | Test on a real map at the original mass first |
 | `NLWAppearance` | `FactoryPaint` uses RGBA values from 0 to 1. `Chassis` links to the body. Use `AtlasKey` for a shared map or `AtlasPath` for your own PNG. | Paint, dirt and decals |
 | `NorthlineService` | Match `CarTitle` to the registration title and `PresetModel` to the unique root name. | Verify that different vehicles keep separate presets |

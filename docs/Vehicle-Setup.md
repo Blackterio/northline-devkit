@@ -94,6 +94,8 @@ For moving needles, align `speedometer` and `tachometer` with the zero marks in 
 
 ## 5. Seat the occupants and frame both views
 
+Keep the vehicle root in **Object** network mode. Set the object referenced by each `SeatPosition` to **Snapshot**. The game attaches the rider to that object. Giving it independent network ownership can leave a joining player at the world origin with an empty seat on the host. Test boarding, driving and leaving with a second player.
+
 `NLWDrive.DriverSeat` points to the driver's `NLWSeat`. Keep `NLWDrive.RiderSeats` and `NLWCamera.Seats` in the same order, **including the driver**. Follow the actual `SeatPosition`, `EyePosition` and `ExitPoints` references. Several passenger helpers share a name.
 
 | Seat | `SeatPosition` | `EyePosition` | First exit |

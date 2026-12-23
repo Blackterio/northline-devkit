@@ -6,11 +6,13 @@ Northline adds 170 vehicles, a fuel pump and two service lifts to Sandbox in s&b
 
 ## Source snapshot
 
-**Build 2026-12-23.fb74d094f9eb** · Tested with s&box 26.12.18 · [Open the project](northline_workshop.sbproj)
+**Workshop release 2026-12-23** · Steam manifest `5386561269854433047` · Tested with s&box 26.12.18
 
-This identifier combines the local build date and a content hash. The project does not declare a version number. This build includes changes to the controller, shaders and vehicle prefabs made after the installed [Workshop release](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766) of December 22, 2026.
+This editable project matches the [Northline Vehicles release on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766). This release reduces repeated wheel and suspension calculations, shares dirt and moisture data across vehicle materials and waits for headlight masks to load before enabling the beams.
 
-Open this folder’s project directly in the s&box editor and let it compile the assets. The parent game supplies the Sandbox scene. The project retains the original Workshop ID for reference. If you publish your own work, use a new project identity and a separate Workshop item.
+For multiplayer, the host attaches each rider to the seat anchor before handing control to the rider. When updating an older [vehicle project](../docs/Vehicle-Setup.md), keep the root in **Object** mode and set each `SeatPosition` object to **Snapshot**. Test entry, driving and exit with a second player.
+
+Open [northline_workshop.sbproj](northline_workshop.sbproj) directly in the s&box editor and let it compile the assets. The parent game supplies the Sandbox scene. The project retains the official Workshop ID. For your own vehicle, copy one [example](../Controllers/), assign a unique project identity and publish a separate Workshop item that requires Northline Vehicles.
 
 | Path | Contents |
 | --- | --- |

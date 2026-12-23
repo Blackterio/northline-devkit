@@ -38,6 +38,8 @@ Use **inches** for distances. At the vehicle root, **+X points forward, +Y left 
 
 ## 3. Fit the body, collision and driver
 
+For every occupied vehicle, use **Object** network mode on the root and **Snapshot** on each driver and passenger `SeatPosition` object. This also applies when `NLWPilot` is on the root and the seat marker is a separate child. Check that the host sees the second player in the same seat.
+
 ### Road vehicles, bikes, ATVs and special cars
 
 Follow [Vehicle-Setup.md](Vehicle-Setup.md) for bodywork, suspension, materials, lights, sound and service setup. Use the measurements and component layout from your chosen prefab. The Aster measurements in that guide apply to the Aster only.

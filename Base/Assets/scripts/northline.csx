@@ -3130,6 +3130,8 @@ private void RoadJets()
     private bool _wheelFinish;
     private ModelRenderer _shell;
     private int _lightState=-1;
+    private bool _missingBeamMask;
+    private float _nextBeamCheck;
     private void Optics()
     {
         if(!Housing.IsValid())return;
@@ -3150,7 +3152,8 @@ private void RoadJets()
         var mode=Integrity>0f?BeamMode:0;
         var reverse=Body.Velocity.Dot(WorldRotation.Forward)<-18f;
         var state=mode+(Braking?4:0)+(reverse?8:0)+(Hoverbike && EngineRunning && Integrity>0f && !DisabledInFlight?16:0);
-        if(_lightState==state)return;
+        if(_lightState==state && (!_missingBeamMask || Time.Now<_nextBeamCheck))return;
+        _missingBeamMask=false;
         _lightState=state;
         if(Hoverbike)AggressorLights(mode);
         rig.Set("LampForward",new Vector4(1f,0f,0f,0f));
@@ -3162,19 +3165,26 @@ private void RoadJets()
         if(!Hoverbike)rig.Set("RearLampLevel",Braking?1.8f:mode>0?.6f:0f);
         rig.Set("BrakeLampLevel",Braking?1.8f:mode>0?.6f:0f);
         rig.Set("ReverseLampLevel",reverse?1.65f:0f);
-        if(Beams==null)return;
+        if(Beams==null || Beams.Length==0)return;
+        var mask=mode==0?null:Texture.Load(mode==1?"vehicles/nlw/lighting/nlw_low.png":"vehicles/nlw/lighting/nlw_high.png");
+        _missingBeamMask=mode!=0 && !NLWLamps.ReadyMask(mask);
+        if(_missingBeamMask)_nextBeamCheck=Time.Now+.25f;
         foreach(var beam in Beams)
         {
             if(!beam.IsValid())continue;
             var spot=beam.GetComponent<SpotLight>(true);
             if(!spot.IsValid())continue;
-            spot.Enabled=mode!=0;
-            if(mode==0)continue;
-            spot.Cookie=Texture.Load(mode==1?"vehicles/nlw/lighting/nlw_low.png":"vehicles/nlw/lighting/nlw_high.png");
+            if(mode==0 || _missingBeamMask)
+            {
+                if(spot.Enabled)spot.Enabled=false;
+                continue;
+            }
+            if(spot.Cookie!=mask)spot.Cookie=mask;
             spot.Radius=mode==1?1800f:4000f;
             spot.ConeOuter=mode==1?62f:44f;
             spot.ConeInner=spot.ConeOuter*.8f;
             spot.LightColor=(new Color(1f,.94f,.84f)*(mode==1?14f:28f)).WithAlpha(1f);
+            if(!spot.Enabled)spot.Enabled=true;
         }
     }
     private SoundHandle Play(string path,Vector3 position,float volume)
@@ -3741,11 +3751,15 @@ private void RoadJets()
     internal bool DentShader => (ImpactOptions & 4) != 0;
     private float _lastHostRevision=-1f;
     private int _lastImpactOptions;
+    private bool _localPreferences;
     private void ReadPreferences( PlayerController occupant )
     {
         var revision=NLWPreferences.Read(16);
-        if (_lastHostRevision==revision && _factorOwner==occupant && (!occupant.IsValid() || !occupant.IsProxy) && _lastImpactOptions==ImpactOptions) return;
+        bool local=occupant.IsValid() && !occupant.IsProxy;
+        if (_lastHostRevision==revision && _factorOwner==occupant && _localPreferences==local &&
+            _lastImpactOptions==ImpactOptions) return;
         _lastHostRevision=revision;
+        _localPreferences=local;
         var flags = NLWPreferences.DamageFlags();
         _lastImpactOptions=flags;
         if ( ImpactOptions != flags ) ImpactOptions = flags;
@@ -3783,6 +3797,7 @@ private void RoadJets()
         if ( !Networking.IsHost || !Active || !IsRiderCaller( rider ) ||
             !DriverSeat.IsValid() || DriverSeat.GetOccupant() != rider ) return;
         if ( !float.IsFinite(v.x) || !float.IsFinite(v.y) || !float.IsFinite(v.z) || !float.IsFinite(v.w) ) return;
+        _lastHostRevision=-1f;
         _factorOwner = rider;
         _invertThrottle=invert;
         _driverFactors = new Vector4( Math.Clamp(v.x,0.6f,1.4f), Math.Clamp(v.y,0.7f,1.2f),
@@ -4526,7 +4541,7 @@ private void ScheduleVisuals()
 		UpdateDrift( steer, slipAngle, pedal, parked, dt );
 		if ( driving ) UpdateSteering( steer, planarSpeed, slipAngle, parked, dt );
 		if(IsBike)Steering=Unit(SteeringAngle/MathF.Max(3f,13f-9f*Limit(planarSpeed/800f)));
-		_lowRange = planarSpeed>=290f || _roadNormal==Vector3.Up ? 1f : NLWSlope.LowRange( transform.Forward, _roadNormal, pedal, planarSpeed,
+		_lowRange = planarSpeed>=290f || _roadNormal.Equals(Vector3.Up) ? 1f : NLWSlope.LowRange( transform.Forward, _roadNormal, pedal, planarSpeed,
 			Service.IsValid() ? Service.AverageTread( Handling.OffRoadTread ) : Handling.OffRoadTread, GroundedWheels );
 		var previousRpm = EngineRpm;
 		var driveShaftTorque = UpdateTransmission( pedal, parked, fullThrottle, analogAccelerator, lateralSpeed, dt );
@@ -4577,6 +4592,11 @@ private void ScheduleVisuals()
 [Property] public float RideFrequency {get;set;}
 
 private bool _fitReady;
+private int _fitVersion;
+private Vector4[] _mudHubs=new Vector4[4];
+private Vector3 _fitProfile;
+private float _frontCompliance, _rearCompliance;
+private float _lastRideBias, _frontBiasedRest, _rearBiasedRest;
 private Vector4 _fitShape, _fitWidths, _fitField, _fitRide, _fitTires;
 private Vector3 _fitAnchor;
 private Vector2 _fitSpacers, _fitRadii, _fitSprings;
@@ -4586,8 +4606,8 @@ private float _frontSpring, _rearSpring, _frontRest, _rearRest;
 private float _frontDamping, _rearDamping;
 private float _frontTread, _rearTread, _frontPeak, _rearPeak;
 private bool _frontSlick, _rearSlick;
-private float[] _frontCompounds = new float[8];
-private float[] _rearCompounds = new float[8];
+private float[] _frontCompounds = new float[(int)NLWTireSurface.Sand+1];
+private float[] _rearCompounds = new float[(int)NLWTireSurface.Sand+1];
 
 private void PrepareRoadSetup()
 {
@@ -4607,7 +4627,7 @@ private void PrepareRoadSetup()
     var profile = new Vector3(tread,t.PeakSlipAngle,t.RearSlipRatio);
     if (_fitReady && shape==_fitShape && widths==_fitWidths && field==_fitField && ride==_fitRide &&
         tires==_fitTires && radii==_fitRadii && spacers==_fitSpacers && springs==_fitSprings &&
-        anchor==_fitAnchor && profile==_fitProfile) return;
+        anchor.Equals(_fitAnchor) && profile.Equals(_fitProfile)) return;
     _fitReady = false;
     _fitShape=shape;
     _fitWidths=widths;
@@ -4625,6 +4645,9 @@ private void PrepareRoadSetup()
     _rearWidth=MountedWidth(2);
     _frontSpring=SpringMultiplier(true);
     _rearSpring=SpringMultiplier(false);
+    _frontCompliance=Math.Clamp(1f/_frontSpring,.45f,1.42f);
+    _rearCompliance=Math.Clamp(1f/_rearSpring,.45f,1.42f);
+    _lastRideBias=0f;
     _frontDamping=t.DampingRate*MathF.Sqrt(_frontSpring);
     _rearDamping=t.DampingRate*MathF.Sqrt(_rearSpring);
     _frontRest=NeutralDrop(_frontSpring);
@@ -4649,13 +4672,12 @@ private void PrepareRoadSetup()
     }
     _fitReady=true;
 }
-private Vector3 _fitProfile;
 
 private float ContactRate(Vector3 arm,Vector3 direction,Vector3 inverseInertia,float mass,float dt)
 {
     var torque=arm.Cross(direction);
     float angular=(torque*torque).Dot(inverseInertia);
-    return .22f*mass/(MathF.Max(.001f,dt)*(1f+mass*angular));
+    return .22f*mass/(dt*(1f+mass*angular));
 }
 
 private float NeutralDrop(float stiffness)
@@ -4681,7 +4703,7 @@ private float WheelCamber(int index,float damage,Vector4 drops,bool fitted=false
         return preset+Math.Clamp(MathF.Atan2(rise,MathF.Max(1f,span.y)).RadianToDegree(),-22f,22f);
     }
     float stiffness=fitted?(index<2?_frontSpring:_rearSpring):SpringMultiplier(index<2);
-    float compliance=Math.Clamp(1f/stiffness,.45f,1.42f);
+    float compliance=fitted?(index<2?_frontCompliance:_rearCompliance):Math.Clamp(1f/stiffness,.45f,1.42f);
     float compression=(fitted?(index<2?_frontRest:_rearRest):NeutralDrop(stiffness))-drops[index];
     float motion=MathF.Max(0f,MathF.Abs(compression)-.035f);
     if(motion==0f)return preset;
@@ -4715,21 +4737,23 @@ private float RideBias()
     return Math.Clamp(2f*(center.x-WheelAnchorOffset.x+rake*height)/Wheelbase,-.3f,.3f);
 }
 
-private float RideStroke(float compression,float travel,float bump,float rest,float rate)
+private static float RideBlend(float rest,float rate)
 {
-    float sag=(1f-rest)*travel;
     float slope=1f+2f*Math.Clamp((.45f-rest)/.45f,0f,1f);
+    return 1f-rate/slope;
+}
+
+private static float RideStroke(float compression,float travel,float bump,float sag,float blend)
+{
     float delta=compression-sag;
     float span=delta<0f?sag:travel+bump-sag;
     float t=Math.Clamp(MathF.Abs(delta)/span,0f,1f);
-    return compression-delta*(1f-rate/slope)*(1f-t*t);
+    return compression-delta*blend*(1f-t*t);
 }
 
-private float BumpLoad(float compression,float travel,float rest,float mass,bool front)
+private float BumpLoad(float compression,float travel,float threshold,float mass,bool front)
 {
-    float start=SportStop>0f?SportStop:LongTravel?.52f:.39f;
-    float excess=MathF.Max(0f,compression-(1f-rest+start)*travel);
-    if(excess==0f)return 0f;
+    float excess=compression-threshold;
     float rate=Handling.SpringRate*(front?_frontSpring:_rearSpring);
     float boost=SportStop>0f?12f:4f;
     return MathF.Min(mass*430f,rate*boost*excess*excess/travel);
@@ -5535,18 +5559,19 @@ private void LoadUnderWheel(int i,PhysicsBody other,Vector3 point,Vector3 normal
 	internal float TireSpin( int wheel ) => WheelSpeeds[wheel];
 
 	private float SoilDisplacement( int wheel, NLWGroundGrip ground, Vector3 point, float radius, float width,
-		float mass, float nominalLoad, float scale, float tread, float speed, float wheelSlip, bool underPower, float dt )
+		float mass, float nominalLoad, float scale, float tread, float speed, float wheelSlip, bool underPower, float dt, float response )
 	{
-		var loadRatio = nominalLoad > 1f && _soilWheelLoad[wheel] > 1f ? _soilWheelLoad[wheel] / nominalLoad : 1f;
+		var priorLoad=_soilWheelLoad[wheel];
+        var loadRatio=nominalLoad>1f && priorLoad>1f?priorLoad/nominalLoad:1f;
 		var footprint = (radius / scale) * (width / scale) / (15.1f * 11.6f);
 		var pressure = MathF.Sqrt( Math.Clamp( mass / 1440f / footprint * MathX.Lerp( 1f, loadRatio, 0.38f ), 0.42f, 1.85f ) );
 		var baseDepth = radius * 2f * ground.Sink * pressure * (1f - 0.48f * tread);
 		var depth = _rutDepth[wheel];
-		var samePatch = (point - _rutCenters[wheel]).LengthSquared < radius * radius * 0.76f;
+		
 		var digs = underPower && speed < 120f && wheelSlip > 95f;
 		if ( digs )
 		{
-			if ( !samePatch )
+			if ( point.DistanceSquared(_rutCenters[wheel]) >= radius * radius * .76f )
 			{
 				_rutCenters[wheel] = point;
 				depth = 0f;
@@ -5554,7 +5579,7 @@ private void LoadUnderWheel(int i,PhysicsBody other,Vector3 point,Vector3 normal
 			var diggingSpeed = Math.Clamp( (wheelSlip - 90f) / 400f, 0f, 1f ) * (1f - 0.52f * tread);
 			depth = MathF.Min( baseDepth * 0.82f, depth + radius * diggingSpeed * 0.16f * dt );
 		}
-		else if ( !samePatch )
+		else if ( depth>0f && point.DistanceSquared(_rutCenters[wheel]) >= radius * radius * .76f )
 		{
 			depth = depth.Approach( 0f, (8f + speed * 0.18f) * dt );
 		}
@@ -5566,7 +5591,7 @@ private void LoadUnderWheel(int i,PhysicsBody other,Vector3 point,Vector3 normal
 		if ( Handling.MaxTireSink > 0f ) maxDepth = MathF.Min( maxDepth, Handling.MaxTireSink * scale );
 		var target = Math.Clamp( baseDepth + depth + bump * ground.Roughness * scale * Math.Clamp( speed / 460f, 0f, 1f ),
 			0f, maxDepth ) / (2f * radius);
-		return MathX.Lerp( TireSinkFraction[wheel], target, 1f - MathF.Exp( -11f * dt ) );
+		return MathX.Lerp( TireSinkFraction[wheel], target, response );
 	}
 
 private void DepositSoil(Vector4 amount, Vector4 body, Vector4 water, Vector4 reverse, Vector4 lift)
@@ -5705,6 +5730,7 @@ private void DepositSoil(Vector4 amount, Vector4 body, Vector4 water, Vector4 re
 	}
 
 	
+private int _soilGeneration;
 private Texture _soilMap;
 private Bitmap _soilPixels;
 private Vector4 _sentBack, _sentForward, _sentWetness, _sentLift, _sentTire, _sentWater;
@@ -5726,6 +5752,16 @@ private void UpdateSoilMap()
         _soilPixels?.Dispose();
         _soilPixels=new Bitmap(6,1,true);
         _soilMap=Texture.Create(6,1,ImageFormat.RGBA16161616F).WithDynamicUsage().Finish();
+        _soilGeneration++;
+        if(_tireTargets!=null)
+        {
+            for(int i=0;i<4;i++)
+            {
+                if(!_tireTargets[i].IsValid())continue;
+                BindTireSoil(_tireTargets[i],i);
+                if(Service.IsValid())Service.RimMud(i);
+            }
+        }
     }
     else if(_sentBack==back && _sentForward==ahead && _sentWetness==SoilWetness &&
         _sentLift==SoilLift && _sentTire==tires && _sentWater==TireMudWetness)return;
@@ -5765,12 +5801,10 @@ protected override void OnDestroy()
     _soilMap=null;
 }
 
-	private int _fitVersion;
-    private Vector4[] _mudHubs=new Vector4[4];
-    internal int MudVersion()
+	internal int MudVersion()
 	{
 		UpdateSoilMap();
-		return HashCode.Combine(WheelRadiusScales,WheelAnchorOffset,SuspensionLength,_fitVersion,_soilMap.IsValid());
+		return HashCode.Combine(WheelRadiusScales,WheelAnchorOffset,SuspensionLength,_fitVersion,_soilGeneration);
 	}
 	internal int TireVersion() => HashCode.Combine(WheelRadiusScales,FlatTires,DetachedWheels,ViewLevel,_fitVersion);
 	internal Vector4 WheelDirt => TireMud;
@@ -5800,41 +5834,28 @@ protected override void OnDestroy()
 
 	
 	private Model[] _tireSources;
-	private Vector3[] _mudCenters;
-	private Vector4[] _mudAxes;
-	private Vector4 _tireSeeds;
-	private Vector4 _tireAmount;
-	private Vector4 _tireWater;
+	private ModelRenderer[] _tireTargets;
 	internal void WriteWheelMud(ModelRenderer renderer,int wheel,NLWTireSize size)
 	{
 		if(!renderer.IsValid() || !renderer.Model.IsValid())return;
 		if(_tireSources==null)
 		{
 			_tireSources=new Model[4];
-			_mudCenters=new Vector3[4];
-			_mudAxes=new Vector4[4];
+			_tireTargets=new ModelRenderer[4];
 		}
-		if(_tireSources[wheel]!=renderer.Model)
-		{
-			var axle = renderer.WorldRotation.Inverse * Wheels[wheel].WorldRotation.Left;
+		if(_tireSources[wheel]==renderer.Model && _tireTargets[wheel]==renderer)return;
+		var axle = renderer.WorldRotation.Inverse * Wheels[wheel].WorldRotation.Left;
 		var center = renderer.WorldTransform.PointToLocal( Wheels[wheel].WorldPosition );
 		if(size==null)return;
 			var radius = size.Radius;
 			var seed = MudSeed + (wheel + 1) * 0.618034f;
 		
-			_mudCenters[wheel]=center;
-			_mudAxes[wheel]=new Vector4(axle,MathF.Max(radius,1f));
-			_tireSeeds[wheel]=seed-MathF.Floor(seed);
-			_tireSources[wheel]=renderer.Model;
-			renderer.Attributes.Set("NLWWheel",1f);
-			renderer.Attributes.Set("WheelMudAxis",_mudAxes[wheel]);
-			renderer.Attributes.Set("MudSeed",_tireSeeds[wheel]);
-		}
-		else if(TireMud[wheel]==_tireAmount[wheel] && TireMudWetness[wheel]==_tireWater[wheel])return;
-		_tireAmount[wheel]=TireMud[wheel];
-		_tireWater[wheel]=TireMudWetness[wheel];
-		if(!_soilMap.IsValid())UpdateSoilMap();
-		renderer.Attributes.Set("WheelMud",new Vector4(_mudCenters[wheel],0f));
+		_tireSources[wheel]=renderer.Model;
+		_tireTargets[wheel]=renderer;
+		renderer.Attributes.Set("NLWWheel",1f);
+		renderer.Attributes.Set("WheelMudAxis",new Vector4(axle,MathF.Max(radius,1f)));
+		renderer.Attributes.Set("MudSeed",seed-MathF.Floor(seed));
+		renderer.Attributes.Set("WheelMud",new Vector4(center,0f));
 		BindTireSoil(renderer,wheel);
 		if(Service.IsValid())Service.RimMud(wheel);
 	}
@@ -6021,6 +6042,8 @@ protected override void OnDestroy()
         float targetYaw=turning?TrackYaw(planarSpeed,steer):0f;
         float split=turning?Math.Clamp((targetYaw-Body.AngularVelocity.Dot(up))*1.65f+targetYaw*.18f,-.86f,.86f):0f;
 		var lift = HydraulicOffsets;
+        bool raised=!lift.Equals(Vector4.Zero);
+        bool worn=_wheelDamagePresent;
 		var lastDrop = WheelDrops;
 		var hasDepot = Service.IsValid();
 		var tandem = !tracked && HasTandem;
@@ -6035,8 +6058,27 @@ protected override void OnDestroy()
         float rideRate=ride>0f?CurbMass*ride*ride/tuning.SpringRate:0f;
         float rideDamping=ride>0f?.37f*CurbMass*ride/tuning.DampingRate:1f;
         float rideBias=ride>0f?RideBias():0f;
-        float restFront=roadSprings?(rideBias==0f?_frontRest:NeutralDrop(_frontSpring/(1f+rideBias))):0f;
-        float restRear=roadSprings?(rideBias==0f?_rearRest:NeutralDrop(_rearSpring/(1f-rideBias))):0f;
+        if(rideBias!=0f && rideBias!=_lastRideBias)
+        {
+            _frontBiasedRest=NeutralDrop(_frontSpring/(1f+rideBias));
+            _rearBiasedRest=NeutralDrop(_rearSpring/(1f-rideBias));
+            _lastRideBias=rideBias;
+        }
+        float restFront=roadSprings?(rideBias==0f?_frontRest:_frontBiasedRest):0f;
+        float restRear=roadSprings?(rideBias==0f?_rearRest:_rearBiasedRest):0f;
+        float sagFront=0f,sagRear=0f,blendFront=0f,blendRear=0f;
+        if(ride>0f)
+        {
+            sagFront=(1f-restFront)*travel;
+            sagRear=(1f-restRear)*travel;
+            blendFront=RideBlend(restFront,rideRate);
+            blendRear=RideBlend(restRear,rideRate);
+        }
+        float bumpStop=tuning.FrontBumpStop;
+        bool profileStop=roadSprings && bumpStop<=0f;
+        float startStop=SportStop>0f?SportStop:trail?.52f:.39f;
+        float limitFront=(1f-restFront+startStop)*travel;
+        float limitRear=(1f-restRear+startStop)*travel;
 		var articulation = Vector2.Zero;
         var flatMask=tracked?0:FlatTires;
         var handbrakeOn=HandbrakeEngaged;
@@ -6058,11 +6100,24 @@ protected override void OnDestroy()
         var dirtReverse=Vector4.Zero;
         var dirtLift=Vector4.Zero;
         var contactLoads=Vector4.Zero;
+        float sinkResponse=0f;
         var oldSoilMask=_soilContactMask;
         int soilMask=0;
         int flatPatchMask=0;
         var lastSoil=_lastSoilContacts;
         var leftAxis=transform.Left;
+        PhysicsBody previousBody=null;
+        Surface previousSurface=null;
+        bool dynamicGround=false;
+        bool fixedGround=true;
+        float surfaceGrip=0f;
+        Vector3 lastPlane=Vector3.Zero;
+        Vector3 bodyNormal=Vector3.Zero;
+        Vector3 inertiaNormal=Vector3.Zero;
+        float upDot=0f;
+        float lastYaw=0f;
+        Vector3 tireForward=Vector3.Zero;
+        Vector3 right=Vector3.Zero;
         bool crawler=MarshallAxles;
         var softBite=MathX.Lerp(0.58f,1f,Math.Clamp(_lowRange-1f,0f,1f));
         var powerShear=Math.Clamp(throttle*2f,0f,1f);
@@ -6085,8 +6140,8 @@ protected override void OnDestroy()
         bool canHold=stabilize && _holdSpeed>0f;
 		for ( var i = 0; i < WheelCount; i++ )
 		{
-			var damage = GetWheelDamage( i );
-			if ( damage.Detached )
+			var damage=worn?GetWheelDamage(i):null;
+			if ( worn && damage.Detached )
 			{
 				_rutDepth[i] = 0f;
 				speeds[i] = 0f;
@@ -6094,7 +6149,7 @@ protected override void OnDestroy()
 			}
 
 			var front = i < 2;
-			float rest=front?restFront:restRear;
+			
             float reach=front?frontReach:rearReach;
             var flat = (flatMask & (1<<i))!=0;
 			var radiusFactor = flat ? TireRadiusFactor( i ) : 1f;
@@ -6109,12 +6164,15 @@ protected override void OnDestroy()
 			var drive = burnoutHeld ? 0f : driveForces[i];
 			if ( !front && _driftPhase == NLWDriftPhase.Recovery && drive > 0f )
 				drive *= 1f - 0.20f * _driftBlend;
-			var yaw = tracked?0f:(front ? steer : 0f) + damage.Toe;
-			var camber = WheelCamber( i, damage.Camber, lastDrop, true, roadSprings );
+			var yaw=tracked?0f:(front?steer:0f)+(worn?damage.Toe:0f);
+			var camber = WheelCamber( i, worn?damage.Camber:0f, lastDrop, true, roadSprings );
 			var wheelForward = yaw == 0f ? forward : Rotation.FromAxis( up, yaw ) * forward;
 			var axle=yaw==0f?straightAxis:up.Cross(wheelForward).Normal;
 			if ( camber != 0f ) axle = Rotation.FromAxis( wheelForward, camber ) * axle;
-			var anchor = transform.PointToWorld( wheelBase[i] + damage.Offset + Vector3.Down * lift[i] );
+			var mount=wheelBase[i];
+            if(worn)mount+=damage.Offset;
+            if(raised)mount+=Vector3.Down*lift[i];
+            var anchor=transform.PointToWorld(mount);
 			var width=tracked?MathF.Max(1f,BeltWidth(i))*scale:front?widthF:widthR;
 			var contact = tracked
                 ? BeltSupport(i,wheelTrace,anchor,forward,down,radius,travel,tuning.BumpTravel*scale,scale,Service.Tracks==1)
@@ -6166,14 +6224,27 @@ protected override void OnDestroy()
                 var distanceAtWheel=contact.Distance;
                 var roadBody=contact.Body;
                 bool hasRoadBody=roadBody.IsValid();
-                var groundKind=hasRoadBody ? roadBody.BodyType.ToString() : "Static";
-                bool dynamicGround=groundKind=="Dynamic";
-                bool fixedGround=groundKind=="Static";
+                if(roadBody!=previousBody || !hasRoadBody)
+                {
+                    previousBody=roadBody;
+                    var groundKind=hasRoadBody ? roadBody.BodyType.ToString() : "Static";
+                    dynamicGround=groundKind=="Dynamic";
+                    fixedGround=groundKind=="Static";
+                }
                 grounded++;
 				groundMask |= 1 << i;
-				var surface = ReadRoad( i, contact.Surface );
+				bool newPlane=grounded==1 || !lastPlane.Equals(normalAtWheel);
+                if(newPlane)
+                {
+                    upDot = normalAtWheel.Dot(up);
+                    bodyNormal=inverseBody*normalAtWheel;
+                    if(stabilize)inertiaNormal=localAxes*normalAtWheel;
+                    lastPlane=normalAtWheel;
+                }
+                var materialAtWheel=contact.Surface;
+                var surface=ReadRoad(i,materialAtWheel);
 				var loose = (surface >= NLWTireSurface.Grass) && (!dynamicGround);
-				if ( downforce > 0f && !(surface >= NLWTireSurface.Grass) && normalAtWheel.Dot( up ) > 0.8f && normalAtWheel.z > 0.5f )
+				if ( downforce > 0f && !(surface >= NLWTireSurface.Grass) && upDot > 0.8f && normalAtWheel.z > 0.5f )
 					pavedContacts++;
 				var ground = loose ? GroundFor(surface) : cleanRoad;
 				var tread = loose ? (front?treadFront:treadRear) : stockTread;
@@ -6181,11 +6252,11 @@ protected override void OnDestroy()
 				var contactVelocity = wheelBody.GetVelocityAtPoint( pointAtWheel ) - groundVelocity;
 				var verticalSpeed = contactVelocity.Dot( normalAtWheel );
                 var lever=localAxes*(pointAtWheel-massCenter);
-                float upDot=normalAtWheel.Dot(up);
+                
                 float shockSpeed=verticalSpeed;
                 if(stabilize)
                 {
-                    float rate=ContactRate(lever,localAxes*normalAtWheel,invInertia,mass,dt);
+                    float rate=ContactRate(lever,inertiaNormal,invInertia,mass,dt);
                     
                     float feedback=1f;
                     if(ride>0f)
@@ -6199,17 +6270,19 @@ protected override void OnDestroy()
 				{
 					var onGround = contactVelocity - normalAtWheel * verticalSpeed;
 					var wheelSlip = MathF.Abs( speeds[i] * radius - onGround.Dot( wheelForward ) );
-					tireSink[i] = SoilDisplacement( i, ground, pointAtWheel, radius, width, mass, nominalLoad, scale, tread,
-						onGround.Length, wheelSlip, burnoutSpinning || (MathF.Abs( drive ) > 5000f && throttle > 0.24f), dt );
+					if(soilMask==0)sinkResponse=1f-MathF.Exp(-11f*dt);
+                    tireSink[i] = SoilDisplacement( i, ground, pointAtWheel, radius, width, mass, nominalLoad, scale, tread,
+						onGround.Length, wheelSlip, burnoutSpinning || (MathF.Abs( drive ) > 5000f && throttle > 0.24f), dt, sinkResponse );
 					var travelOffset = tireSink[i] * (2f * radius) / MathF.Max( NLWGround.MinimumGroundDot, upDot );
 					distanceAtWheel = MathF.Min( distanceAtWheel + travelOffset, radius + reach );
 				}
-				var compression = WorkingStroke(travel-(distanceAtWheel-radius),travel,reach);
+				var compression=travel-(distanceAtWheel-radius);
+                if(reach!=travel)compression=WorkingStroke(compression,travel,reach);
 				if ( radiusFactor == 1f && compression > 0f )
 				{
-					var normal = inverseBody * normalAtWheel;
+					var normal=bodyNormal;
 					var support = MathF.Max( NLWGround.MinimumGroundDot, normal.z );
-					var deflection = LoadedTireDeflection( tuning, spring, mass, radius, travel, ride>0f?RideStroke(compression,travel,bump,rest,rideRate):compression, ratedTireLoad,
+					var deflection = LoadedTireDeflection( tuning, spring, mass, radius, travel, ride>0f?RideStroke(compression,travel,bump,front?sagFront:sagRear,front?blendFront:blendRear):compression, ratedTireLoad,
 						shockSpeed, support, damper );
 					var travelOffset = deflection / support;
 					distanceAtWheel += travelOffset;
@@ -6221,11 +6294,11 @@ protected override void OnDestroy()
 				drops[i] = (distanceAtWheel - radius) / travel;
 				var wheelBrake = turning && !ServiceBrakePressed?0f:burnoutHeld ? 1f : handbraking ? handbrake : front ? frontBrake : rearBrake;
 				var axleScrub = (front ? frontScrub : rearScrub) * (i % 2 == 0 ? 1f : -1f);
-				var load = SuspensionLoad( tuning, spring, mass, travel, ride>0f?RideStroke(compression,travel,bump,rest,rideRate):compression, shockSpeed, upDot, damper );
+				var load = SuspensionLoad( tuning, spring, mass, travel, ride>0f?RideStroke(compression,travel,bump,front?sagFront:sagRear,front?blendFront:blendRear):compression, shockSpeed, upDot, damper );
 		
-				if(roadSprings && tuning.FrontBumpStop<=0f)
-                    load+=BumpLoad(compression,travel,rest,mass,front)*upDot;
-                if ( front && tuning.FrontBumpStop > 0f )
+				if(profileStop && compression>(front?limitFront:limitRear))
+                    load+=BumpLoad(compression,travel,front?limitFront:limitRear,mass,front)*upDot;
+                if ( front && bumpStop > 0f )
 				{
 					float remaining = distanceAtWheel - radius;
 					float approach = MathF.Max(0f, -verticalSpeed);
@@ -6236,12 +6309,20 @@ protected override void OnDestroy()
 					float cushion = Math.Clamp(stroke, 0f, 1.65f * scale) * tuning.SpringRate * 2f;
 					load = MathF.Max(load, (damping + cushion) * buffer * support);
 				}
-				var tireForward = (wheelForward - normalAtWheel * wheelForward.Dot( normalAtWheel )).Normal;
-				var right = tireForward.Cross( normalAtWheel );
-				var along = contactVelocity.Dot( tireForward );
+				if(newPlane || lastYaw!=yaw)
+                {
+                    tireForward=(wheelForward-normalAtWheel*wheelForward.Dot(normalAtWheel)).Normal;
+                    right=tireForward.Cross(normalAtWheel);
+                    lastYaw=yaw;
+                }
+                var along = contactVelocity.Dot( tireForward );
 				var across = contactVelocity.Dot( right );
                 if(turning)across+=targetYaw*(pointAtWheel-Body.PhysicsBody.MassCenter).Dot(forward);
-				var surfaceGrip = NLWGround.TireGrip( contact.Surface );
+				if(surfaceGrip==0f || materialAtWheel!=previousSurface)
+                {
+                    surfaceGrip=NLWGround.TireGrip(materialAtWheel);
+                    previousSurface=materialAtWheel;
+                }
 				var loadRatio = Math.Clamp( load / nominalForce, 0f, 2.4f );
 				var contactGrip = loadRatio / (0.25f + 0.75f * MathF.Sqrt( loadRatio )) * surfaceGrip * gripScale
 					* (front ? roadGrips.x : roadGrips.y)
@@ -6328,7 +6409,7 @@ protected override void OnDestroy()
                 if ( holding || normalAtWheel.x != 0f || normalAtWheel.y != 0f || gravity.x != 0f || gravity.y != 0f )
 					traction = NLWSlope.Resolve( traction, contactVelocity, normalAtWheel, up, right, gravity,
 						mass, load, driveLimit * forwardGrip, turning?0f:_holdSpeed, dt, holding?longitudinalRate:0f, lateralRate );
-				var tirePoint=pointAtWheel-normalAtWheel*(tireSink[i]*2f*radius);
+				var tirePoint=loose?pointAtWheel-normalAtWheel*(tireSink[i]*2f*radius):pointAtWheel;
 				var forceAtTire=normalAtWheel*load+traction;
 				wheelBody.ApplyForceAt(tirePoint,forceAtTire);
                 if(crawler && !tracked && load>0f && hasRoadBody && roadBody.MotionEnabled)
@@ -6355,9 +6436,13 @@ protected override void OnDestroy()
 				var lateralSkid = MathF.Abs( across ) - MathF.Max( 55f, MathF.Abs( along ) * 0.13f );
 				var longitudinalSkid = loose || handbraking || burnoutSpinning || launching || (!front && _driftPhase != NLWDriftPhase.Grip)
 					? MathF.Abs( slip ) * radius - (loose ? 38f : 65f) : 0f;
-				var pressure = Math.Clamp( load / pressureAt, 0f, 1f );
-				var intensity = Math.Clamp( MathF.Max( lateralSkid / 140f, longitudinalSkid / 230f ), 0f, 1f ) * pressure;
-				var lateralUse = lateral / sideLimit;
+				float intensity=0f;
+                if(lateralSkid>0f || longitudinalSkid>0f)
+                {
+                    var pressure = Math.Clamp( load / pressureAt, 0f, 1f );
+                    intensity=Math.Clamp(MathF.Max(lateralSkid/140f,longitudinalSkid/230f),0f,1f)*pressure;
+                }
+                var lateralUse = lateral / sideLimit;
 				var contactDriveGrip = forwardLimit * MathF.Sqrt( MathF.Max( 0f, 1f - lateralUse * lateralUse ) ) * driveContact;
 				contactLoads[i] = load;
 				if ( parked && load > 0f && normalAtWheel.z >= 0.999f &&
@@ -6403,7 +6488,7 @@ protected override void OnDestroy()
                         ? MathF.Min(pointAtWheel.Distance(lastSoil[i]),speedOnSoil * dt * 1.7f) * .0254f : 0f;
                     lastSoil[i]=pointAtWheel;
                     soilMask |= 1<<i;
-                    if (fixedGround && !tandem && !tracked && normalAtWheel==Vector3.Up)
+                    if (fixedGround && !tandem && !tracked && normalAtWheel.Equals(Vector3.Up))
                         flatPatchMask |= 1<<i;
                     var scrub = MathF.Max(MathF.Abs(slip)*radius,MathF.Abs(motion.y)*.66f);
                     var spray = Math.Clamp((scrub-65f)/360f,0f,1f);
@@ -6428,9 +6513,10 @@ protected override void OnDestroy()
 					rearLoad += load;
 					rearSlip += slipAngle * load;
 				}
-				rollContacts[i].Point=pointAtWheel;
-				rollContacts[i].Load=load;
-				rollContacts[i].Support=upDot;
+				var roll=rollContacts[i];
+                roll.Point=pointAtWheel;
+				roll.Load=load;
+				roll.Support=upDot;
 				speeds[i] = burnoutHeld ? 0f : newSpin;
 				tireSkid = MathF.Max( tireSkid, MathF.Abs( slip ) * radius );
 				tireSlip[i] = burnoutHeld ? 0f : intensity;
@@ -6919,14 +7005,11 @@ protected override void OnDestroy()
 
 	internal static void Board( BaseChair seat, PlayerController player )
 	{
-		if ( Networking.IsActive && player.Network.Owner != null )
-		{
-			using var ownerOnly = Rpc.FilterInclude( player.Network.Owner );
-			seat.Sit( player );
-			return;
-		}
-
-		player.GetOrAddComponent<Sandbox.Movement.SitMoveMode>();
+		if ( !Networking.IsHost || !seat.IsValid() || !seat.Active || !player.IsValid() || !player.Active || seat.IsOccupied ) return;
+		var anchor = seat.SeatPosition.IsValid() ? seat.SeatPosition : seat.GameObject;
+		if ( !player.IsProxy ) player.GetOrAddComponent<Sandbox.Movement.SitMoveMode>();
+		player.GameObject.SetParent( anchor, true );
+		using var ownerOnly = Networking.IsActive ? Rpc.FilterInclude( player.Network.Owner ?? Connection.Host ) : null;
 		seat.Sit( player );
 	}
 
@@ -7000,11 +7083,7 @@ public sealed class NLWAppearance : Component
 			if (!Drive.IsValid() || (Drive.RefreshFinish && Drive.SmallPose) || _detailDirty || Drive.FlatTires != 0)
 			{
 				UpdateBodyGroups();
-				if (NeedsWheelUpdate())
-				{
-					UpdateWheels();
-					if (Drive.IsValid()) { _lastMud=Drive.WheelDirt; _lastWater=Drive.WheelWater; }
-				}
+				if (NeedsWheelUpdate()) UpdateWheels();
 				else UpdateRollingWheels();
 			}
 		}
@@ -7040,28 +7119,21 @@ private bool NeedsWheelUpdate()
     return true;
 }
 
-private Vector4 _lastMud;
-private Vector4 _lastWater;
 private void UpdateRollingWheels()
 {
     if ( !Drive.IsValid() ) return;
-    var service = Drive.Service;
-    var mud = Drive.WheelDirt;
-    var water = Drive.WheelWater;
-    bool dirty = mud != _lastMud || water != _lastWater;
     bool near = Drive.ViewLevel == 0;
-    if ( !dirty && !near && Drive.FlatTires == 0 ) return;
+    if ( !near && Drive.FlatTires == 0 ) return;
     bool bike=Drive.IsBike;
+    var service = Drive.Service;
+    if ( !service.IsValid() ) return;
     for ( int i=0; i<4; i++ )
     {
         var renderer = _wheelRenderers[i];
         if(bike && i%2==1)continue;
         if ( !renderer.IsValid() ) { _nextWheelCheck = 0f; continue; }
-        if ( (near || Drive.IsTireFlat(i)) && service.IsValid() ) service.FlexWheel(renderer,i);
-        if ( dirty ) Drive.WriteWheelMud(renderer,i,_sizes[i]);
+        if ( near || Drive.IsTireFlat(i) ) service.FlexWheel(renderer,i);
     }
-    _lastMud = mud;
-    _lastWater = water;
 }
 
 private int DetailLevel( float distance )
@@ -7126,20 +7198,11 @@ private void UpdateDetail()
 			if(trim.IsValid())BindPaint(trim);
 		}
 		var version=Drive.IsValid()?Drive.MudVersion():0;
-        var hasGlass=Drive.IsValid() && Drive.DriverSeat.IsValid() && Drive.DriverSeat.EyePosition.IsValid();
-        var pose=WorldTransform;
-        var center=Vector3.Zero;
-        if(hasGlass)
-        {
-            pose=Drive.WorldTransform;
-            var eye=pose.PointToLocal(Drive.DriverSeat.EyePosition.WorldPosition);
-            center=pose.PointToWorld(new Vector3(eye.x-9f,0f,eye.z-5f));
-        }
 		for(int j=_paintedParts.Count-1;j>=0;j--)
 		{
 			var part=_paintedParts[j];
 			if(!part.IsValid()){ _paintedParts.RemoveAt(j);continue; }
-			SetAxes(part,true,hasGlass,pose,center);
+			SetAxes(part);
 			if(Drive.IsValid() && version!=_lastSoilVersion)Drive.ProjectSoil(part);
 		}
 		_lastSoilVersion=version;
@@ -7166,57 +7229,74 @@ private void UpdateDetail()
 	[Property] public Vector3[] Hinges { get; set; }
 	private Vector4 _weather=new Vector4(0f,0.8f,1f,1f);
 	private int _lastSoilVersion;
-	private Vector3 _at;
-	private Rotation _orientation;
-	private Vector3 _scale;
-	private bool _stationaryFrame;
-
+	private bool _localCabin;
+	private Vector3 _cabinEye;
+	private Vector3 _cabinScale;
+	private Vector4 _cabinTint;
+	private Vector4 _steeringGrip;
+	private Vector3 _steeringAxis;
 	private NLWRig _paintRig;
-    private void SetAxes(ModelRenderer r,bool prepared,bool hasGlass,Transform pose,Vector3 center)
+
+	private void SetAxes(ModelRenderer r)
 	{
-		if(Drive.IsValid())r.Attributes.Set("WindowTint",Drive.WindowTint);
-		var t=r.WorldTransform;
-		if(r==Chassis)
+		if(!Drive.IsValid())return;
+		var tint=Drive.WindowTint;
+		var eye=Drive.DriverSeat.IsValid()?Drive.DriverSeat.EyePosition:null;
+		if(!eye.IsValid())
 		{
-			if(_stationaryFrame && Drive.IsValid() && Drive.Parked && !_detailDirty &&
-				_at==t.Position && _orientation==t.Rotation && _scale==t.Scale)return;
-			_at=t.Position;
-			_orientation=t.Rotation;
-			_scale=t.Scale;
-			_stationaryFrame=Drive.IsValid() && Drive.Parked;
+			r.Attributes.Set("WindowTint",tint);
+			if(r==Chassis)_localCabin=false;
+			return;
 		}
-		if(!prepared && Drive.IsValid() && Drive.DriverSeat.IsValid() && Drive.DriverSeat.EyePosition.IsValid())
-        {
-            hasGlass=true;
-            pose=Drive.WorldTransform;
-            var eye=pose.PointToLocal(Drive.DriverSeat.EyePosition.WorldPosition);
-            center=pose.PointToWorld(new Vector3(eye.x-9f,0f,eye.z-5f));
-        }
-        if(hasGlass)
-        {
-            var glassSpace=t.ToLocal(pose);
-            var across=glassSpace.Rotation*Vector3.Left;
-			r.Attributes.Set("GlassAcross",new Vector4(across,-glassSpace.Position.Dot(across)));
-			r.Attributes.Set("GlassCabinCenter",new Vector4(center,1f));
-			r.Attributes.Set("GlassCabinForward",pose.Forward);
-			r.Attributes.Set("GlassCabinLeft",pose.Left);
-			if(r==Chassis)
+
+		bool main=r==Chassis;
+		if(main && !_paintRig.IsValid())_paintRig=GetComponent<NLWRig>();
+		var driver=_paintRig;
+		bool steering=main && driver.IsValid() && !driver.GripCenter.IsNearZeroLength;
+		var axis=steering && !driver.ColumnAxis.IsNearZeroLength?driver.ColumnAxis.Normal:Vector3.Forward;
+		if(main && eye.Parent==Drive.GameObject && r.GameObject.Parent==Drive.GameObject &&
+			r.LocalPosition==Vector3.Zero && r.LocalRotation==Rotation.Identity && r.LocalScale==Vector3.One)
+		{
+			var scale=Drive.WorldScale;
+			if(scale.x>0f && scale.y>0f && scale.z>0f)
 			{
-				if(!_paintRig.IsValid())_paintRig=GetComponent<NLWRig>();
-                var driver=_paintRig;
-                if(driver.IsValid() && !driver.GripCenter.IsNearZeroLength)
-				{
-					var axis=driver.ColumnAxis.IsNearZeroLength?Vector3.Forward:driver.ColumnAxis.Normal;
-					var grip=pose.Scale*driver.GripCenter;
-					if(t.Position!=pose.Position || t.Rotation!=pose.Rotation)
-					{
-						grip=t.Rotation.Inverse*(pose.PointToWorld(driver.GripCenter)-t.Position);
-						axis=t.Rotation.Inverse*(pose.Rotation*axis);
-					}
-					r.Attributes.Set("SoilSteering",new Vector4(grip,driver.GripRadius));
-					r.Attributes.Set("SoilSteeringAxis",axis);
-				}
+				var local=eye.LocalPosition;
+				var grip=steering?new Vector4(scale*driver.GripCenter,driver.GripRadius):Vector4.Zero;
+				if(_localCabin && !_detailDirty && _cabinEye==local && _cabinScale==scale &&
+					_cabinTint==tint && _steeringGrip==grip && _steeringAxis==axis)return;
+				_localCabin=true;
+				_cabinEye=local;
+				_cabinScale=scale;
+				_cabinTint=tint;
+				_steeringGrip=grip;
+				_steeringAxis=axis;
+				r.Attributes.Set("WindowTint",tint);
+				r.Attributes.Set("GlassAcross",new Vector4(Vector3.Left,0f));
+				r.Attributes.Set("GlassCabinCenter",new Vector4(local.x-9f,0f,local.z-5f,2f));
+				r.Attributes.Set("SoilSteering",grip);
+				r.Attributes.Set("SoilSteeringAxis",axis);
+				return;
 			}
+		}
+
+		if(main)_localCabin=false;
+		r.Attributes.Set("WindowTint",tint);
+		var t=r.WorldTransform;
+		var pose=Drive.WorldTransform;
+		var seat=pose.PointToLocal(eye.WorldPosition);
+		var center=pose.PointToWorld(new Vector3(seat.x-9f,0f,seat.z-5f));
+		var glassSpace=t.ToLocal(pose);
+		var across=glassSpace.Rotation*Vector3.Left;
+		r.Attributes.Set("GlassAcross",new Vector4(across,-glassSpace.Position.Dot(across)));
+		r.Attributes.Set("GlassCabinCenter",new Vector4(center,1f));
+		r.Attributes.Set("GlassCabinForward",pose.Forward);
+		r.Attributes.Set("GlassCabinLeft",pose.Left);
+		if(steering)
+		{
+			var grip=t.Rotation.Inverse*(pose.PointToWorld(driver.GripCenter)-t.Position);
+			axis=t.Rotation.Inverse*(pose.Rotation*axis);
+			r.Attributes.Set("SoilSteering",new Vector4(grip,driver.GripRadius));
+			r.Attributes.Set("SoilSteeringAxis",axis);
 		}
 	}
 	internal void UpdateGlassArmor(NorthlineService service)
@@ -7229,7 +7309,7 @@ private void UpdateDetail()
 	internal void BindPaint(ModelRenderer part)
 	{
 		if (!part.IsValid() || string.IsNullOrEmpty(AtlasPath)) return;
-		if(part==Chassis)_stationaryFrame=false;
+		if(part==Chassis)_localCabin=false;
 		if (!_paintedParts.Contains(part)) { _paintedParts.Add(part); _detailDirty=true; }
 		part.Attributes.Set("WeatherAtlas",Texture.Load(AtlasPath));
 		part.Attributes.Set("OxideGrain",Texture.Load("vehicles/nlw/weather/oxide.png"));
@@ -7240,7 +7320,7 @@ private void UpdateDetail()
 			for(int i=0;i<Hinges.Length && i<8;i++)
 				part.Attributes.Set("WeatherPivot"+i,new Vector4(Hinges[i],255f));
 		}
-		SetAxes(part,false,false,WorldTransform,Vector3.Zero);
+		SetAxes(part);
 		if(Drive.IsValid() && Drive.Service.IsValid())Drive.Service.ApplyGlassArmor(part);
 		if(Drive.IsValid())Drive.ProjectSoil(part);
 		ApplyTint(part);
@@ -11836,6 +11916,9 @@ private NLWWheelEmission[] _wheelEmission = new NLWWheelEmission[4];
 
 		var body=Car.Body;
         var pose=Car.WorldTransform;
+        var wheels=Car.Wheels;
+        var left=pose.Left;
+        var facing=pose.Forward;
         var scale=MathF.Max(.1f,MathF.Abs(pose.Scale.z));
         var slides=Car.TireSlip;
         var sinks=Car.TireSinkFraction;
@@ -11846,7 +11929,7 @@ private NLWWheelEmission[] _wheelEmission = new NLWWheelEmission[4];
 		{
 			var state = _wheelEmission[wheel];
 			var contact = Car.GetTireContact( wheel );
-			var visual = wheel < Car.Wheels.Length ? Car.Wheels[wheel] : null;
+			var visual=wheel<wheels.Length?wheels[wheel]:null;
 			if ( !visual.IsValid() || contact == null )
 			{
 				_wheelEmission[wheel] = null;
@@ -11863,7 +11946,8 @@ private NLWWheelEmission[] _wheelEmission = new NLWWheelEmission[4];
 			var slip = slides[wheel];
 			var loose = contact.Surface >= NLWTireSurface.Grass;
 			var burnout = burnoutOn && slip > 0.23f;
-			var speed = Math.Clamp( (groundVelocity.Length - (loose ? 18f : 38f)) / (loose ? 420f : 550f), 0f, 1f );
+			var planar=groundVelocity.Length;
+            var speed = Math.Clamp( (planar - (loose ? 18f : 38f)) / (loose ? 420f : 550f), 0f, 1f );
 			var depth = Math.Clamp( sinks[wheel] * 8f, 0f, 1.65f );
 			var moisture=loose?NLWDrive.GroundFor(contact.Surface).Moisture:0f;
 			var rate = loose ? speed * (41f + depth * 32f) + slip * (burnout ? 135f : 76f)
@@ -11878,7 +11962,7 @@ private NLWWheelEmission[] _wheelEmission = new NLWWheelEmission[4];
 			}
 
 			var point = contact.Point + normal * 2f;
-			if ( state == null || !state.HasTrail || state.Surface != contact.Surface || point.Distance( state.Point ) > 80f + groundVelocity.Length * 0.22f )
+			if ( state == null || !state.HasTrail || state.Surface != contact.Surface || point.Distance( state.Point ) > 80f + planar * 0.22f )
 				_wheelEmission[wheel] = state = new NLWWheelEmission { Point = point, HasTrail = true, Surface = contact.Surface };
 
 			var density = 1f;
@@ -11902,12 +11986,18 @@ private NLWWheelEmission[] _wheelEmission = new NLWWheelEmission[4];
 			state.GritCarry -= grit;
             var radius = Car.DisplayRadius(wheel)*scale;
 			var axle = visual.WorldRotation.Left;
-			var forward = axle.Cross( normal ).Normal;
-			if ( forward.Dot( pose.Rotation.Forward ) < 0f ) forward = -forward;
-			var reverse = MathF.CopySign( 1f, Car.TireSpin( wheel ) );
-			var trail = groundVelocity.LengthSquared > 1600f ? -groundVelocity.Normal : -forward * reverse;
-			var outward = pose.Rotation.Left * (wheel % 2 == 0 ? 1f : -1f);
-			var dirtTrail = (trail + outward * 0.34f).Normal;
+			bool rolling=groundVelocity.LengthSquared>1600f;
+            var forward=Vector3.Zero;
+            float reverse=1f;
+            if(!loose || !rolling)
+            {
+                forward=axle.Cross(normal).Normal;
+                if(forward.Dot(facing)<0f)forward=-forward;
+                reverse=MathF.CopySign(1f,Car.TireSpin(wheel));
+            }
+            var trail=rolling ? -groundVelocity.Normal : -forward*reverse;
+            var outward=wheel%2==0?left:-left;
+            var dirtTrail=loose?(trail+outward*.34f).Normal:Vector3.Zero;
             float cloudScale=coverage<1f?MathF.Min(1.7f,1f/MathF.Sqrt(coverage)):1f;
 
 			for ( var i = 0; i < count; i++ )
@@ -11924,7 +12014,7 @@ private NLWWheelEmission[] _wheelEmission = new NLWWheelEmission[4];
 				state.Curl = !state.Curl;
 				var spin = Car.TireSpin( wheel );
 				var sideSlip = groundVelocity.Dot( outward );
-				var wind = Math.Clamp( (groundVelocity.Length + MathF.Abs( sideSlip ) * 0.75f) / 850f, 0f, 1f );
+				var wind = Math.Clamp( (planar + MathF.Abs( sideSlip ) * 0.75f) / 850f, 0f, 1f );
 				var shoulder = radius * Game.Random.Float( 0.32f, 0.54f );
 				if ( state.Curl && MathF.Abs( spin ) > 0.7f )
 				{
@@ -12712,33 +12802,60 @@ public sealed class NLWLamps : Component
 			rig.Attributes.Set("HeadlampZone"+i,zone);
 		}
 	}
+	private float _lowRetry, _highRetry;
+	internal static bool ReadyMask(Texture mask) =>
+		mask.IsValid() && !mask.IsError && mask.Width>0 && mask.Height>0;
+
 	private void UpdateLights(SpotLight[] beams,float level,Texture mask,float brightness,float range,float angle,int variant=0)
 	{
-		if(beams==null)return;
-		float scale=MathF.Max(.001f,MathF.Abs(WorldScale.z));
+		if(beams==null || beams.Length==0)return;
+		bool on=level>0f && ReadyMask(mask);
+		float radius=range*MathF.Max(.001f,MathF.Abs(WorldScale.z));
+		float inner=angle*.8f;
+		var color=(BeamTint*(brightness*level)).WithAlpha(1f);
+		bool intact=BrokenSides==0 && BrokenBanks==0;
 		for(int i=0;i<beams.Length;i++)
 		{
 			var spot=beams[i];
 			if(!spot.IsValid())continue;
-			bool available=variant==0?!IsLampBroken(spot.WorldPosition):
-				i/2+1==variant && !IsLampBroken(true,spot.LocalPosition.y>=0f);
-			spot.Enabled=level>0f && available;
-			spot.Cookie=mask;
-			spot.Radius=range*scale;
-			spot.ConeOuter=angle;
-			spot.ConeInner=angle*.8f;
-			spot.LightColor=(BeamTint*(brightness*level)).WithAlpha(1f);
+			bool enabled=on && (variant==0
+				? intact || !IsLampBroken(spot.WorldPosition)
+				: i/2+1==variant && (intact || !IsLampBroken(true,spot.LocalPosition.y>=0f)));
+			if(!enabled)
+			{
+				if(spot.Enabled)spot.Enabled=false;
+				if(mask==null && spot.Cookie!=null)spot.Cookie=null;
+				continue;
+			}
+			if(spot.Cookie!=mask)spot.Cookie=mask;
+			if(spot.Radius!=radius)spot.Radius=radius;
+			if(spot.ConeOuter!=angle)spot.ConeOuter=angle;
+			if(spot.ConeInner!=inner)spot.ConeInner=inner;
+			if(spot.LightColor!=color)spot.LightColor=color;
+			if(!spot.Enabled)spot.Enabled=true;
 		}
 	}
 	private void AimLights()
 	{
-		if(_lowCookie==null)_lowCookie=Texture.Load("vehicles/nlw/lighting/nlw_low.png");
-		if(_highCookie==null)_highCookie=Texture.Load("vehicles/nlw/lighting/nlw_high.png");
 		var rate=Time.Delta/MathF.Max(WarmUpTime,.001f);
-		_lowLevel=_lowLevel.Approach(!FrontBroken && Mode!=0?1f:0f,rate);
-		_highLevel=_highLevel.Approach(!FrontBroken && Mode==2?1f:0f,rate);
-		UpdateLights(LowBeams,_lowLevel,_lowCookie,LowBeamBrightness,LowBeamRange,LowBeamCone);
-		UpdateLights(HighBeams,_highLevel,_highCookie,HighBeamBrightness,HighBeamRange,HighBeamCone);
+		bool low=!FrontBroken && Mode!=0;
+		bool high=!FrontBroken && Mode==2;
+		bool updateLow=low || _lowLevel>0f || _lastLampState<0;
+		bool updateHigh=high || _highLevel>0f || _lastLampState<0;
+		_lowLevel=_lowLevel.Approach(low?1f:0f,rate);
+		_highLevel=_highLevel.Approach(high?1f:0f,rate);
+		if((_lowLevel>0f || AuxiliaryOn) && !ReadyMask(_lowCookie) && Time.Now>=_lowRetry)
+		{
+			_lowCookie=Texture.Load("vehicles/nlw/lighting/nlw_low.png");
+			_lowRetry=Time.Now+.25f;
+		}
+		if(_highLevel>0f && !ReadyMask(_highCookie) && Time.Now>=_highRetry)
+		{
+			_highCookie=Texture.Load("vehicles/nlw/lighting/nlw_high.png");
+			_highRetry=Time.Now+.25f;
+		}
+		if(updateLow)UpdateLights(LowBeams,_lowLevel,_lowCookie,LowBeamBrightness,LowBeamRange,LowBeamCone);
+		if(updateHigh)UpdateLights(HighBeams,_highLevel,_highCookie,HighBeamBrightness,HighBeamRange,HighBeamCone);
 		if(AuxiliaryOn || _litAuxiliary>0)
 		{
 			_litAuxiliary=AuxiliaryOn && !Car.TankExploded && !FrontBroken?AuxiliaryVariant:0;
@@ -13835,10 +13952,10 @@ private SkinnedModelRenderer _driver;
 		{
 			var seat=chair as NLWSeat;
 			if(!seat.IsValid())continue;
-			var person=seat.GetOccupant();
+			var person=seat==current?rider:seat.GetOccupant();
 			if(person.IsValid() && person.Renderer.IsValid() && person.Renderer.Animation.Graph==null)
 				NLWSeatedHead.Prepare(seat,person,person.Renderer);
-			seat.PoseRider();
+			seat.PoseRider(person);
 		}
 		if(!driver.IsValid() || !driver.Animation.IsValid || !driver.SceneModel.IsValid())return;
 		if(current.IsValid() && current.IsAnimatingRider(rider))
@@ -16201,6 +16318,7 @@ public sealed class NorthlineService : Component
 		FinishVector(rim,"NorthlineWheelRim",WheelColor(spec.y,0f));
 		rim.Attributes.Set("NLWWheel",1f);
 		rim.Attributes.Set("NLWWheelPart",2f);
+		_car.BindTireSoil(rim,i);
 		rim.Attributes.Set("WheelMudAxis",new Vector4(0f,1f,0f,16f/_seats[i]));
 		if(OpenDukes)FinishVector(rim,"NLWJalopyFinish",new Vector4(_seats[i],0f,i*.223f,i*.413f));
 	}
@@ -23663,7 +23781,7 @@ public sealed class NLWTireMarkSystem : Component
 			var joint = (previous.Across + startAcross).Normal;
 			var extension = halfWidth / MathF.Max( 0.72f, joint.Dot( startAcross ) );
 			var offset=joint*extension;
-            if(previous.Offset!=offset)
+            if(!previous.Offset.Equals(offset))
             {
             previous.Offset=offset;
 			previous.VertexBatch = 0;
@@ -25125,6 +25243,7 @@ internal const float SeatSettleTime = 0.28f;
 
 	internal void RestoreRiderVisual()
 	{
+		if(!_transitionApplied && _posedRenderer==null && _passengerFeet==null && _bracedHand is null)return;
 		if ( _passengerFeet.IsValid() && _passengerFeet.Animation.IsValid )
 		{
 			_passengerFeet.Animation.Parameters.TrySet( "ik.foot_left.enabled", false );
@@ -25145,20 +25264,21 @@ internal const float SeatSettleTime = 0.28f;
 		_transitionApplied = false;
 	}
 
-	internal void PoseRider()
+	internal void PoseRider(PlayerController occupant)
 	{
-		if ( !Active || !_car.IsValid() ) return;
-		_transitionApplied = TryPoseTransition();
-		if ( !_transitionApplied ) FitSeatedRider();
+		bool moving=RiderPose!=NLWSeatPose.None;
+		if(!moving && !occupant.IsValid())return;
+		if(!Active || !_car.IsValid())return;
+		_transitionApplied=moving && TryPoseTransition();
+		if(!_transitionApplied && occupant.IsValid())FitSeatedRider(occupant);
 	}
 
 	[Property, Group( "Rider fit" )] public Vector3 RiderOffset { get; set; }
 	[Property, Group( "Rider fit" )] public GameObject PassengerLeftFoot { get; set; }
 	[Property, Group( "Rider fit" )] public GameObject PassengerRightFoot { get; set; }
 
-	private void FitSeatedRider()
+	private void FitSeatedRider(PlayerController occupant)
 	{
-		var occupant = GetOccupant();
 		if ( !CanAnimatePlayer( occupant ) || !HasSeparateBody( occupant ) || !_car.IsValid() ) return;
 		var renderer = occupant.Renderer;
 		var pelvis = renderer.Model?.Bones.GetBone( "pelvis" );

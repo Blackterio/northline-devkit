@@ -7769,7 +7769,34 @@ public sealed class NLWAudio : Component
 	{
 		if (!Networking.IsHost || !Car.IsValid() || !Car.IsRoadVehicle) return;
 		if (!HornDown && Car.IsValid() && Car.Parked) return;
-		HornDown=Car.IsValid() && Car.HasDriver && Car.Service.IsValid() && Car.Service.HornUntil>Time.Now;
+		var until=!Car.IsValid()?0f:Car.Service.IsValid()?Car.Service.HornUntil:_hornUntil;
+		HornDown=Car.IsValid() && Car.HasDriver && until>Time.Now;
+	}
+
+	// NorthlineService reads the horn key. Vehicles without it read the same key here.
+	private bool _hornHeld;
+	private float _hornRefresh;
+	private float _hornUntil;
+
+	private void ReadHornKey()
+	{
+		if ( Car.Service.IsValid() || HornSound is null ) return;
+		var seat = Car.LocalSeat;
+		var driving = seat.IsValid() && seat == Car.DriverSeat;
+		var down = driving && !Car.HoverCar && Input.Keyboard.Down( "h" );
+		// repeated while held, so a lost release cannot leave the horn on
+		if ( down == _hornHeld && (!down || Time.Now < _hornRefresh) ) return;
+		_hornHeld = down;
+		_hornRefresh = Time.Now + .16f;
+		if ( driving ) HornKey( seat.GetOccupant(), down );
+	}
+
+	[Rpc.Host]
+	private void HornKey( PlayerController rider, bool down )
+	{
+		if ( !Networking.IsHost || !Active || !Car.IsValid() || !Car.DriverSeat.IsValid() ||
+			!NLWDrive.IsRiderCaller( rider ) || Car.DriverSeat.GetOccupant() != rider ) return;
+		_hornUntil = down ? Time.Now + .4f : 0f;
 	}
 
 	private NLWTrafficAudio _traffic = new NLWTrafficAudio();
@@ -7822,6 +7849,7 @@ public sealed class NLWAudio : Component
 			StopVehicleSounds();
 			return;
 		}
+		ReadHornKey();
 		if ( _silent && Car.QuietFrame && !_wasHornDown && !HornDown ) return;
 		SelectTraffic();
 		if ( !_traffic.Audible )

@@ -10198,6 +10198,8 @@ public sealed class NLWDamage : Component
 	{
 		PassToolColor();
 		if(!Chassis.IsValid() || !Drive.IsValid())return;
+		// A still vehicle only changes on refresh frames; a burning wreck animates every frame.
+		if(Drive.QuietFrame && !Drive.TankExploded)return;
 		UpdatePartZones();
 		DrawPanes();
 		UpdateBodyDents();
@@ -11574,6 +11576,8 @@ public sealed class NLWExhaust : Component
 	protected override void OnUpdate()
 	{
 		if ( Outlets == null || !Car.IsValid() ) return;
+		// Nothing in the air and nothing to emit: wait for the next refresh frame of a still vehicle.
+		if ( Car.QuietFrame && _puffCount == 0 && _nitroLight < 0.01f && !Car.FuelLeaking && Car.EngineSmokeIntensity <= 0f ) return;
 		var dt = MathF.Min( Time.Delta, 0.1f );
 		UpdateTips();
 		UpdateSmoke( dt );

@@ -111,6 +111,8 @@ float4 NLWSlot6 < Attribute( "NLWSlot6" ); Default4( 0, 0, 0, 0 ); >;
 float4 NLWSlot7 < Attribute( "NLWSlot7" ); Default4( 0, 0, 0, 0 ); >;
 float4 NLWSlot8 < Attribute( "NLWSlot8" ); Default4( 0, 0, 0, 0 ); >;
 float NLWVisor < Attribute( "NLWVisor" ); Default( 0 ); >;
+// Armored panes with a slot set on this renderer. NLWExtraPanes is bound when it is above nine.
+float NLWArmorPanes < Attribute( "NLWArmorPanes" ); Default( 0 ); >;
 float4 WindowImpact0 < Attribute( "WindowImpact0" ); Default4( 0, 0, 0, 0 ); >;
 float4 WindowImpact1 < Attribute( "WindowImpact1" ); Default4( 0, 0, 0, 0 ); >;
 float4 WindowImpact2 < Attribute( "WindowImpact2" ); Default4( 0, 0, 0, 0 ); >;
@@ -427,7 +429,7 @@ float3 WindowMud( float3 p, bool sidePane )
 	// The glass shader already knows each pane ID. Project onto its rest pose so
 // the port sticks to hinged windows, across both skins and all detail levels.
     int armored = PaneSlot( pane );
-    [branch] if ( NLWVisor > 0.5 && armored >= 0 )
+    [branch] if ( NLWVisor > 0.5 && armored >= 0 && ( armored < 9 || armored < NLWArmorPanes ) )
     {
         float4 slot = pane <= 4 ? (pane <= 2 ? (pane == 1 ? NLWSlot0 : NLWSlot1) : (pane == 3 ? NLWSlot2 : NLWSlot3))
             : (pane <= 6 ? (pane == 5 ? NLWSlot4 : NLWSlot5) : (pane == 7 ? NLWSlot6 : (pane == 8 ? NLWSlot7 : NLWSlot8)));

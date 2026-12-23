@@ -16285,6 +16285,7 @@ public sealed class NorthlineService : Component
             else _damage.SetArmorSlot(i,slot);
         }
         if(count>9)_damage.BindExtraPanes(part);
+        part.Attributes.Set("NLWArmorPanes",(float)count);
     }
     private int FieldRows() => Section==23?3:5;
     private string FieldCaption(int j)

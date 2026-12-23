@@ -42,8 +42,8 @@ public sealed class NLWSignals : Component
 		if ( !Car.IsValid() || !Car.DriverSeat.IsValid() ) return;
 		var driver = Car.DriverSeat.GetOccupant();
 		if ( !driver.IsValid() || driver.IsProxy ) return;
-		if ( Input.Keyboard.Pressed( "j" ) ) RequestSwitch( driver, false );
-		if ( Input.Keyboard.Pressed( "k" ) ) RequestSwitch( driver, true );
+		if ( NLWKeys.Pressed(NLWKeys.Beacon) ) RequestSwitch( driver, false );
+		if ( NLWKeys.Pressed(NLWKeys.Siren) ) RequestSwitch( driver, true );
 	}
 
 	[Rpc.Host]
@@ -529,8 +529,8 @@ public sealed class NLWDrive : Component
     private static float Unit(float v) => Math.Clamp(v,-1f,1f);
     private static float Limit(float v) => Math.Clamp(v,0f,1f);
     private static float Delta(float v) => (v+540f)%360f-180f;
-    private static float Axis(string positive,string negative) =>
-        (Input.Keyboard.Down(positive)?1f:0f)-(Input.Keyboard.Down(negative)?1f:0f);
+    private static float Axis(int positive,int negative) =>
+        (NLWKeys.Down(positive)?1f:0f)-(NLWKeys.Down(negative)?1f:0f);
     private bool Plane => Kind==NLWVehicleKind.Plane;
     internal bool AirborneType => Plane || Rotorcraft;
     public bool Hoverbike => Kind==NLWVehicleKind.Hoverbike;
@@ -1185,7 +1185,7 @@ private void CloseWheel()
     }
     private void WheelControls(PlayerController rider,bool driving)
     {
-        bool held=Input.Keyboard.Down("mouse3");
+        bool held=NLWKeys.Down(NLWKeys.Radial);
         bool pressed=held && !_wheelHeld;
         bool released=!held && _wheelHeld;
         _wheelHeld=held;
@@ -1207,9 +1207,9 @@ private void CloseWheel()
         if(!_wheelOpen)
         {
             
-            if(!Input.Down("Walk",false))
+            if(!NLWKeys.Held(NLWKeys.Boost,"Walk"))
                 for(int k=0;k<Math.Min(9,this.Seats.Count);k++)
-                    if(Input.Keyboard.Pressed((k+1).ToString()))RideAction(rider,100+k);
+                    if(NLWKeys.Pressed(NLWKeys.Seat1+k))RideAction(rider,100+k);
             return;
         }
         var look=Input.AnalogLook;
@@ -1294,7 +1294,7 @@ private void CloseWheel()
         var menu=_wheelOpen;
         WheelControls(rider,true);
         menu=menu || _wheelOpen;
-        if(!menu && (Input.Keyboard.Pressed("v") || Input.Keyboard.Pressed("b")))SwitchCraftView();
+        if(!menu && NLWKeys.ViewPressed())SwitchCraftView();
         if(Hoverbike || Kind==NLWVehicleKind.Pack || Kind==NLWVehicleKind.Tank)
         {
             if(!_pilotView.IsValid())_pilotView=rider.GetOrAddComponent<NLWRiderView>();
@@ -1302,7 +1302,7 @@ private void CloseWheel()
             rider.ThirdPerson=!_cockpit;
         }
         var blocked=menu || Input.Down("Menu",false) || Input.Down("Score",false);
-        if(!blocked && Retractable && Input.Keyboard.Pressed("g"))ToggleGear(rider);
+        if(!blocked && Retractable && NLWKeys.Pressed(NLWKeys.Gear))ToggleGear(rider);
         var look=blocked?new Angles():Input.AnalogLook;
         if(MathF.Abs(look.yaw)+MathF.Abs(look.pitch)>0.01f)_lastLook=Time.Now;
         if(!FlightView && Armament!=3 && Armament!=4 && Time.Now>_lastLook+1.25f)
@@ -1311,14 +1311,15 @@ private void CloseWheel()
             _yaw+=Delta(WorldRotation.Angles().yaw-_yaw)*follow;
             _pitch+=(7f-_pitch)*follow;
         }
-        var axes=new Vector4(Axis("w","s"),Axis("a","d"),Axis("UP","DOWN"),Axis("LEFT","RIGHT"));
+        var axes=new Vector4(Axis(NLWKeys.Forward,NLWKeys.Reverse),Axis(NLWKeys.Left,NLWKeys.Right),
+            Axis(NLWKeys.PitchDown,NLWKeys.PitchUp),Axis(NLWKeys.YawLeft,NLWKeys.YawRight));
         if(Hoverbike)
         {
-            var up=Input.Keyboard.Down("SPACE") || Input.Down("Jump",false);
-            var down=Input.Keyboard.Down("CTRL") || Input.Down("Duck",false);
-            axes=blocked?Vector4.Zero:new Vector4(axes.x,axes.y,(up?1f:0f)-(down?1f:0f),Input.Down(FullThrottleAction,false)?1f:0f);
+            var up=NLWKeys.Held(NLWKeys.Brake,"Jump");
+            var down=NLWKeys.Held(NLWKeys.Lower,"Duck");
+            axes=blocked?Vector4.Zero:new Vector4(axes.x,axes.y,(up?1f:0f)-(down?1f:0f),NLWKeys.Held(NLWKeys.Throttle,FullThrottleAction)?1f:0f);
         }
-        if((Kind==NLWVehicleKind.Tank || Riding) && axes.x>0f && !FullPedal(Input.Down(FullThrottleAction,false),NLWPreferences.Read(29)>.5f))axes.x*=.5f;
+        if((Kind==NLWVehicleKind.Tank || Riding) && axes.x>0f && !FullPedal(NLWKeys.Held(NLWKeys.Throttle,FullThrottleAction),NLWPreferences.Read(29)>.5f))axes.x*=.5f;
         if(Kind==NLWVehicleKind.Tank && _cockpit)MoveTankLook(look.pitch,look.yaw);
         else if(FlightView)MoveFlightAim(look.pitch,look.yaw,axes);
         else
@@ -1328,11 +1329,12 @@ private void CloseWheel()
         }
         if(Time.Now<_nextSend && !(Networking.IsHost && Kind==NLWVehicleKind.Tank))return;
         _nextSend=Time.Now+0.025f;
-        var buttons=blocked?Vector3.Zero:new Vector3(Input.Down("Attack1",false)?1f:0f,Input.Down("Attack2",false)?1f:0f,Input.Down("Jump",false)?1f:0f);
+        var buttons=blocked?Vector3.Zero:new Vector3(Input.Down("Attack1",false)?1f:0f,Input.Down("Attack2",false)?1f:0f,NLWKeys.Held(NLWKeys.Brake,"Jump")?1f:0f);
+        bool lights=NLWKeys.Held(NLWKeys.Lights,"Flashlight");
         if(Hoverbike)buttons.z=0f;
         var sight=FlightView?_flightAim.Forward:Rotation.From(_pitch,_yaw,0f).Forward;
-        if(Networking.IsHost)Accept(rider,axes,buttons,sight);
-        else Submit(rider,axes,buttons,sight);
+        if(Networking.IsHost)Accept(rider,axes,buttons,sight,lights);
+        else Submit(rider,axes,buttons,sight,lights);
     }
     private void SwitchCraftView()
     {
@@ -1340,12 +1342,13 @@ private void CloseWheel()
         if(Kind==NLWVehicleKind.Tank && _cockpit)ResetTankLook();
     }
     private bool _lightDown;
+    private bool _craftLights;
     private float _lightHold;
     private bool _usedHold;
     private void ReadLights(bool live,float dt)
     {
         if(!live || Beams==null || Beams.Length==0){_lightDown=false;return;}
-        var down=NLWDrive.DriverDown(_driver,"Flashlight");
+        var down=_craftLights;
         if(down)
         {
             if(!_lightDown){_lightHold=0f;_usedHold=false;}
@@ -1360,17 +1363,18 @@ private void CloseWheel()
         _lightDown=down;
     }
     [Rpc.Host]
-    private void Submit(PlayerController rider,Vector4 axes,Vector3 buttons,Vector3 sight)
+    private void Submit(PlayerController rider,Vector4 axes,Vector3 buttons,Vector3 sight,bool lights)
     {
         if(!Networking.IsHost || !NLWDrive.IsRiderCaller(rider))return;
-        Accept(rider,axes,buttons,sight);
+        Accept(rider,axes,buttons,sight,lights);
     }
-    private void Accept(PlayerController rider,Vector4 axes,Vector3 buttons,Vector3 sight)
+    private void Accept(PlayerController rider,Vector4 axes,Vector3 buttons,Vector3 sight,bool lights)
     {
         if(!DriverSeat.IsValid() || !rider.IsValid() || DriverSeat.GetOccupant()!=rider || Integrity<=0f)return;
         if(!float.IsFinite(axes.x+axes.y+axes.z+axes.w+buttons.x+buttons.y+buttons.z+sight.LengthSquared) ||
             sight.LengthSquared<0.5f || sight.LengthSquared>1.5f)return;
         _driver=rider;
+        _craftLights=lights;
         _axes=new Vector4(Unit(axes.x),Unit(axes.y),Unit(axes.z),Unit(axes.w));
         _commands=new Vector3(SafeGun?0f:buttons.x,SafeGun?0f:buttons.y,HoldAssist?1f:buttons.z);
         _sight=sight.Normal;
@@ -1816,14 +1820,14 @@ private void CloseWheel()
         else if(_ropeStart.IsValid())RemoveRope();
         if(_towUser.IsValid())
         {
-            if(!Input.Keyboard.Down("r") || Mouse.Visible)_towUser=null;
+            if(!NLWKeys.Down(NLWKeys.Service) || Mouse.Visible)_towUser=null;
             else if(Time.Now-_towPress>=.72f)
             {
                 TowKey(_towUser,true);
                 _towUser=null;
             }
         }
-        if((!FifthWheel && RearEquipment==0) || !Input.Keyboard.Pressed("r") || Mouse.Visible ||
+        if((!FifthWheel && RearEquipment==0) || !NLWKeys.Pressed(NLWKeys.Service) || Mouse.Visible ||
            (Service.IsValid() && Service.BayKey && !TowTarget.IsValid()))return;
         foreach(var user in Scene.GetAllComponents<PlayerController>())
         {
@@ -2220,9 +2224,9 @@ private void ReadRoadAccessory()
     if(!user.IsValid() || user.IsProxy || !user.Active || !Service.IsValid() || Service.Dock.IsValid())return;
     if(IsBike || HoverCar || RoadGuns)
     {
-        var axes=HoverCar?new Vector2(Input.Keyboard.Down("H")?1f:-1f,
-            (Input.Down("Jump",false)?1f:0f)-(Input.Down("Duck",false)?1f:0f)):
-            IsBike?new Vector2(Axis("UP","DOWN"),Axis("LEFT","RIGHT")):Vector2.Zero;
+        var axes=HoverCar?new Vector2(NLWKeys.Down(NLWKeys.Horn)?1f:-1f,
+            (NLWKeys.Held(NLWKeys.Brake,"Jump")?1f:0f)-(NLWKeys.Held(NLWKeys.Lower,"Duck")?1f:0f)):
+            IsBike?new Vector2(Axis(NLWKeys.PitchDown,NLWKeys.PitchUp),Axis(NLWKeys.YawLeft,NLWKeys.YawRight)):Vector2.Zero;
         var trigger=RoadGuns && !Mouse.Visible && !Input.Down("Menu",false) &&
             !Input.Down("Score",false) && Input.Down("Attack1",false);
         if(_lastLean==axes && _lastRoadTrigger==trigger && Time.Now<_nextAccessory)return;
@@ -3778,7 +3782,6 @@ private void RoadJets()
     internal void UpdatePreferences( PlayerController occupant )
     {
 		if ( Networking.IsHost ) return;
-		ReadAuxiliaryInput( occupant );
         if ( !occupant.IsValid() || occupant.IsProxy )
         {
             _lastSubmitted = null;
@@ -4248,6 +4251,30 @@ private void ScheduleVisuals()
 		return new Vector4( renderer.WorldRotation.Inverse * (WorldRotation * -normal), amount );
 	}
 
+	private int _customKeys;
+	private static int OverrideKey(int id,int slot)
+	{
+		if(!NLWKeys.Changed(id))return 0;
+		return (NLWKeys.Down(id)?3:1) << (slot*2);
+	}
+	private static int KeyboardOverrides()
+	{
+		if(Input.UsingController)return 0;
+		return OverrideKey(NLWKeys.Forward,0) | OverrideKey(NLWKeys.Reverse,1) |
+			OverrideKey(NLWKeys.Left,2) | OverrideKey(NLWKeys.Right,3) |
+			OverrideKey(NLWKeys.Brake,4) | OverrideKey(NLWKeys.Throttle,5) |
+			OverrideKey(NLWKeys.Lights,6) | OverrideKey(NLWKeys.Boost,7) |
+			OverrideKey(NLWKeys.Seat1,8) | OverrideKey(NLWKeys.Seat2,9) | OverrideKey(NLWKeys.Seat3,10);
+	}
+	internal bool MappedDown(PlayerController rider,string action,int slot)
+	{
+		if(_controlOwner==rider && Time.Now<=_controlsUntil)
+		{
+			int state=(_customKeys >> (slot*2)) & 3;
+			if((state & 1)!=0)return state==3;
+		}
+		return DriverDown(rider,action);
+	}
 	private PlayerController _controlOwner;
 	private Vector4 _hydraulicInput;
 	private Vector3 _pedalAndSteer;
@@ -4267,6 +4294,7 @@ private void ScheduleVisuals()
 	private void ResetControls()
 	{
 		_controlOwner = null;
+		_customKeys = 0;
 		_hydraulicInput = Vector4.Zero;
 		_pedalAndSteer = Vector3.Zero;
 		_analog = _boostHeld = _centerHydraulics = false;
@@ -4278,44 +4306,46 @@ private void ScheduleVisuals()
 		bool center = false;
 		if ( HydraulicStroke > 0f )
 		{
-			if ( Input.Keyboard.Down("KP_8") ) direction += new Vector4( 1, 1, 0, 0 );
-			if ( Input.Keyboard.Down("KP_2") ) direction += new Vector4( 0, 0, 1, 1 );
-			if ( Input.Keyboard.Down("KP_4") ) direction += new Vector4( 1, 0, 1, 0 );
-			if ( Input.Keyboard.Down("KP_6") ) direction += new Vector4( 0, 1, 0, 1 );
-			if ( Input.Keyboard.Down("KP_7") ) direction += new Vector4( 1, 0, 0, 0 );
-			if ( Input.Keyboard.Down("KP_9") ) direction += new Vector4( 0, 1, 0, 0 );
-			if ( Input.Keyboard.Down("KP_1") ) direction += new Vector4( 0, 0, 1, 0 );
-			if ( Input.Keyboard.Down("KP_3") ) direction += new Vector4( 0, 0, 0, 1 );
-			if ( Input.Down("Duck",complainOnMissing:false) ) direction = -direction;
-			if ( Input.Keyboard.Down("KP_PLUS") ) direction += Vector4.One;
-			if ( Input.Keyboard.Down("KP_MINUS") ) direction -= Vector4.One;
-			center = Input.Keyboard.Down("KP_5");
+			if ( NLWKeys.Down(NLWKeys.Front) ) direction += new Vector4( 1, 1, 0, 0 );
+			if ( NLWKeys.Down(NLWKeys.Rear) ) direction += new Vector4( 0, 0, 1, 1 );
+			if ( NLWKeys.Down(NLWKeys.SideLeft) ) direction += new Vector4( 1, 0, 1, 0 );
+			if ( NLWKeys.Down(NLWKeys.SideRight) ) direction += new Vector4( 0, 1, 0, 1 );
+			if ( NLWKeys.Down(NLWKeys.FrontLeft) ) direction += new Vector4( 1, 0, 0, 0 );
+			if ( NLWKeys.Down(NLWKeys.FrontRight) ) direction += new Vector4( 0, 1, 0, 0 );
+			if ( NLWKeys.Down(NLWKeys.RearLeft) ) direction += new Vector4( 0, 0, 1, 0 );
+			if ( NLWKeys.Down(NLWKeys.RearRight) ) direction += new Vector4( 0, 0, 0, 1 );
+			if ( NLWKeys.Held(NLWKeys.Lower,"Duck") ) direction = -direction;
+			if ( NLWKeys.Down(NLWKeys.RaiseAll) ) direction += Vector4.One;
+			if ( NLWKeys.Down(NLWKeys.LowerAll) ) direction -= Vector4.One;
+			center = NLWKeys.Down(NLWKeys.Center);
 		}
-		bool boost = NitroInstalled && (Input.Keyboard.Down("ALT") || Input.Down("Walk",complainOnMissing:false));
+		bool boost = NitroInstalled && NLWKeys.Held(NLWKeys.Boost,"Walk");
+		int keys=KeyboardOverrides();
 		bool analog = Input.UsingController && _gamepadUntil > Time.Now;
 		var axes = analog ? _gamepad : Vector3.Zero;
 		if ( !Networking.IsHost )
 		{
-			var value = HashCode.Combine( direction, axes, analog, boost, center );
+			var value = HashCode.Combine( direction, axes, analog, boost, center, keys );
 			if ( _controlsHash == value && _nextControls > Time.Now ) return;
 			_controlsHash = value;
 			_nextControls = Time.Now + 0.18f;
-			SubmitAuxiliaryInput( rider, direction, axes, analog, boost, center );
+			SubmitAuxiliaryInput( rider, direction, axes, analog, boost, center, keys );
 			return;
 		}
-		AcceptControls( rider, direction, axes, analog, boost, center );
+		AcceptControls( rider, direction, axes, analog, boost, center, keys );
 	}
 	[Rpc.Host]
-	private void SubmitAuxiliaryInput( PlayerController rider, Vector4 corners, Vector3 axes, bool analog, bool boost, bool center )
+	private void SubmitAuxiliaryInput( PlayerController rider, Vector4 corners, Vector3 axes, bool analog, bool boost, bool center, int keys )
 	{
 		if ( !Networking.IsHost || !Active || !IsRiderCaller( rider ) ||
 			!DriverSeat.IsValid() || DriverSeat.GetOccupant()!=rider ) return;
 		if ( !float.IsFinite(corners.LengthSquared) || !float.IsFinite(axes.LengthSquared) ) return;
-		AcceptControls( rider, corners, axes, analog, boost, center );
+		AcceptControls( rider, corners, axes, analog, boost, center, keys );
 	}
-	private void AcceptControls( PlayerController rider, Vector4 corners, Vector3 axes, bool analog, bool boost, bool center )
+	private void AcceptControls( PlayerController rider, Vector4 corners, Vector3 axes, bool analog, bool boost, bool center, int keys )
 	{
 		_controlOwner = rider;
+		_customKeys = keys & 0x3fffff;
 		_controlsUntil = Time.Now + 0.6f;
 		_hydraulicInput = new Vector4(Math.Clamp(corners.x,-1f,1f),Math.Clamp(corners.y,-1f,1f),
 			Math.Clamp(corners.z,-1f,1f),Math.Clamp(corners.w,-1f,1f));
@@ -4458,8 +4488,8 @@ private void ScheduleVisuals()
 			ResetNitroFlow();
 			return;
 		}
-		float accelerator = _analog ? _pedalAndSteer.x : DriverDown(occupant,ForwardAction) ? 1f : 0f;
-		float reverse = _analog ? _pedalAndSteer.y : DriverDown(occupant,ReverseAction) ? 1f : 0f;
+		float accelerator = _analog ? _pedalAndSteer.x : MappedDown(occupant,ForwardAction,0) ? 1f : 0f;
+		float reverse = _analog ? _pedalAndSteer.y : MappedDown(occupant,ReverseAction,1) ? 1f : 0f;
 		
 		var physics = Body.IsValid() ? Body.PhysicsBody : null;
 		if ( physics == null || physics.Mass <= 0f || Handling == null )
@@ -4512,7 +4542,7 @@ private void ScheduleVisuals()
 		}
 
 		var pedal = parked ? 0f : accelerator - reverse;
-		HandbrakeEngaged = !parked && Deployment<=0f && DriverDown( occupant, HandbrakeAction );
+		HandbrakeEngaged = !parked && Deployment<=0f && MappedDown(occupant,HandbrakeAction,4);
 		var bothPedals = !parked && accelerator > 0.1f && reverse > 0.1f;
 		var planarSpeed = MathF.Sqrt( ForwardSpeed * ForwardSpeed + lateralSpeed * lateralSpeed );
 		RoadSpeed = planarSpeed;
@@ -4528,14 +4558,14 @@ private void ScheduleVisuals()
 				(ForwardSpeed > DirectionEngagementSpeed || (Gear >= 0 && ForwardSpeed >= -DirectionEngagementSpeed))) ||
 			(pedal > 0f && ForwardSpeed < -DirectionEngagementSpeed);
 		var analogAccelerator = _analog;
-		var fullThrottle = (!analogAccelerator && FullPedal(DriverDown( occupant, FullThrottleAction ),_invertThrottle)) || (analogAccelerator && pedal >= 0.8f);
+		var fullThrottle = (!analogAccelerator && FullPedal(MappedDown(occupant,FullThrottleAction,5),_invertThrottle)) || (analogAccelerator && pedal >= 0.8f);
 		if ( NitroInstalled ) UpdateNitro( _boostHeld, !parked && (RocketCar || !HandbrakeEngaged && !ServiceBrakePressed &&
 			!bothPedals && pedal > 0.1f && GroundedWheels >= 2 && ForwardSpeed >= 0f && Gear >= 0), dt );
 
 		var driftSpeed = _poweredHandbrake ? PoweredHandbrakeExitSpeed : PoweredHandbrakeEntrySpeed;
 		_poweredHandbrake = !Tracked && EngineRunning && HandbrakeEngaged && fullThrottle && pedal > 0.1f && Gear >= 0 && !ServiceBrakePressed &&
 			planarSpeed >= driftSpeed;
-		var steer = _analog ? _pedalAndSteer.z : (DriverDown(occupant,LeftAction)?1f:0f) - (DriverDown(occupant,RightAction)?1f:0f);
+		var steer = _analog ? _pedalAndSteer.z : (MappedDown(occupant,LeftAction,2)?1f:0f) - (MappedDown(occupant,RightAction,3)?1f:0f);
 		var slipAngle = MathF.Atan2( lateralSpeed, MathF.Max( 80f, MathF.Abs( ForwardSpeed ) ) ).RadianToDegree();
 		if(IsBike)steer=Unit(steer+_leanInput.y*.35f);
 		UpdateDrift( steer, slipAngle, pedal, parked, dt );
@@ -6633,6 +6663,7 @@ protected override void OnDestroy()
 	protected override void OnUpdate()
 	{
 		if(!IsRoadVehicle){PresentCraft();return;}
+		if(!Networking.IsHost && DriverSeat.IsValid())ReadAuxiliaryInput(DriverSeat.GetOccupant());
 		if(!IsBike)PresentTow();
 		if(UsesRoadAccessory)ReadRoadAccessory();
 		if(HoverCar || RocketCar)RoadJets();
@@ -7782,7 +7813,7 @@ public sealed class NLWAudio : Component
 		if ( Car.Service.IsValid() || HornSound is null ) return;
 		var seat = Car.LocalSeat;
 		var driving = seat.IsValid() && seat == Car.DriverSeat;
-		var down = driving && !Car.HoverCar && Input.Keyboard.Down( "h" );
+		var down = driving && !Car.HoverCar && NLWKeys.Down(NLWKeys.Horn);
 		if ( down == _hornHeld && (!down || Time.Now < _hornRefresh) ) return;
 		_hornHeld = down;
 		_hornRefresh = Time.Now + .16f;
@@ -12615,7 +12646,7 @@ public sealed class NLWLamps : Component
 			return;
 		}
 
-		var down = NLWDrive.DriverDown( driver, "Flashlight" );
+		var down = Car.MappedDown(driver,"Flashlight",6);
 		if ( down )
 		{
 			if ( !_wasDown ) { _hold = 0f; _usedHold = false; }
@@ -12624,7 +12655,7 @@ public sealed class NLWLamps : Component
 			{
 				_usedHold = true;
 				var kit = GetComponent<NLWAppearance>();
-				if ( kit.IsValid() && NLWDrive.DriverDown( driver, "Walk" ) )
+				if ( kit.IsValid() && Car.MappedDown(driver,"Walk",7) )
 					kit.ToggleNeon();
 				else if ( (BrokenBanks & 1) == 0 )
 					Mode = Mode == 2 ? 1 : 2;
@@ -12634,10 +12665,10 @@ public sealed class NLWLamps : Component
 			Mode = Mode == 0 ? 1 : 0;
 		_wasDown = down;
 
-		var signals = NLWDrive.DriverDown( driver, "Walk" );
-		var left = signals && NLWDrive.DriverDown( driver, "Slot1" );
-		var right = signals && NLWDrive.DriverDown( driver, "Slot2" );
-		var hazard = signals && NLWDrive.DriverDown( driver, "Slot3" );
+		var signals = Car.MappedDown(driver,"Walk",7);
+		var left = signals && Car.MappedDown(driver,"Slot1",8);
+		var right = signals && Car.MappedDown(driver,"Slot2",9);
+		var hazard = signals && Car.MappedDown(driver,"Slot3",10);
 		if(hazard && !_hazardDown)SwitchSignals(3);
 		else if(left && !_leftDown)SwitchSignals(1);
 		else if(right && !_rightDown)SwitchSignals(2);
@@ -14917,7 +14948,7 @@ public sealed class NorthlineService : Component
 	private int RadioKey()
 	{
 		if(!ReceiverInstalled || _wheelOpen)return -1;
-		int action=Key("m")?42:Key("n")?43:Key("left")?44:Key("right")?45:-1;
+		int action=NLWKeys.Pressed(NLWKeys.Radio)?42:NLWKeys.Pressed(NLWKeys.Station)?43:NLWKeys.Pressed(NLWKeys.YawLeft)?44:NLWKeys.Pressed(NLWKeys.YawRight)?45:-1;
 		if(action>=0)_flashUntil=Time.Now+3f;
 		return action;
 	}
@@ -15121,7 +15152,7 @@ public sealed class NorthlineService : Component
 				_panel.Blur();
 			}
 		}
-		_wheelHeld=Input.Keyboard.Down("mouse3");
+		_wheelHeld=NLWKeys.Down(NLWKeys.Radial);
 		_deckHit=-1;
 		_drawAt=0f;
 		if(_panel.IsValid())
@@ -15251,7 +15282,7 @@ public sealed class NorthlineService : Component
 			_panel.SetClass("deck-button",hit>=0);
 			_drawAt=0f;
 		}
-		_deckHint.Text=DeckTip(hit)+"      ·      "+NLWText.Get("nlw.ui.f3590433ad08");
+		_deckHint.Text=DeckTip(hit)+"      ·      "+NLWText.Get("nlw.ui.f3590433ad08").Replace("{Radial}",NLWKeys.Display(NLWKeys.Radial));
 	}
 	internal void DeckPointer(Vector2 pixel,int wheel)
 	{
@@ -21458,26 +21489,26 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 			return;
 		}
 		int cmd=-1;
-		if (Key("r") && (Dock.IsValid() || (_near.IsValid() && !_car.TowTarget.IsValid()))) cmd=0;
+		if (NLWKeys.Pressed(NLWKeys.Service) && (Dock.IsValid() || (_near.IsValid() && !_car.TowTarget.IsValid()))) cmd=0;
 		if (Dock.IsValid() && !Dock.Pump)
 		{
-			if (Key("up") || Key("w")) cmd=1;
-			if (Key("down") || Key("s")) cmd=2;
-			if (Key("left") || Key("a")) cmd=3;
-			if (Key("right") || Key("d")) cmd=4;
+			if (NLWKeys.Pressed(NLWKeys.PitchDown) || NLWKeys.Pressed(NLWKeys.Forward)) cmd=1;
+			if (NLWKeys.Pressed(NLWKeys.PitchUp) || NLWKeys.Pressed(NLWKeys.Reverse)) cmd=2;
+			if (NLWKeys.Pressed(NLWKeys.YawLeft) || NLWKeys.Pressed(NLWKeys.Left)) cmd=3;
+			if (NLWKeys.Pressed(NLWKeys.YawRight) || NLWKeys.Pressed(NLWKeys.Right)) cmd=4;
 			if(cmd>=1 && cmd<=4)_repeatAt=Time.Now+0.36f;
 			else if(cmd<0 && Time.Now>_repeatAt)
 			{
-				if(Input.Keyboard.Down("w"))cmd=1;
-				if(Input.Keyboard.Down("s"))cmd=2;
-				if(Input.Keyboard.Down("a"))cmd=3;
-				if(Input.Keyboard.Down("d"))cmd=4;
+				if(NLWKeys.Down(NLWKeys.Forward))cmd=1;
+				if(NLWKeys.Down(NLWKeys.Reverse))cmd=2;
+				if(NLWKeys.Down(NLWKeys.Left))cmd=3;
+				if(NLWKeys.Down(NLWKeys.Right))cmd=4;
 				if(cmd>0)_repeatAt=Time.Now+0.15f;
 			}
 			if(Key("enter"))cmd=9;
 			if(Key("backspace"))cmd=10;
-			if (Key("z")) cmd=5;
-			if (Key("x") || Key("tab")) cmd=6;
+			if (NLWKeys.Pressed(NLWKeys.Previous)) cmd=5;
+			if (NLWKeys.Pressed(NLWKeys.Next) || Key("tab")) cmd=6;
 			if(Section==6 && !Lowering)
 			{
 				if(_swapOpen)
@@ -21502,11 +21533,11 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 		}
 		if (!Dock.IsValid())
 		{
-			if(Key("i"))RideAction(user,14);
-			if(Key("p"))RideAction(user,15);
-			if(Key("o"))RideAction(user,16);
-			if(_deckFocus && (Key("mouse3") || Key("mouse2") || Key("escape") || Input.Down("Menu",false) || Input.Down("Score",false)))SetDeckFocus(false);
-			if (Key("l")) cmd=8;
+			if(NLWKeys.Pressed(NLWKeys.SignalLeft))RideAction(user,14);
+			if(NLWKeys.Pressed(NLWKeys.SignalRight))RideAction(user,15);
+			if(NLWKeys.Pressed(NLWKeys.Hazard))RideAction(user,16);
+			if(_deckFocus && (NLWKeys.Pressed(NLWKeys.Radial) || Key("mouse2") || Key("escape") || Input.Down("Menu",false) || Input.Down("Score",false)))SetDeckFocus(false);
+			if (NLWKeys.Pressed(NLWKeys.Lamp)) cmd=8;
 			if(cmd<0)cmd=RadioKey();
 		}
 		if(Section==1 && Page==2 && (cmd==9 || cmd==3 || cmd==4)){PickerClick(30);return;}
@@ -21914,20 +21945,20 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 	}
 	private string Help()
 	{
-		if(Section==26)return NLWText.Get("nlw.ui.90e07b14b0d0");
-		if(Section==20)return NLWText.Get("nlw.ui.0c4da36c56a8");
-		if(Section>=22)return Section==25?NLWText.Get("nlw.ui.5e190dec9d99"):NLWText.Get("nlw.ui.e530ca091611");
-		if(Section==0)return NLWText.Get("nlw.ui.948f01e083e7");
-		if(Section==10 || Section==11)return NLWText.Get("nlw.ui.9d27452b948c");
+		if(Section==26)return NLWText.Get("nlw.ui.90e07b14b0d0").Replace("{Left}",NLWKeys.Display(NLWKeys.Left)).Replace("{Right}",NLWKeys.Display(NLWKeys.Right));
+		if(Section==20)return NLWText.Get("nlw.ui.0c4da36c56a8").Replace("{Forward}",NLWKeys.Display(NLWKeys.Forward)).Replace("{Reverse}",NLWKeys.Display(NLWKeys.Reverse));
+		if(Section>=22)return Section==25?NLWText.Get("nlw.ui.5e190dec9d99"):NLWText.Get("nlw.ui.e530ca091611").Replace("{Left}",NLWKeys.Display(NLWKeys.Left)).Replace("{Right}",NLWKeys.Display(NLWKeys.Right));
+		if(Section==0)return NLWText.Get("nlw.ui.948f01e083e7").Replace("{Forward}",NLWKeys.Display(NLWKeys.Forward)).Replace("{Reverse}",NLWKeys.Display(NLWKeys.Reverse)).Replace("{Previous}",NLWKeys.Display(NLWKeys.Previous)).Replace("{Next}",NLWKeys.Display(NLWKeys.Next));
+		if(Section==10 || Section==11)return NLWText.Get("nlw.ui.9d27452b948c").Replace("{Left}",NLWKeys.Display(NLWKeys.Left)).Replace("{Right}",NLWKeys.Display(NLWKeys.Right)).Replace("{Previous}",NLWKeys.Display(NLWKeys.Previous)).Replace("{Next}",NLWKeys.Display(NLWKeys.Next));
 		if(Section==12)return NLWText.Get("nlw.ui.db26064a9a08");
-		if(Section==9)return NLWText.Get("nlw.ui.2b1770cd58d3");
-		if(Section==21)return NLWText.Get("nlw.ui.90e07b14b0d0");
+		if(Section==9)return NLWText.Get("nlw.ui.2b1770cd58d3").Replace("{Previous}",NLWKeys.Display(NLWKeys.Previous)).Replace("{Next}",NLWKeys.Display(NLWKeys.Next));
+		if(Section==21)return NLWText.Get("nlw.ui.90e07b14b0d0").Replace("{Left}",NLWKeys.Display(NLWKeys.Left)).Replace("{Right}",NLWKeys.Display(NLWKeys.Right));
         if(Section==8)return NLWText.Get("nlw.ui.9c03cc8ff02e");
-		if(Section==19)return NLWText.Get("nlw.ui.a20bcbddcb23");
-		if(CabinPage || Section==14)return NLWText.Get("nlw.ui.90e07b14b0d0");
-		if(Section==15)return NLWText.Get("nlw.ui.9aca5a4b6dc7");
+		if(Section==19)return NLWText.Get("nlw.ui.a20bcbddcb23").Replace("{Radio}",NLWKeys.Display(NLWKeys.Radio)).Replace("{Station}",NLWKeys.Display(NLWKeys.Station)).Replace("{YawLeft}",NLWKeys.Display(NLWKeys.YawLeft)).Replace("{YawRight}",NLWKeys.Display(NLWKeys.YawRight));
+		if(CabinPage || Section==14)return NLWText.Get("nlw.ui.90e07b14b0d0").Replace("{Left}",NLWKeys.Display(NLWKeys.Left)).Replace("{Right}",NLWKeys.Display(NLWKeys.Right));
+		if(Section==15)return NLWText.Get("nlw.ui.9aca5a4b6dc7").Replace("{Forward}",NLWKeys.Display(NLWKeys.Forward)).Replace("{Reverse}",NLWKeys.Display(NLWKeys.Reverse)).Replace("{Left}",NLWKeys.Display(NLWKeys.Left)).Replace("{Right}",NLWKeys.Display(NLWKeys.Right));
 		if(Section==1 && _pickerOpen)return NLWText.Get("nlw.ui.ebc841d98fe3");
-		if(Section==1 && Page>=6)return NLWText.Get("nlw.ui.65c7b8218c5f");
+		if(Section==1 && Page>=6)return NLWText.Get("nlw.ui.65c7b8218c5f").Replace("{Left}",NLWKeys.Display(NLWKeys.Left)).Replace("{Right}",NLWKeys.Display(NLWKeys.Right));
 		if(Section==1)return Page==3?NLWText.Get("nlw.ui.29587fa893ba"):NLWText.Get("nlw.ui.f68f761859e0");
 
 		if(Section==2 && WholeBodyLayer)return NLWText.Get("nlw.ui.e347f7abd714");
@@ -21935,19 +21966,19 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 		if(Section==2 && !FullColor())return NLWText.Get("nlw.ui.3c163e76176d");
 		if(Section==4)return Page==4?NLWText.Get("nlw.ui.b6fb02fcf907"):Page==2 || Page==3?NLWText.Get("nlw.ui.6ee75c504dde"):NLWText.Get("nlw.ui.0e258d0d26ee");
 		if(Section==6 && Page==2)return NLWText.Get("nlw.ui.53c3b779ebf2");
-		if(Section==6 && Page==7)return NLWText.Get("nlw.ui.076039d0e1ae");
+		if(Section==6 && Page==7)return NLWText.Get("nlw.ui.076039d0e1ae").Replace("{Left}",NLWKeys.Display(NLWKeys.Left)).Replace("{Right}",NLWKeys.Display(NLWKeys.Right));
 		if(Section==6 && Page>=5)return NLWText.Get("nlw.ui.a5f7a829e0b3");
-		return NLWText.Get("nlw.ui.195c47fa63b9");
+		return NLWText.Get("nlw.ui.195c47fa63b9").Replace("{Forward}",NLWKeys.Display(NLWKeys.Forward)).Replace("{Reverse}",NLWKeys.Display(NLWKeys.Reverse)).Replace("{Left}",NLWKeys.Display(NLWKeys.Left)).Replace("{Right}",NLWKeys.Display(NLWKeys.Right));
 	}
 	private string Information()
 	{
 		if(Section==26)return IndicatorSpot>0?NLWText.Get("nlw.ui.02e33cbb5b16")+IndicatorLabel(IndicatorSpot):NLWText.Get("nlw.ui.74c756f40ca8");
-		if(Section==21)return _car.FifthWheel?NLWText.Get("nlw.ui.bfd61cffdd7a"):Page==2?NLWText.Get("nlw.ui.c4fe4b54073b"):NLWText.Get("nlw.ui.8b112e2f7129");
+		if(Section==21)return _car.FifthWheel?NLWText.Get("nlw.ui.bfd61cffdd7a"):Page==2?NLWText.Get("nlw.ui.c4fe4b54073b").Replace("{Service}",NLWKeys.Display(NLWKeys.Service)):NLWText.Get("nlw.ui.8b112e2f7129").Replace("{Service}",NLWKeys.Display(NLWKeys.Service));
 		if(Section>=22)return FieldInfo();
         if(Section==19)return AudioInfo;
 		if(CabinPage)return ControlLabels[ControlId(Math.Clamp(InstalledControl,0,Rows()-1))];
 		if(Section==14)return DashboardPlush==0?NLWText.Get("nlw.ui.2a1b7e5ad2ea"):NLWText.Get("nlw.ui.02e33cbb5b16")+PlushCaption(DashboardPlush);
-		if(Section==15)return PlushCaption(DashboardPlush)+NLWText.Get("nlw.ui.208318a63534");
+		if(Section==15)return PlushCaption(DashboardPlush)+NLWText.Get("nlw.ui.208318a63534").Replace("{Previous}",NLWKeys.Display(NLWKeys.Previous)).Replace("{Next}",NLWKeys.Display(NLWKeys.Next));
 		if(Section==13)return NLWText.Get("nlw.ui.57d72cebb6a3")+(HangerSlot+1)+"  /  4";
 		if(Section==0)return NLWText.Get("nlw.ui.d9c756b17e54");
 		if(Section==20)return NLWText.Get("nlw.ui.f8b78b473a80");
@@ -22395,7 +22426,7 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 			_fuelBar.Style.Set("width",Pct(Fuel()));
 			_dispensedLabel=Line(menu,"big",Liters(Dispensed));
 			Line(menu,"sub",NLWText.Get("nlw.ui.5133cb8e51fb")+Liters(Capacity()));
-			Control(menu,"leave",NLWText.Get("nlw.ui.a45714e95f9e"),0,0);
+			Control(menu,"leave",NLWText.Get("nlw.ui.a45714e95f9e").Replace("{Service}",NLWKeys.Display(NLWKeys.Service)),0,0);
 			return;
 		}
 		menu.AddClass("studio");
@@ -22478,15 +22509,15 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 			}
 		}
 		if(!_swapOpen && !CabinPage && safe==Page && Section>3 && !(Section==6 && (Page==5 || Page==6))) Line(menu,"detail",Information());
-		string tip=Section==13 || (Section==2 && Layer==11)?NLWText.Get("nlw.ui.8a1d520ceca7"):Section==2 && FullColor()?NLWText.Get("nlw.ui.87e691d520ad"):Section==3?(KitCount()==0?NLWText.Get("nlw.ui.8d70ac869abe"):NLWText.Get("nlw.ui.25f46b48cba7")):Help();
+		string tip=Section==13 || (Section==2 && Layer==11)?NLWText.Get("nlw.ui.8a1d520ceca7"):Section==2 && FullColor()?NLWText.Get("nlw.ui.87e691d520ad"):Section==3?(KitCount()==0?NLWText.Get("nlw.ui.8d70ac869abe"):NLWText.Get("nlw.ui.25f46b48cba7").Replace("{Left}",NLWKeys.Display(NLWKeys.Left)).Replace("{Right}",NLWKeys.Display(NLWKeys.Right))):Help();
 		if(Section==15)tip=NLWText.Get("nlw.ui.887fd0166211");
-		if(_swapOpen)tip=NLWText.Get("nlw.ui.6cb09fd78bde");
+		if(_swapOpen)tip=NLWText.Get("nlw.ui.6cb09fd78bde").Replace("{Forward}",NLWKeys.Display(NLWKeys.Forward)).Replace("{Reverse}",NLWKeys.Display(NLWKeys.Reverse));
 		else if (Section!=12 && NoticeTime>Time.Now) tip=LocalNotice;
 		if (Lift<45.99f) tip=Lowering?NLWText.Get("nlw.ui.b6f33307be8f"):NLWText.Get("nlw.ui.d90b8476fad1");
 		Line(menu,"footer",tip);
 		var bottom=Box(menu,"bottom");
-		Line(bottom,"nav",Section==25?NLWText.Get("nlw.ui.5986e602cfab"):CabinPage?NLWText.Get("nlw.ui.403c7f7fdbe2"):Section==15?NLWText.Get("nlw.ui.35e97ed725c4"):Section==13?NLWText.Get("nlw.ui.b1737129a198"):(_swapOpen || Section==2 || Section==3 || Section==9)?NLWText.Get("nlw.ui.1ce24e6c9caf"):NLWText.Get("nlw.ui.fad8649ace8a"));
-		Control(bottom,"leave",Lowering?NLWText.Get("nlw.ui.9c018d5e6891"):NLWText.Get("nlw.ui.15e81fcd2551"),0,safe);
+		Line(bottom,"nav",Section==25?NLWText.Get("nlw.ui.5986e602cfab"):CabinPage?NLWText.Get("nlw.ui.403c7f7fdbe2").Replace("{Previous}",NLWKeys.Display(NLWKeys.Previous)).Replace("{Next}",NLWKeys.Display(NLWKeys.Next)):Section==15?NLWText.Get("nlw.ui.35e97ed725c4").Replace("{Forward}",NLWKeys.Display(NLWKeys.Forward)).Replace("{Reverse}",NLWKeys.Display(NLWKeys.Reverse)).Replace("{Left}",NLWKeys.Display(NLWKeys.Left)).Replace("{Right}",NLWKeys.Display(NLWKeys.Right)):Section==13?NLWText.Get("nlw.ui.b1737129a198").Replace("{Previous}",NLWKeys.Display(NLWKeys.Previous)).Replace("{Next}",NLWKeys.Display(NLWKeys.Next)):(_swapOpen || Section==2 || Section==3 || Section==9)?NLWText.Get("nlw.ui.1ce24e6c9caf"):NLWText.Get("nlw.ui.fad8649ace8a"));
+		Control(bottom,"leave",Lowering?NLWText.Get("nlw.ui.9c018d5e6891"):NLWText.Get("nlw.ui.15e81fcd2551").Replace("{Service}",NLWKeys.Display(NLWKeys.Service)),0,safe);
 		RefreshComparison();
 	}
 
@@ -22559,7 +22590,7 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 		if(_deckFocus && (!CanFocusDeck || !driving))ResetDeckView();
 		if(_deckFocus && Searching)
 		{
-			if(Key("mouse3") || Key("mouse2") || Key("escape") || Input.Down("Menu",false) || Input.Down("Score",false))SetDeckFocus(false);
+			if(NLWKeys.Pressed(NLWKeys.Radial) || Key("mouse2") || Key("escape") || Input.Down("Menu",false) || Input.Down("Score",false))SetDeckFocus(false);
 		}
 		else if(driving)HandleKeys(driver);
 		if(!_display.IsValid())
@@ -22641,8 +22672,8 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
         if(Time.Now<_refresh)return;
         _refresh=Time.Now+0.033f;
         string prompt="";
-        if(driving && _car.TowTarget.IsValid())prompt=_car.Winching?NLWText.Get("nlw.ui.414dd106d314"):NLWText.Get("nlw.ui.aae5f129b1d3");
-        else if(driving && _near.IsValid())prompt=_near.Pump?NLWText.Get("nlw.ui.8b64e300bd6b"):NLWText.Get("nlw.ui.17bda50ff91f");
+        if(driving && _car.TowTarget.IsValid())prompt=_car.Winching?NLWText.Get("nlw.ui.414dd106d314").Replace("{Service}",NLWKeys.Display(NLWKeys.Service)):NLWText.Get("nlw.ui.aae5f129b1d3").Replace("{Service}",NLWKeys.Display(NLWKeys.Service));
+        else if(driving && _near.IsValid())prompt=_near.Pump?NLWText.Get("nlw.ui.8b64e300bd6b").Replace("{Service}",NLWKeys.Display(NLWKeys.Service)):NLWText.Get("nlw.ui.17bda50ff91f").Replace("{Service}",NLWKeys.Display(NLWKeys.Service));
         if(driving && NoticeTime>Time.Now)prompt=LocalNotice;
         _dash.Style.Opacity=_instrumentVisible?1f:0f;
         if(_instrumentVisible)_instruments.Show(_dash,_car,this,_lights,seat,prompt,_instrumentTint,_instrumentEffects);
@@ -23079,7 +23110,7 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
     }
     private void WheelControls(PlayerController rider,bool driving)
     {
-        bool held=Input.Keyboard.Down("mouse3");
+        bool held=NLWKeys.Down(NLWKeys.Radial);
         bool pressed=held && !_wheelHeld;
         bool released=!held && _wheelHeld;
         _wheelHeld=held;
@@ -23100,10 +23131,10 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
         }
         if(!_wheelOpen)
         {
-            if(driving)ReadHorn(rider,!_car.HoverCar && Input.Keyboard.Down("h"));
-            if(!Input.Down("Walk",false))
+            if(driving)ReadHorn(rider,!_car.HoverCar && NLWKeys.Down(NLWKeys.Horn));
+            if(!NLWKeys.Held(NLWKeys.Boost,"Walk"))
                 for(int k=0;k<Math.Min(9,_car.Seats.Count);k++)
-                    if(Key((k+1).ToString()))RideAction(rider,100+k);
+                    if(NLWKeys.Pressed(NLWKeys.Seat1+k))RideAction(rider,100+k);
             return;
         }
         var look=Input.AnalogLook;
@@ -23529,7 +23560,7 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 		if(aiming && !_gunner && _gunBlend<=0f){_gunYaw=WorldRotation.Angles().yaw;_gunPitch=5f;}
 		_gunner=aiming;
 		_gunBlend=turret?_gunBlend.Approach(aiming?1f:0f,Time.Delta*5.5f):0f;
-		if(!shop && !_deckFocus && _deckZoom<=0f && !_wheelOpen && !_gunner && (Input.Keyboard.Pressed("v") || Input.Keyboard.Pressed("b"))) SwitchView();
+		if(!shop && !_deckFocus && _deckZoom<=0f && !_wheelOpen && !_gunner && NLWKeys.ViewPressed()) SwitchView();
 		user.ThirdPerson=shop || !_cockpit || _gunBlend>0f;
 		user.HideBodyInFirstPerson=false;
 		user.ShowArmsInFirstPerson=true;
@@ -25856,6 +25887,7 @@ public sealed class NLWInstruments
         _miles=NLWPreferences.Miles();
         _speed=NLWPreferences.Speed(car.RoadSpeed,_miles);
         var key=$"{_speed}/{_miles}/{car.Gear}/{_rpm:0}/{car.HandbrakeEngaged}/{_blink}/{lamps.Signals}/{lamps.Mode}/{car.EngineHealth:0.000}/{car.FuelFraction:0.000}/{_seat}/{_available}/{service.Bottle}/{service.Spraying}/{service.Charge:0.000}/{prompt}";
+        key+="/"+NLWKeys.Revision();
         if(service.SirenReady)key+="/siren";
         if(!critical && key==_last && _tint==tint && _effects==effects)return;
         var height=service.Bottle?242:212;
@@ -26044,16 +26076,16 @@ public sealed class NLWInstruments
 
         Fill(PanelColor);
         RectFill(ToScreen(0f,188f,Width,24f),2f*s);
-        var view=Input.GetButtonOrigin("View")+NLWText.Get("nlw.ui.430cb00756cc");
+        var view=NLWKeys.Display(NLWKeys.View)+NLWText.Get("nlw.ui.430cb00756cc");
         var siren=_seat==1 && _service.SirenReady;
-        var keys=NLWText.Get("nlw.ui.a98d7241502b")+(_seat==1 && !_car.HoverCar?NLWText.Get("nlw.ui.0260f791d066"):"   ")+view+(siren?NLWText.Get("nlw.ui.dc5056f55114"):"");
+        var keys=NLWKeys.Display(NLWKeys.Radial)+" "+NLWText.Get("nlw.ui.122f71765026")+"   "+(_seat==1 && !_car.HoverCar?NLWKeys.Display(NLWKeys.Horn)+" "+NLWText.Get("nlw.ui.9c6e8a0b8a0f")+"   ":"")+view+(siren?"   "+NLWKeys.Display(NLWKeys.Siren)+" "+NLWText.Get("nlw.ui.ccf3801b4e78"):"");
         Text(_prompt!=""?_prompt:_seat==1 && _service.RadioPrompt!=""?_service.RadioPrompt:keys,ToScreen(6f,190f,Width-12f,20f),siren?12f:14f,_tint,TextFlag.Center);
         if(!_service.Bottle)return;
         var charge=Math.Clamp(_service.Charge,0f,1f);
         var color=_service.Spraying?new Color(0.48f,0.88f,1f):_tint;
         Fill(PanelColor);
         RectFill(ToScreen(0f,218f,Width,24f),2f*s);
-        Text(NLWText.Get("nlw.ui.127449d3c910")+(_seat==1?" [Alt]":""),ToScreen(9f,220f,95f,20f),14f,color,TextFlag.LeftCenter);
+        Text(NLWText.Get("nlw.ui.127449d3c910")+(_seat==1?" ["+NLWKeys.Display(NLWKeys.Boost)+"]":""),ToScreen(9f,220f,95f,20f),14f,color,TextFlag.LeftCenter);
         Text($"{charge*100f:0}%",ToScreen(253f,220f,43f,20f),14f,color,TextFlag.Center);
         Fill(color.WithAlpha(0.2f));
         RectFill(ToScreen(106f,226f,143f,8f),s);
@@ -26265,7 +26297,7 @@ public sealed class NLWInstruments
         RectFill(ToScreen(140f,197f,150f*_car.ShellProgress,6f),s);
         Text($"HP  {_car.Integrity:P0}",ToScreen(3f,220f,89f,20f),15f,_tint,TextFlag.Center);
         Text($"{_car.FuelLiters:0} L",ToScreen(96f,220f,84f,20f),15f,_tint,TextFlag.Center);
-        Text(_car.HoldAssist?NLWText.Get("nlw.ui.5ef29cf92a98"):NLWText.Get("nlw.ui.ab2e943837ad"),ToScreen(181f,220f,112f,20f),15f,_tint,TextFlag.Center);
+        Text(_car.HoldAssist?NLWText.Get("nlw.ui.5ef29cf92a98"):NLWKeys.Views()+NLWText.Get("nlw.ui.430cb00756cc"),ToScreen(181f,220f,112f,20f),15f,_tint,TextFlag.Center);
     }
 
     private void FlightData()
@@ -26308,10 +26340,10 @@ public sealed class NLWInstruments
         var hdg=(int)MathF.Round(360f-_car.WorldRotation.Angles().yaw)%360;
         var status=_car.DisabledInFlight?(climb<-1f?NLWText.Get("nlw.ui.4f0900ba1123"):NLWText.Get("nlw.ui.2954441dc141")):_car.Stall?NLWText.Get("nlw.ui.6cb9e4a388e1"):_car.Braking?NLWText.Get("nlw.ui.5ef29cf92a98"):$"HDG {hdg:000}°";
         if(_car.Retractable && !_car.DisabledInFlight && !_car.Stall)
-            status=_car.GearTravel==0f?NLWText.Get("nlw.ui.9f3f467fc510"):_car.GearTravel==1f?NLWText.Get("nlw.ui.d64f40491bf3"):NLWText.Get("nlw.ui.05809eeafc8b");
+            status=NLWKeys.Display(NLWKeys.Gear)+"  "+NLWText.Get("nlw.ui.254c5b113c50")+(_car.GearTravel==0f?" ↓":_car.GearTravel==1f?" ↑":" …");
         var gun=_car.Reload>.15f?$"{_car.Reload:0.0}":NLWText.Get("nlw.ui.a04b3cc19f24");
         var rocket=_car.SecondaryReload>.14f?$"{_car.SecondaryReload:0.0}":NLWText.Get("nlw.ui.e2a42224ab0d");
-        var weapons=_car.SafeGun?NLWText.Get("nlw.ui.ab27cc452b45"):_car.Hoverbike?NLWText.Get("nlw.ui.5a98c06441e3")+rocket:_car.Armament==0?NLWText.Get("nlw.ui.ab2e943837ad"):NLWText.Get("nlw.ui.7430e08a0c4f")+gun+(_car.Armament==2?NLWText.Get("nlw.ui.48f631d2751a")+rocket:"");
+        var weapons=_car.SafeGun?NLWText.Get("nlw.ui.ab27cc452b45"):_car.Hoverbike?NLWText.Get("nlw.ui.5a98c06441e3")+rocket:_car.Armament==0?NLWKeys.Views()+NLWText.Get("nlw.ui.430cb00756cc"):NLWText.Get("nlw.ui.7430e08a0c4f")+gun+(_car.Armament==2?NLWText.Get("nlw.ui.48f631d2751a")+rocket:"");
         Text(status,ToScreen(5f,220f,101f,20f),15f,emphasis,TextFlag.Center);
         Text(weapons,ToScreen(112f,220f,187f,20f),14f,_tint,TextFlag.Center);
     }
@@ -26320,6 +26352,175 @@ public sealed class NLWInstruments
 
 public enum NLWVehicleKind { Road, Bike, Fire, Plane, Heli, Airship, Pack, Tank, Trailer, Water, Hoverbike, Hovercar, Rocket, Quad }
 public sealed class NLWFlightPanel : Sandbox.UI.Panel {public NLWDrive Vehicle {get;set;}}
+
+public static class NLWKeys
+{
+    private const string FileName="nlw/keymap-v1.json";
+    public const int Count=49;
+    public const int Forward=0;
+    public const int Reverse=1;
+    public const int Left=2;
+    public const int Right=3;
+    public const int Brake=4;
+    public const int Throttle=5;
+    public const int Boost=6;
+    public const int Lower=7;
+    public const int Horn=8;
+    public const int View=9;
+    public const int OtherView=10;
+    public const int Radial=11;
+    public const int Service=12;
+    public const int Lights=13;
+    public const int Lamp=14;
+    public const int SignalLeft=15;
+    public const int SignalRight=16;
+    public const int Hazard=17;
+    public const int Beacon=18;
+    public const int Siren=19;
+    public const int Gear=20;
+    public const int PitchDown=21;
+    public const int PitchUp=22;
+    public const int YawLeft=23;
+    public const int YawRight=24;
+    public const int Radio=25;
+    public const int Station=26;
+    public const int Seat1=27;
+    public const int Seat2=28;
+    public const int Seat3=29;
+    public const int Seat4=30;
+    public const int Seat5=31;
+    public const int Seat6=32;
+    public const int Seat7=33;
+    public const int Seat8=34;
+    public const int Seat9=35;
+    public const int RaiseAll=36;
+    public const int LowerAll=37;
+    public const int Center=38;
+    public const int Front=39;
+    public const int Rear=40;
+    public const int SideLeft=41;
+    public const int SideRight=42;
+    public const int FrontLeft=43;
+    public const int FrontRight=44;
+    public const int RearLeft=45;
+    public const int RearRight=46;
+    public const int Previous=47;
+    public const int Next=48;
+    private static readonly string[] Defaults=new string[]{"W","S","A","D","SPACE","SHIFT","ALT","CTRL","H","B","V","MOUSE3","R","F","L","I","P","O","J","K","G","UPARROW","DOWNARROW","LEFTARROW","RIGHTARROW","M","N","1","2","3","4","5","6","7","8","9","KP_PLUS","KP_MINUS","KP_5","KP_8","KP_2","KP_4","KP_6","KP_7","KP_9","KP_1","KP_3","Z","X"};
+    private static string[] AllowedKeys() => new string[]{"1","2","3","4","5","6","7","8","9","0","-","=","W","R","T","Y","I","O","P","[","]","\\","CAPSLOCK","A","S","D","F","G","H","J","K","L","SEMICOLON","'","SHIFT","Z","X","V","B","N","M",",",".","/","RSHIFT","CTRL","ALT","SPACE","RALT","RCTRL","INS","HOME","PGUP","DEL","END","PGDN","UPARROW","LEFTARROW","DOWNARROW","RIGHTARROW","MOUSE3","KP_DIVIDE","KP_MULTIPLY","KP_MINUS","KP_7","KP_8","KP_9","KP_PLUS","KP_4","KP_5","KP_6","KP_1","KP_2","KP_3","KP_ENTER","KP_0","KP_DEL"};
+    public static string Caption(string code)
+    {
+        if(code=="CAPSLOCK")return "Caps";
+        if(code=="SHIFT")return "Shift";
+        if(code=="CTRL")return "Ctrl";
+        if(code=="ALT")return "Alt";
+        if(code=="SPACE")return "Space";
+        if(code=="INS")return "Ins";
+        if(code=="DEL")return "Del";
+        if(code=="HOME")return "Home";
+        if(code=="END")return "End";
+        if(code=="PGUP")return "PgUp";
+        if(code=="PGDN")return "PgDn";
+        if(code=="UPARROW")return "↑";
+        if(code=="DOWNARROW")return "↓";
+        if(code=="LEFTARROW")return "←";
+        if(code=="RIGHTARROW")return "→";
+        if(code=="RSHIFT")return "R Shift";
+        if(code=="RALT")return "R Alt";
+        if(code=="RCTRL")return "R Ctrl";
+        if(code=="SEMICOLON")return ";";
+        if(code=="KP_DIVIDE")return "Num /";
+        if(code=="KP_MULTIPLY")return "Num *";
+        if(code=="KP_MINUS")return "Num −";
+        if(code=="KP_PLUS")return "Num +";
+        if(code=="KP_ENTER")return "Num Ent";
+        if(code=="KP_DEL")return "Num .";
+        if(code=="MOUSE3")return "M3";
+        return code.Replace("KP_","Num ");
+    }
+    private static readonly string[] Current=new string[Defaults.Length];
+    private static readonly int[] Version=new int[1];
+    public static int Revision() => Version[0];
+    public static string DefaultKey(int id) => Defaults[id];
+
+    private static bool Valid(string[] keys)
+    {
+        if(keys==null || keys.Length!=Count)return false;
+        var allowed=AllowedKeys();
+        for(int i=0;i<keys.Length;i++)
+        {
+            if(!allowed.Contains(keys[i]))return false;
+            for(int j=0;j<i;j++)if(keys[i]==keys[j])return false;
+        }
+        return true;
+    }
+
+    private static void Load()
+    {
+        for(int i=0;i<Count;i++)Current[i]=Defaults[i];
+        try
+        {
+            if(!FileSystem.Data.FileExists(FileName))return;
+            var saved=FileSystem.Data.ReadJson<string[]>(FileName);
+            if(Valid(saved))
+            {
+                for(int i=0;i<Count;i++)Current[i]=saved[i];
+                return;
+            }
+        }
+        catch(Exception) { }
+        Log.Warning("Northline • Could not read the keymap. Using defaults.");
+    }
+
+    public static string Key(int id)
+    {
+        if(Current[0]==null)Load();
+        return Current[id];
+    }
+    public static bool Changed(int id) => Key(id)!=Defaults[id];
+    public static string Display(int id) => Caption(Key(id));
+    public static int Find(string key)
+    {
+        if(Current[0]==null)Load();
+        for(int i=0;i<Count;i++)if(Current[i]==key)return i;
+        return -1;
+    }
+
+    private static bool Save(string[] next)
+    {
+        if(!Valid(next))return false;
+        try
+        {
+            FileSystem.Data.CreateDirectory("nlw");
+            FileSystem.Data.WriteJson(FileName,next);
+        }
+        catch(Exception)
+        {
+            Log.Warning("Northline • Could not save the keymap.");
+            return false;
+        }
+        for(int i=0;i<Count;i++)Current[i]=next[i];
+        Version[0]++;
+        return true;
+    }
+    public static bool Assign(int id,string key,int expectedOwner)
+    {
+        if(id<0 || id>=Count || Find(key)!=expectedOwner)return false;
+        if(Key(id)==key)return true;
+        var next=new string[Count];
+        for(int i=0;i<Count;i++)next[i]=Current[i];
+        if(expectedOwner>=0)next[expectedOwner]=Current[id];
+        next[id]=key;
+        return Save(next);
+    }
+    public static bool Reset() => Save(Defaults);
+    public static bool Down(int id) => Input.Keyboard.Down(Key(id));
+    public static bool Pressed(int id) => Input.Keyboard.Pressed(Key(id));
+    public static bool Held(int id,string nativeAction) =>
+        (Input.UsingController || !Changed(id)) ? Input.Down(nativeAction,false) : Down(id);
+    public static bool ViewPressed() => Pressed(View) || Pressed(OtherView);
+    public static string Views() => Display(View)+" / "+Display(OtherView);
+}
 
 public sealed class NLWMaterialCache : Component
 {

@@ -118,8 +118,9 @@ public sealed class NLWVehiclePage : Sandbox.BaseSpawnMenu
         AddOption( "waves", NLWText.Get("nlw.ui.96ef91a8f312"), BuildGroup22 );
         AddOption( "rv_hookup", NLWText.Get("nlw.ui.0ed9082ecb17"), BuildGroup23 );
         AddOption( "air", NLWText.Get("nlw.ui.5e9b935349ec"), BuildGroup24 );
-        AddOption( "settings", NLWText.Get("nlw.ui.985b5e0f2ccf"), BuildGroup25 );
-        AddOption( "videocam", NLWText.Get("nlw.ui.6ead404d34b4"), BuildGroup26 );
+        AddOption( "keyboard", "Keymap", BuildGroup25 );
+        AddOption( "settings", NLWText.Get("nlw.ui.985b5e0f2ccf"), BuildGroup26 );
+        AddOption( "videocam", NLWText.Get("nlw.ui.6ead404d34b4"), BuildGroup27 );
     }
 
     private bool FilterGroup0( ScriptedEntity e ) => e.Category != "Vehicle/Northline Workshop/Service";
@@ -153,8 +154,9 @@ public sealed class NLWVehiclePage : Sandbox.BaseSpawnMenu
     private Panel BuildGroup23() => new Sandbox.EntityListLocal { Category = "Vehicle/Northline Workshop/Trailers" };
     private bool FilterGroup24( ScriptedEntity e ) => e.Category == "Vehicle/Northline Workshop/Air" || e.ResourcePath == "registrations/nlw/nlw_deluxo.sent" || e.ResourcePath == "registrations/nlw/nlw_deluxo_time.sent";
     private Panel BuildGroup24() => new Sandbox.EntityListLocal { Category = "Vehicle/Northline Workshop", Where = FilterGroup24 };
-    private Panel BuildGroup25() => Options( false );
-    private Panel BuildGroup26() => Options( true );
+    private Panel BuildGroup25() => new NLWKeymap();
+    private Panel BuildGroup26() => Options( false );
+    private Panel BuildGroup27() => Options( true );
     private static bool ServiceVehicle( string path )
     {
         return path == "registrations/nlw/bravado_buffalo_sx.sent" ||
@@ -389,6 +391,378 @@ public sealed class NLWAudioSettings
     public int Signals { get => (int)NLWPreferences.Read( 26 ); set => NLWPreferences.Set( 26, value ); }
     [Property, Title( "#nlw.ui.25dc2971dd07" ), Range( 0, 150 ), Step( 5 ), Order( 10 )]
     public int Impact { get => (int)NLWPreferences.Read( 27 ); set => NLWPreferences.Set( 27, value ); }
+}
+
+public sealed class NLWKeyButton : Panel
+{
+    public NLWKeymap Page;
+    public string Code;
+    public int ActionId;
+    public Label Badge;
+    protected override void OnClick(MousePanelEvent e)
+    {
+        e.StopPropagation();
+        if(e.MouseButton==MouseButtons.Left)Page.Choose(this);
+    }
+}
+
+public sealed class NLWKeymap : Panel
+{
+    private Panel _list;
+    private Panel _items;
+    private Label _title;
+    private Label _detail;
+    private Label _feedback;
+    private Label _acceptText;
+    private Panel _accept;
+    private Panel _cancel;
+    private Panel _restore;
+    private Panel _reset;
+    private NLWKeyButton[] _rows;
+    private string[] _titles;
+    private List<NLWKeyButton> _caps;
+    private int _selected=-1;
+    private int _swap=-1;
+    private bool _resetting;
+    private int _revision;
+    private float _width;
+    private bool _positioned;
+
+    private Panel Block(Panel parent,string css)
+    {
+        var p=parent.AddChild<Panel>();
+        p.AddClass(css);
+        return p;
+    }
+    private Label TextLine(Panel parent,string css,string value)
+    {
+        var label=parent.AddChild<Label>();
+        label.AddClass(css);
+        label.Text=value;
+        return label;
+    }
+    private NLWKeyButton Button(Panel parent,string css,int id,string code)
+    {
+        var button=parent.AddChild<NLWKeyButton>();
+        button.AddClass(css);
+        button.Page=this;
+        button.ActionId=id;
+        button.Code=code;
+        return button;
+    }
+    private void Heading(string name) => TextLine(_items,"km-group",name);
+    private void ActionRow(int id,string name)
+    {
+        var row=Button(_items,"km-row",id,null);
+        _titles[id]=name;
+        _rows[id]=row;
+        TextLine(row,"km-name",name);
+        row.Badge=TextLine(row,"km-badge","");
+    }
+    private void Cap(Panel part,string code,string text,float x,float y,float width,float height,bool available)
+    {
+        var key=Button(part,"km-cap",available?-1:-2,code);
+        float columns=part.HasClass("km-main")?15f:part.HasClass("km-nav")?3f:4f;
+        key.Style.Left=Length.Percent(100f*x/columns);
+        key.Style.Top=Length.Percent(100f*y/6.25f);
+        key.Style.Width=Length.Percent(100f*width/columns);
+        key.Style.Height=Length.Percent(100f*height/6.25f);
+        key.SetClass("locked",!available);
+        key.SetClass("small",text.Length>2 && width<2f);
+        key.Badge=TextLine(key,"km-face",text);
+        _caps.Add(key);
+    }
+    public NLWKeymap()
+    {
+        AddClass("nlw-keymap");
+        StyleSheet.Load("ui/nlw_keymap.scss");
+        _rows=new NLWKeyButton[NLWKeys.Count];
+        _titles=new string[NLWKeys.Count];
+        _caps=new List<NLWKeyButton>();
+        var header=Block(this,"km-header");
+        TextLine(header,"km-heading","Keymap");
+        TextLine(header,"km-legend",NLWText.Get("nlw.ui.a0769f16635b"));
+        TextLine(header,"km-legend",NLWText.Get("nlw.ui.9cf249e2a881")).AddClass("current");
+        TextLine(header,"km-legend",NLWText.Get("nlw.ui.7ae204baf298")).AddClass("muted");
+
+        var body=Block(this,"km-body");
+        _list=Block(body,"km-list");
+        _items=Block(_list,"km-items");
+        Heading(NLWText.Get("nlw.ui.7ad17a0f2d3b"));
+        ActionRow(NLWKeys.Forward,NLWText.Get("nlw.ui.d7ed7d4e0db9"));
+        ActionRow(NLWKeys.Reverse,NLWText.Get("nlw.ui.46f6129c26cb"));
+        ActionRow(NLWKeys.Left,NLWText.Get("nlw.ui.a0f2c412d4bd"));
+        ActionRow(NLWKeys.Right,NLWText.Get("nlw.ui.e10591bae7d3"));
+        ActionRow(NLWKeys.Brake,NLWText.Get("nlw.ui.0c67e022f834"));
+        ActionRow(NLWKeys.Throttle,NLWText.Get("nlw.ui.adbd514a71b2"));
+        ActionRow(NLWKeys.Boost,NLWText.Get("nlw.ui.f66557c5a670"));
+        ActionRow(NLWKeys.Lower,NLWText.Get("nlw.ui.61ca504282d6"));
+        ActionRow(NLWKeys.Horn,NLWText.Get("nlw.ui.16ab78e90b7d"));
+        ActionRow(NLWKeys.View,NLWText.Get("nlw.ui.3c48e1b456be"));
+        ActionRow(NLWKeys.OtherView,NLWText.Get("nlw.ui.b6c248a813f6"));
+        ActionRow(NLWKeys.Radial,NLWText.Get("nlw.ui.1468132e5fba"));
+        ActionRow(NLWKeys.Service,NLWText.Get("nlw.ui.c0ea3c260ca8"));
+        Heading(NLWText.Get("nlw.ui.3fbfe7dde554"));
+        ActionRow(NLWKeys.Lights,NLWText.Get("nlw.ui.ce7bb9c56423"));
+        ActionRow(NLWKeys.Lamp,NLWText.Get("nlw.ui.1661cd7f2a4f"));
+        ActionRow(NLWKeys.SignalLeft,NLWText.Get("nlw.ui.763be13a93b8"));
+        ActionRow(NLWKeys.SignalRight,NLWText.Get("nlw.ui.b91d0d1c825c"));
+        ActionRow(NLWKeys.Hazard,NLWText.Get("nlw.ui.a3d9e78b3009"));
+        ActionRow(NLWKeys.Beacon,NLWText.Get("nlw.ui.e504566e4aba"));
+        ActionRow(NLWKeys.Siren,NLWText.Get("nlw.ui.ccf3801b4e78"));
+        Heading(NLWText.Get("nlw.ui.eedac80daa57"));
+        ActionRow(NLWKeys.Gear,NLWText.Get("nlw.ui.254c5b113c50"));
+        ActionRow(NLWKeys.PitchDown,NLWText.Get("nlw.ui.33445c80a5f3"));
+        ActionRow(NLWKeys.PitchUp,NLWText.Get("nlw.ui.20dbb73937dd"));
+        ActionRow(NLWKeys.YawLeft,NLWText.Get("nlw.ui.7c4aed725154"));
+        ActionRow(NLWKeys.YawRight,NLWText.Get("nlw.ui.59436cb9d7c4"));
+        Heading(NLWText.Get("nlw.ui.72d77f21317c"));
+        ActionRow(NLWKeys.Radio,NLWText.Get("nlw.ui.8f9ec4549285"));
+        ActionRow(NLWKeys.Station,NLWText.Get("nlw.ui.835b53211580"));
+        Heading(NLWText.Get("nlw.ui.9c7c106bac26"));
+        ActionRow(NLWKeys.Seat1,NLWText.Get("nlw.ui.22a41acac190"));
+        ActionRow(NLWKeys.Seat2,NLWText.Get("nlw.ui.19e7892fecf6"));
+        ActionRow(NLWKeys.Seat3,NLWText.Get("nlw.ui.b69660d9055f"));
+        ActionRow(NLWKeys.Seat4,NLWText.Get("nlw.ui.92c796a2a30c"));
+        ActionRow(NLWKeys.Seat5,NLWText.Get("nlw.ui.85f865360dd4"));
+        ActionRow(NLWKeys.Seat6,NLWText.Get("nlw.ui.990289f7f3db"));
+        ActionRow(NLWKeys.Seat7,NLWText.Get("nlw.ui.2a2cde1406e1"));
+        ActionRow(NLWKeys.Seat8,NLWText.Get("nlw.ui.141fa09646ca"));
+        ActionRow(NLWKeys.Seat9,NLWText.Get("nlw.ui.47760218225f"));
+        Heading(NLWText.Get("nlw.ui.c3ad92311975"));
+        ActionRow(NLWKeys.RaiseAll,NLWText.Get("nlw.ui.7b8816bcd248"));
+        ActionRow(NLWKeys.LowerAll,NLWText.Get("nlw.ui.0f4afb94882f"));
+        ActionRow(NLWKeys.Center,NLWText.Get("nlw.ui.4a9e44597cd4"));
+        ActionRow(NLWKeys.Front,NLWText.Get("nlw.ui.a42329413b41"));
+        ActionRow(NLWKeys.Rear,NLWText.Get("nlw.ui.d39ec51347f0"));
+        ActionRow(NLWKeys.SideLeft,NLWText.Get("nlw.ui.5634fc856d1b"));
+        ActionRow(NLWKeys.SideRight,NLWText.Get("nlw.ui.99dbbb2b43dc"));
+        ActionRow(NLWKeys.FrontLeft,NLWText.Get("nlw.ui.ccfac8375b92"));
+        ActionRow(NLWKeys.FrontRight,NLWText.Get("nlw.ui.f9b789eaf851"));
+        ActionRow(NLWKeys.RearLeft,NLWText.Get("nlw.ui.4e180529ddc3"));
+        ActionRow(NLWKeys.RearRight,NLWText.Get("nlw.ui.b97a1216a244"));
+        Heading(NLWText.Get("nlw.ui.6c50317db885"));
+        ActionRow(NLWKeys.Previous,NLWText.Get("nlw.ui.e4cba18b31ad"));
+        ActionRow(NLWKeys.Next,NLWText.Get("nlw.ui.8301d549b399"));
+        var workspace=Block(body,"km-workspace");
+        var board=Block(workspace,"km-board");
+        var main=Block(board,"km-main");
+        var nav=Block(board,"km-nav");
+        var pad=Block(board,"km-pad");
+        Cap(main,"ESCAPE","Esc",0f,0f,1f,1f,false);
+        Cap(main,"F1","F1",2f,0f,1f,1f,false);
+        Cap(main,"F2","F2",3f,0f,1f,1f,false);
+        Cap(main,"F3","F3",4f,0f,1f,1f,false);
+        Cap(main,"F4","F4",5f,0f,1f,1f,false);
+        Cap(main,"F5","F5",6.5f,0f,1f,1f,false);
+        Cap(main,"F6","F6",7.5f,0f,1f,1f,false);
+        Cap(main,"F7","F7",8.5f,0f,1f,1f,false);
+        Cap(main,"F8","F8",9.5f,0f,1f,1f,false);
+        Cap(main,"F9","F9",11f,0f,1f,1f,false);
+        Cap(main,"F10","F10",12f,0f,1f,1f,false);
+        Cap(main,"F11","F11",13f,0f,1f,1f,false);
+        Cap(main,"F12","F12",14f,0f,1f,1f,false);
+        Cap(main,"~","~",0f,1.25f,1f,1f,false);
+        Cap(main,"1","1",1f,1.25f,1f,1f,true);
+        Cap(main,"2","2",2f,1.25f,1f,1f,true);
+        Cap(main,"3","3",3f,1.25f,1f,1f,true);
+        Cap(main,"4","4",4f,1.25f,1f,1f,true);
+        Cap(main,"5","5",5f,1.25f,1f,1f,true);
+        Cap(main,"6","6",6f,1.25f,1f,1f,true);
+        Cap(main,"7","7",7f,1.25f,1f,1f,true);
+        Cap(main,"8","8",8f,1.25f,1f,1f,true);
+        Cap(main,"9","9",9f,1.25f,1f,1f,true);
+        Cap(main,"0","0",10f,1.25f,1f,1f,true);
+        Cap(main,"-","-",11f,1.25f,1f,1f,true);
+        Cap(main,"=","=",12f,1.25f,1f,1f,true);
+        Cap(main,"BACKSPACE","Back",13f,1.25f,2f,1f,false);
+        Cap(main,"TAB","Tab",0f,2.25f,1.5f,1f,false);
+        Cap(main,"Q","Q",1.5f,2.25f,1f,1f,false);
+        Cap(main,"W","W",2.5f,2.25f,1f,1f,true);
+        Cap(main,"E","E",3.5f,2.25f,1f,1f,false);
+        Cap(main,"R","R",4.5f,2.25f,1f,1f,true);
+        Cap(main,"T","T",5.5f,2.25f,1f,1f,true);
+        Cap(main,"Y","Y",6.5f,2.25f,1f,1f,true);
+        Cap(main,"U","U",7.5f,2.25f,1f,1f,false);
+        Cap(main,"I","I",8.5f,2.25f,1f,1f,true);
+        Cap(main,"O","O",9.5f,2.25f,1f,1f,true);
+        Cap(main,"P","P",10.5f,2.25f,1f,1f,true);
+        Cap(main,"[","[",11.5f,2.25f,1f,1f,true);
+        Cap(main,"]","]",12.5f,2.25f,1f,1f,true);
+        Cap(main,"\\","\\",13.5f,2.25f,1.5f,1f,true);
+        Cap(main,"CAPSLOCK","Caps",0f,3.25f,1.75f,1f,true);
+        Cap(main,"A","A",1.75f,3.25f,1f,1f,true);
+        Cap(main,"S","S",2.75f,3.25f,1f,1f,true);
+        Cap(main,"D","D",3.75f,3.25f,1f,1f,true);
+        Cap(main,"F","F",4.75f,3.25f,1f,1f,true);
+        Cap(main,"G","G",5.75f,3.25f,1f,1f,true);
+        Cap(main,"H","H",6.75f,3.25f,1f,1f,true);
+        Cap(main,"J","J",7.75f,3.25f,1f,1f,true);
+        Cap(main,"K","K",8.75f,3.25f,1f,1f,true);
+        Cap(main,"L","L",9.75f,3.25f,1f,1f,true);
+        Cap(main,"SEMICOLON",";",10.75f,3.25f,1f,1f,true);
+        Cap(main,"'","'",11.75f,3.25f,1f,1f,true);
+        Cap(main,"ENTER","Enter",12.75f,3.25f,2.25f,1f,false);
+        Cap(main,"SHIFT","Shift",0f,4.25f,2.25f,1f,true);
+        Cap(main,"Z","Z",2.25f,4.25f,1f,1f,true);
+        Cap(main,"X","X",3.25f,4.25f,1f,1f,true);
+        Cap(main,"C","C",4.25f,4.25f,1f,1f,false);
+        Cap(main,"V","V",5.25f,4.25f,1f,1f,true);
+        Cap(main,"B","B",6.25f,4.25f,1f,1f,true);
+        Cap(main,"N","N",7.25f,4.25f,1f,1f,true);
+        Cap(main,"M","M",8.25f,4.25f,1f,1f,true);
+        Cap(main,",",",",9.25f,4.25f,1f,1f,true);
+        Cap(main,".",".",10.25f,4.25f,1f,1f,true);
+        Cap(main,"/","/",11.25f,4.25f,1f,1f,true);
+        Cap(main,"RSHIFT","R Shift",12.25f,4.25f,2.75f,1f,true);
+        Cap(main,"CTRL","Ctrl",0f,5.25f,1.25f,1f,true);
+        Cap(main,"LWIN","Win",1.25f,5.25f,1.25f,1f,false);
+        Cap(main,"ALT","Alt",2.5f,5.25f,1.25f,1f,true);
+        Cap(main,"SPACE","Space",3.75f,5.25f,6.25f,1f,true);
+        Cap(main,"RALT","R Alt",10f,5.25f,1.25f,1f,true);
+        Cap(main,"RWIN","Win",11.25f,5.25f,1.25f,1f,false);
+        Cap(main,"APP","Menu",12.5f,5.25f,1.25f,1f,false);
+        Cap(main,"RCTRL","R Ctrl",13.75f,5.25f,1.25f,1f,true);
+        Cap(nav,"PRINTSCREEN","Prt",0f,0f,1f,1f,false);
+        Cap(nav,"SCROLLLOCK","Scr",1f,0f,1f,1f,false);
+        Cap(nav,"PAUSE","Paus",2f,0f,1f,1f,false);
+        Cap(nav,"INS","Ins",0f,1.25f,1f,1f,true);
+        Cap(nav,"HOME","Home",1f,1.25f,1f,1f,true);
+        Cap(nav,"PGUP","PgUp",2f,1.25f,1f,1f,true);
+        Cap(nav,"DEL","Del",0f,2.25f,1f,1f,true);
+        Cap(nav,"END","End",1f,2.25f,1f,1f,true);
+        Cap(nav,"PGDN","PgDn",2f,2.25f,1f,1f,true);
+        Cap(nav,"UPARROW","↑",1f,4.25f,1f,1f,true);
+        Cap(nav,"LEFTARROW","←",0f,5.25f,1f,1f,true);
+        Cap(nav,"DOWNARROW","↓",1f,5.25f,1f,1f,true);
+        Cap(nav,"RIGHTARROW","→",2f,5.25f,1f,1f,true);
+        Cap(pad,"MOUSE3","M3",0f,0f,2f,1f,true);
+        Cap(pad,"NUMLOCK","Num",0f,1.25f,1f,1f,false);
+        Cap(pad,"KP_DIVIDE","/",1f,1.25f,1f,1f,true);
+        Cap(pad,"KP_MULTIPLY","*",2f,1.25f,1f,1f,true);
+        Cap(pad,"KP_MINUS","−",3f,1.25f,1f,1f,true);
+        Cap(pad,"KP_7","7",0f,2.25f,1f,1f,true);
+        Cap(pad,"KP_8","8",1f,2.25f,1f,1f,true);
+        Cap(pad,"KP_9","9",2f,2.25f,1f,1f,true);
+        Cap(pad,"KP_PLUS","+",3f,2.25f,1f,2f,true);
+        Cap(pad,"KP_4","4",0f,3.25f,1f,1f,true);
+        Cap(pad,"KP_5","5",1f,3.25f,1f,1f,true);
+        Cap(pad,"KP_6","6",2f,3.25f,1f,1f,true);
+        Cap(pad,"KP_1","1",0f,4.25f,1f,1f,true);
+        Cap(pad,"KP_2","2",1f,4.25f,1f,1f,true);
+        Cap(pad,"KP_3","3",2f,4.25f,1f,1f,true);
+        Cap(pad,"KP_ENTER","Ent",3f,4.25f,1f,2f,true);
+        Cap(pad,"KP_0","0",0f,5.25f,2f,1f,true);
+        Cap(pad,"KP_DEL",".",2f,5.25f,1f,1f,true);
+
+        var editor=Block(workspace,"km-editor");
+        _title=TextLine(editor,"km-title","");
+        _detail=TextLine(editor,"km-detail","");
+        _feedback=TextLine(editor,"km-feedback","");
+        var buttons=Block(editor,"km-buttons");
+        _accept=Button(buttons,"km-command",-3,null);
+        _accept.AddClass("primary");
+        _acceptText=TextLine(_accept,"km-caption","");
+        _cancel=Button(buttons,"km-command",-4,null);
+        TextLine(_cancel,"km-caption",NLWText.Get("nlw.ui.8fbe9b75cbdf"));
+        _restore=Button(buttons,"km-command",-5,null);
+        TextLine(_restore,"km-caption",NLWText.Get("nlw.ui.a6965dff7e42"));
+        _reset=Button(buttons,"km-command",-6,null);
+        TextLine(_reset,"km-caption",NLWText.Get("nlw.ui.d449496dd3ee"));
+        Refresh("");
+    }
+    public override void Tick()
+    {
+        base.Tick();
+        if(!IsVisible)return;
+        float width=Box.Rect.Width*ScaleFromScreen;
+        if(width!=_width)
+        {
+            _width=width;
+            SetClass("compact",width<904f);
+            SetClass("narrow",width<590f);
+        }
+        else if(!_positioned && _list.Box.Rect.Height>0f && _list.ScrollSize.y>0f)
+        {
+            _list.ScrollIntoView(_items.Children.First().Box.Rect);
+            _positioned=true;
+        }
+        if(_revision!=NLWKeys.Revision())SelectRow(-1);
+    }
+    private void SelectRow(int id)
+    {
+        _selected=id;
+        _swap=-1;
+        _resetting=false;
+        Refresh("");
+    }
+    public void Choose(NLWKeyButton button)
+    {
+        int id=button.ActionId;
+        if(id>=0){SelectRow(id);return;}
+        if(id==-2){_swap=-1;Refresh(NLWText.Get("nlw.ui.1db39ce84f9f"));return;}
+        if(id==-4){SelectRow(_resetting || _swap>=0?_selected:-1);return;}
+        if(id==-6){_resetting=true;_swap=-1;Refresh("");return;}
+        if(id==-3)
+        {
+            if(_resetting)Finish(NLWKeys.Reset());
+            else if(_swap>=0)Finish(NLWKeys.Assign(_selected,NLWKeys.Key(_swap),_swap));
+            return;
+        }
+        if(_resetting)return;
+        if(_selected<0)
+        {
+            int bound=NLWKeys.Find(button.Code);
+            if(bound<0){Refresh(NLWText.Get("nlw.ui.475c26c6bcfc"));return;}
+            SelectRow(bound);
+            _list.ScrollIntoView(_rows[bound].Box.Rect);
+            return;
+        }
+        var code=id==-5?NLWKeys.DefaultKey(_selected):button.Code;
+        _swap=NLWKeys.Find(code);
+        if(_swap==_selected){SelectRow(_selected);return;}
+        if(_swap>=0){Refresh("");return;}
+        Finish(NLWKeys.Assign(_selected,code,-1));
+    }
+    private void Finish(bool ok)
+    {
+        var success=_resetting?NLWText.Get("nlw.ui.a3b54c4f6c63"):NLWText.Get("nlw.ui.1cbb86c1ed6c");
+        _resetting=false;
+        _swap=-1;
+        Refresh(ok?success:NLWText.Get("nlw.ui.c03d1a0dc867"));
+    }
+    private void Refresh(string message)
+    {
+        _revision=NLWKeys.Revision();
+        bool confirm=_resetting || _swap>=0;
+        bool selected=_selected>=0;
+        for(int i=0;i<NLWKeys.Count;i++)
+        {
+            var row=_rows[i];
+            row.Badge.Text=NLWKeys.Display(i);
+            row.SetClass("selected",i==_selected);
+            row.SetClass("changed",NLWKeys.Changed(i));
+            row.Tooltip=_titles[i]+"   ·   "+row.Badge.Text;
+        }
+        foreach(var cap in _caps)
+        {
+            int id=NLWKeys.Find(cap.Code);
+            cap.SetClass("bound",id>=0);
+            cap.SetClass("selected",selected && id==_selected);
+            cap.SetClass("pending",_swap>=0 && id==_swap);
+            cap.Tooltip=id>=0?_titles[id]:cap.ActionId==-2?NLWText.Get("nlw.ui.1db39ce84f9f"):NLWKeys.Caption(cap.Code);
+        }
+        _title.Text=_resetting?NLWText.Get("nlw.ui.78e41882dc1f"):selected?_titles[_selected]+"   ·   "+NLWKeys.Display(_selected):NLWText.Get("nlw.ui.b19eb1785c37");
+        _detail.Text=_resetting?NLWText.Get("nlw.ui.10e201bd246f"):
+            _swap>=0?_titles[_swap]+"   "+NLWKeys.Display(_swap)+"  →  "+NLWKeys.Display(_selected):
+            selected?NLWText.Get("nlw.ui.5c4b8c9d923f"):NLWText.Get("nlw.ui.7ee2417dcc7a");
+        _feedback.Text=message;
+        _acceptText.Text=_resetting?NLWText.Get("nlw.ui.d449496dd3ee"):NLWText.Get("nlw.ui.77b1366a5cc9");
+        _accept.SetClass("hidden",!confirm);
+        _cancel.SetClass("hidden",!selected && !confirm);
+        _restore.SetClass("hidden",confirm || !selected || !NLWKeys.Changed(_selected));
+        _reset.SetClass("hidden",confirm);
+    }
 }
 
 public sealed class NLWServicePage : Panel

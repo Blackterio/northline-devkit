@@ -6,9 +6,9 @@ Northline adds 170 vehicles, a fuel pump and two service lifts to Sandbox in s&b
 
 ## Source snapshot
 
-**Workshop release 2026-12-23** · Steam manifest `8056294170037366799` · Tested with s&box 26.12.18
+**Workshop release 2026-12-23** · Steam manifest `8210313347038587917` · Tested with s&box 26.12.18
 
-This editable project matches the [Northline Vehicles release on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766). Parked vehicles now spend less time updating damage and exhaust effects. The Sandbox Color tool can tint a body on the vehicle root. A static steering wheel can turn with the driver's hands, and braking works without a separate brake light array. Road vehicles without a service component can use the built-in horn binding. Thanks to [Blackterio](https://github.com/Blackterio) for contributions #1, #2, #3 and #5.
+This editable project matches the [Northline Vehicles release on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766). Players can now remap 49 vehicle controls in **Q → Northline → Keymap**. Parked vehicles spend less time updating damage and exhaust effects. The Sandbox Color tool can tint a body on the vehicle root. A static steering wheel can turn with the driver's hands, and braking works without a separate brake light array. Road vehicles without a service component can use the built-in horn binding. Thanks to [Blackterio](https://github.com/Blackterio) for contributions #1, #2, #3 and #5.
 
 For multiplayer, the host attaches each rider to the seat anchor before handing control to the rider. When updating an older [vehicle project](../docs/Vehicle-Setup.md), keep the root in **Object** mode and set each `SeatPosition` object to **Snapshot**. Test entry, driving and exit with a second player.
 
@@ -45,6 +45,8 @@ To create a separate vehicle, start with the [public examples](https://github.co
 See [LICENSE](LICENSE) and the [vehicle credits](#additional-model-credits) for attribution. Third-party models, textures and audio retain their original terms.
 
 ## Player guide
+
+Open **Q → Northline → Keymap**, select an action and click a key on the diagram. Teal keys have assignments. The selected key lights up in amber. For an occupied key, confirm the swap or pick another key. **Restore key** restores one default and **Reset all** restores the whole layout. Changes are saved locally for each player. Sandbox still handles reserved keys and vehicle entry with **E**. This guide lists the default shortcuts.
 
 [Vehicle controls](#vehicle-controls) · [Military workshop](#military-workshop) · [Driving](#driving) · [Settings](#settings-and-tuning) · [Service](#fuel-and-service) · [Customization](#workshop-customization) · [Steam badges](#steam-badges)
 

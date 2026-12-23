@@ -10,6 +10,8 @@ Open **Q → Northline → All vehicles** and spawn the vehicle in a clear area.
 
 ## Controls
 
+Open **Q → Northline → Keymap** to change a shortcut. Select an action and click a key on the diagram. Teal keys are assigned. The selected key lights up in amber. If another action uses that key, confirm the swap or pick a different key. Use **Restore key** for one action or **Reset all** for the whole layout. Each player’s choices are saved locally. Sandbox handles reserved keys and vehicle entry. The controls below show the defaults.
+
 Press **E** at a door, saddle or hull to enter. **B** or **V** switches cameras. Hold the middle mouse button, point at a radial menu option and release. Right-click to cancel. Available actions depend on the vehicle.
 
 | Vehicle | Controls |

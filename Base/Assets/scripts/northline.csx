@@ -7773,7 +7773,6 @@ public sealed class NLWAudio : Component
 		HornDown=Car.IsValid() && Car.HasDriver && until>Time.Now;
 	}
 
-	// NorthlineService reads the horn key. Vehicles without it read the same key here.
 	private bool _hornHeld;
 	private float _hornRefresh;
 	private float _hornUntil;
@@ -7784,7 +7783,6 @@ public sealed class NLWAudio : Component
 		var seat = Car.LocalSeat;
 		var driving = seat.IsValid() && seat == Car.DriverSeat;
 		var down = driving && !Car.HoverCar && Input.Keyboard.Down( "h" );
-		// repeated while held, so a lost release cannot leave the horn on
 		if ( down == _hornHeld && (!down || Time.Now < _hornRefresh) ) return;
 		_hornHeld = down;
 		_hornRefresh = Time.Now + .16f;
@@ -10226,7 +10224,6 @@ public sealed class NLWDamage : Component
 	{
 		PassToolColor();
 		if(!Chassis.IsValid() || !Drive.IsValid())return;
-		// A still vehicle only changes on refresh frames; a burning wreck animates every frame.
 		if(Drive.QuietFrame && !Drive.TankExploded)return;
 		UpdatePartZones();
 		DrawPanes();
@@ -10237,9 +10234,6 @@ public sealed class NLWDamage : Component
 
 	private Color _toolColor = Color.White;
 
-	// Sandbox's Color tool tints the Prop instead of the renderer when both share a GameObject.
-	// NLWDamage's Prop has no model (it only takes damage), so pass the color on to the body.
-	// Runs on every peer: clients get the host's Prop from the tool's network refresh.
 	private void PassToolColor()
 	{
 		if(!_receiver.IsValid())_receiver=GetComponent<Prop>();
@@ -11604,7 +11598,6 @@ public sealed class NLWExhaust : Component
 	protected override void OnUpdate()
 	{
 		if ( Outlets == null || !Car.IsValid() ) return;
-		// Nothing in the air and nothing to emit: wait for the next refresh frame of a still vehicle.
 		if ( Car.QuietFrame && _puffCount == 0 && _nitroLight < 0.01f && !Car.FuelLeaking && Car.EngineSmokeIntensity <= 0f ) return;
 		var dt = MathF.Min( Time.Delta, 0.1f );
 		UpdateTips();
@@ -13395,7 +13388,6 @@ public sealed class NLWRig : Component
 		_panels = GetComponentsInChildren<NLWPanel>( true ).ToArray();
 	}
 
-	// A vehicle without a skinned mesh still turns its WheelPivot and poses the driver.
 	private void UpdateWithoutSkin()
 	{
 		if ( !Car.RefreshRig ) return;

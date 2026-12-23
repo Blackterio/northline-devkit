@@ -87,6 +87,8 @@ Each panel has a `Sandbox.BoxCollider` with `IsTrigger` enabled and `Static` dis
 
 For the steering wheel, Aster sets `NLWRig.BoneName = steering_wheel` and leaves `WheelPivot` empty. Fit `GripCenter` (`17.5,18.25,11`) and `GripRadius` (`6.86`) to the rim. Align `ColumnAxis` (`0.94275,0,-0.33349`) with the shaft. `WheelLock` (`115`) sets the visual turn of the steering wheel. Move the linked foot targets to the floor rest, brake and accelerator. The stock `LeftFootRest`, `BrakeFoot` and `AcceleratorFoot` positions are `27,24,-8`, `27,18,-8` and `27,11,-8`.
 
+For a static body, leave `NLWRig.Rig` empty and assign the steering wheel object to `WheelPivot`. Put its origin on the steering shaft and set its rest rotation with the wheels straight. The same grip and pedal targets control the driver pose. Check the hands at both steering limits.
+
 For moving needles, align `speedometer` and `tachometer` with the zero marks in the rest pose. Put their pivots on the dial shafts, away from the vehicle origin. Each needle turns around its local +Y axis. `NLWRig.GaugeScale` has six entries. Aster uses `[2624.671916010499, 6000, 125, 250, 125, 250]`.
 
 * The first pair sets full speed in inches per second (dial km/h divided by `0.09144`) and full RPM (zero uses the car's redline).
@@ -123,6 +125,8 @@ Keep the shared sounds while fitting the car. For custom sounds, import your own
 
 When the active idle clip ends in `/idle.vsnd`, the controller also looks in that directory for `mechanism.vsnd`, `intake.vsnd` and `wear.vsnd`. Include these compiled sounds in the package if using this convention. Move the particle effects linked by `NLWExhaust.Outlets` to the tailpipe tips (Aster `-112,±20,-10.4`). Aim them away from the car.
 
+On a road vehicle without `NorthlineService`, assigning `NLWAudio.HornSound` enables the driver's **H** key. Remove any duplicate horn binding from your project. Hovercars reserve that key for their own controls. Test a press, a hold and a release.
+
 ## 7. Fit the fuel system, damage zones and windows
 
 Fuel settings live under `NLWDrive.Handling`. Aster uses `TankCapacity = 65` litres, `IdleLitersPerHour = 2.2` and `FullThrottleLitersPerHour = 52`. The Touring example has a 72 litre tank. Check consumption at idle and under load, then stop at a fuel pump. A tank below 85% integrity needs repair before refueling.
@@ -143,6 +147,8 @@ Every pane uses the same index in six arrays. Measure the closed glass in vehicl
 Aster's `PaneKinds` are `[0, 1, 2, 2, 3, 3]` for the windshield, rear window, two door windows and two fixed quarter windows. With `shaders/nlw_sports_glass.shader`, set U in the first UV channel to `33 + pane index` on every vertex of a pane. Use `33` for the windshield and `35` for the driver glass above. Split shared vertices at pane boundaries. This shader has nine individual window impact slots. Check each pane closed and open, including after repair.
 
 ## 8. Give the car paint, weather and decals
+
+When the body renderer shares the root object with the model-free `Prop` used by `NLWDamage`, the Sandbox Color tool passes the prop tint to that renderer. Test both painting and resetting the tint. Aster keeps the body on a child object.
 
 Use separate material slots for paint, fixed trim, interior, glass, lamps and tires. In a body paint material using `shaders/northline_auto.shader`, supply your own `TextureColor`, `TextureNormal` and `TextureRoughness`. Start with a neutral color on repaintable panels. `FactoryFinish` and `RoadMud` are detail inputs. Set `MetalTrim = 1` for fixed metal using this shader. Give rubber and the dash their own materials so a respray leaves them unchanged. `NLWAppearance.FactoryPaint = 1,1,1,1` selects a random factory color on the host. Pick a non-white color for a fixed finish.
 

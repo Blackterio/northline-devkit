@@ -23484,7 +23484,6 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 	private PlayerController _viewer;
 	private NLWRiderView _riderView;
 	private CameraComponent _rideCamera;
-	private bool _motion=true, _driftView=true, _reverseView=true;
 	private float _normalFov, _range=1f, _yaw, _cabinPitch;
 	private NLWCockpitMotion _headMotion;
 	internal void NotifyCockpitImpact(Vector3 direction,float speed)
@@ -23577,11 +23576,19 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 		user.EyeAngles=new Angles(_cabinPitch,_yaw,0f);
 		cam.WorldPosition=seat.EyePosition.IsValid()?seat.EyePosition.WorldPosition:user.EyePosition;
 		cam.WorldRotation=seat.WorldRotation*user.EyeAngles.ToRotation();
-		
-		
+		bool driver=seat==_car.DriverSeat;
+		bool cabin=driver && !_car.IsBike && !_car.IsQuad;
+		float effects=NLWPreferences.Read(7);
+		if(cabin)
+		{
+			float lens=cam.FovAxis==CameraComponent.Axis.Horizontal?101f:69f;
+			cam.FieldOfView+=Math.Clamp(lens-_normalFov,0f,18f)*MathF.Min(1f,effects);
+		}
 		if(_headMotion==null)_headMotion=new NLWCockpitMotion();
-		_headMotion.Apply(cam,WorldTransform,_car.ForwardSpeed,_car.SteeringAngle,_yaw,NLWPreferences.Read(7),
-            NLWPreferences.Read(8)*(seat==_car.DriverSeat?1f:0.5f),Time.Delta);
+		var body=_car.Body;
+		_headMotion.Apply(cam,WorldTransform,body.IsValid()?body.Velocity:WorldRotation.Forward*_car.ForwardSpeed,
+			_car.IsProxy || !body.IsValid(),_car.SteeringAngle,_yaw,_cabinPitch,cabin,effects,
+			NLWPreferences.Read(8)*(driver?1f:0.5f),Time.Delta);
 	}
 	private float _composedAt=-10f;
     private Vector3 _composedPosition;
@@ -23655,6 +23662,7 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
         cam.FieldOfView=_normalFov+_boostFov;
         cam.ZNear=_normalNear;
         if(shop || _cockpit) ResetFollow();
+		if(shop || _gunBlend>=1f)_headMotion=null;
 		if(!shop)
 		{
 			if(_gunBlend<1f)
@@ -23767,18 +23775,10 @@ public sealed class NorthlineShopSurface : Panel
 
 internal sealed class NLWCockpitMotion
 {
-	private Transform _previous;
-	private Vector3 _velocity;
-	private Vector3 _acceleration;
-	private Vector3 _offset;
-	private Vector3 _impact;
-	private float _impactAge;
-	private float _lookAhead;
-	private float _pitch;
-	private float _roll;
 	private bool _tracking;
-
-	internal void Reset() => _tracking = false;
+	private Transform _previous;
+	private Vector3 _velocity, _load, _offset, _up, _impact;
+	private float _impactAge, _gaze, _gazeRate, _pitch, _roll, _speedFov;
 
 	internal void Impact( Vector3 localDirection, float speed )
 	{
@@ -23788,58 +23788,85 @@ internal sealed class NLWCockpitMotion
 		_impactAge = 0f;
 	}
 
-	internal void Apply( CameraComponent view, Transform car, float forwardSpeed, float steering, float manualYaw,
-		float effects, float lookAhead, float dt )
+	internal void Apply( CameraComponent view, Transform car, Vector3 bodyVelocity, bool proxy, float steering,
+		float manualYaw, float manualPitch, bool cabin, float effects, float lookAhead, float dt )
 	{
 		var scale = MathF.Max( MathF.Abs( car.Scale.z ), 0.001f );
 		var travel = car.Position - _previous.Position;
-		if ( !_tracking || dt > 0.15f || travel.Length > (28f + 6000f * dt) * scale )
+		var rotation = car.Rotation;
+		var local = rotation.Inverse;
+		var reset = !_tracking || dt > 0.15f || travel.Length > (28f + 6000f * dt) * scale ||
+			rotation.Forward.Dot( _previous.Rotation.Forward ) < 0.5f || car.Scale.z != _previous.Scale.z;
+		if ( reset )
 		{
 			_tracking = true;
-			_previous = car;
-			_velocity = car.Rotation.Forward * forwardSpeed;
-			_acceleration = _offset = _impact = Vector3.Zero;
-			_lookAhead = _pitch = _roll = _impactAge = 0f;
-			return;
+			_velocity = bodyVelocity;
+			_up = rotation.Up;
+			_load = _offset = _impact = Vector3.Zero;
+			_gaze = _gazeRate = _pitch = _roll = _speedFov = _impactAge = 0f;
 		}
-		if ( dt <= 0f ) return;
+		else if ( dt > 0f )
+		{
+			var measured = proxy ? travel / dt : bodyVelocity;
+			var velocity = _velocity.LerpTo( measured, Blend( proxy ? 14f : 24f, dt ) );
+			var acceleration = local * ((velocity - _velocity) / (dt * scale));
+			_velocity = velocity;
+			_load = _load.LerpTo( acceleration.ClampLength( 1400f ), Blend( 14f, dt ) );
+			var speed = local * (velocity / scale);
+			var turn = _previous.Rotation.Inverse * rotation.Forward;
+			var yawRate = MathF.Atan2( turn.y, turn.x ).RadianToDegree() / dt;
 
-		var velocity = _velocity.LerpTo( travel / dt, Blend( 16f, dt ) );
-		var acceleration = car.Rotation.Inverse * ((velocity - _velocity) / (dt * scale));
-		var localVelocity = car.Rotation.Inverse * (velocity / scale);
-		var heading = car.Rotation.Angles().yaw;
-		var yawRate = DeltaAngle( _previous.Rotation.Angles().yaw, heading ) / dt;
-		_velocity = velocity;
+			var moving = Fade( speed.x, 90f, 330f );
+			var slip = MathF.Atan2( speed.y, MathF.Max( 80f, speed.x ) ).RadianToDegree();
+			var corner = Math.Clamp( steering * 0.16f + yawRate * 0.06f, -5f, 5f );
+			var drift = Math.Clamp( slip * 0.85f, -27f, 27f );
+			var target = MathX.Lerp( corner, drift, Fade( MathF.Abs( slip ), 3f, 13f ) );
+			FollowPath( target * moving, dt );
+
+			_up = _up.LerpTo( rotation.Up, Blend( 8f, dt ) );
+			var level = local * _up;
+			var settle = Blend( 11f, dt );
+			_offset = _offset.LerpTo( new Vector3(
+				Math.Clamp( -_load.x * 0.0032f, -0.85f, 1.6f ),
+				Math.Clamp( -_load.y * 0.0024f, -1.2f, 1.2f ),
+				Math.Clamp( -_load.z * 0.0018f, -1.1f, 1.1f ) ), settle );
+			var pitch = -_load.x * 0.0042f + level.x * 24f;
+			var roll = _load.y * 0.005f + yawRate * moving * 0.035f - level.y * 22f;
+			_pitch = _pitch.LerpTo( Math.Clamp( pitch, -2f, 2.8f ), settle );
+			_roll = _roll.LerpTo( Math.Clamp( roll, -4.5f, 4.5f ), settle );
+			_speedFov = _speedFov.LerpTo( 5f * Fade( speed.x, 220f, 1550f ), Blend( 4f, dt ) );
+			_impactAge += dt;
+		}
 		_previous = car;
-		_acceleration = _acceleration.LerpTo( acceleration.ClampLength( 1700f ), Blend( 12f, dt ) );
 
-		var slip = MathF.Atan2( localVelocity.y, MathF.Max( 80f, localVelocity.x ) ).RadianToDegree();
-		var slipWeight = Range( MathF.Abs( slip ), 8f, 36f );
-		var corner = Math.Clamp( steering * 0.38f + yawRate * 0.11f, -15f, 15f );
-		var drift = Math.Clamp( slip * 0.55f, -24f, 24f );
-		var lookingAround = 1f - Range( MathF.Abs( manualYaw ), 10f, 48f );
-		var targetYaw = MathX.Lerp( corner, drift, slipWeight ) * Range( localVelocity.x, 90f, 340f ) * lookingAround * lookAhead;
-		_lookAhead = _lookAhead.LerpTo( targetYaw, Blend( 6f, dt ) );
-
-		var smoothing = Blend( 9f, dt );
-		_offset = _offset.LerpTo( new Vector3(
-			Math.Clamp( -_acceleration.x * 0.0030f, 0f, 2.1f ),
-			Math.Clamp( -_acceleration.y * 0.0026f, -1.6f, 1.6f ),
-			Math.Clamp( -_acceleration.z * 0.0021f, -1.45f, 1.45f ) ), smoothing );
-		_pitch = _pitch.LerpTo( Math.Clamp( -_acceleration.x * 0.0045f, 0f, 3.2f ), smoothing );
-		_roll = _roll.LerpTo( Math.Clamp( _acceleration.y * 0.006f, -5f, 5f ), smoothing );
-
-		_impactAge += dt;
+		var forward = (1f - Fade( MathF.Abs( manualYaw ), 8f, 46f )) *
+			(1f - Fade( MathF.Abs( manualPitch ), 8f, 36f ));
+		var framing = cabin ? MathF.Min( effects, 1f ) : 0f;
 		var kick = _impact * (MathF.Sin( 28f * _impactAge ) * MathF.Exp( -8f * _impactAge ));
-		view.WorldPosition += car.Rotation * ((_offset - kick * 5.2f) * (effects * scale));
-		var tilt = Rotation.From( (_pitch - kick.x * 7f + kick.z * 4f) * effects,
-			_lookAhead - kick.y * (3f * effects), (_roll + kick.y * 8f) * effects );
-		view.WorldRotation = car.Rotation * tilt * car.Rotation.Inverse * view.WorldRotation;
+		var shift = (_offset - kick * 4f) * effects;
+		view.WorldPosition += rotation * (shift.ClampLength( 3.2f ) * scale);
+		var tilt = Rotation.From( 8.5f * framing * forward + (_pitch - kick.x * 6f + kick.z * 3f) * effects,
+			_gaze * lookAhead * forward - kick.y * (3f * effects), (_roll + kick.y * 7f) * effects );
+		view.WorldRotation = rotation * tilt * local * view.WorldRotation;
+		if ( framing > 0f ) view.FieldOfView = MathF.Min( 125f, view.FieldOfView + _speedFov * framing );
+	}
+
+	private void FollowPath( float target, float dt )
+	{
+		const float rate = 7.8f;
+		var gap = _gaze - target;
+		var slope = _gazeRate + rate * gap;
+		var decay = MathF.Exp( -rate * dt );
+		_gaze = target + (gap + slope * dt) * decay;
+		_gazeRate = (_gazeRate - rate * slope * dt) * decay;
 	}
 
 	private static float Blend( float rate, float dt ) => 1f - MathF.Exp( -rate * dt );
-	private static float Range( float value, float start, float end ) => Math.Clamp( (value - start) / (end - start), 0f, 1f );
-	private static float DeltaAngle( float from, float to ) => ((to - from) % 360f + 540f) % 360f - 180f;
+	private static float Fade( float value, float start, float end )
+	{
+		var t = Math.Clamp( (value - start) / (end - start), 0f, 1f );
+		return t * t * (3f - 2f * t);
+	}
 }
 
 internal enum NLWTireSurface

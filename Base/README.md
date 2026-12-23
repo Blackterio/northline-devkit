@@ -6,9 +6,11 @@ Northline adds 170 vehicles, a fuel pump and two service lifts to Sandbox in s&b
 
 ## Source snapshot
 
-**Workshop release 2026-12-23** · Steam manifest `318509920793204498` · Tested with s&box 26.12.18
+**Workshop release 2026-12-23** · Steam manifest `3473397784279999613` · Tested with s&box 26.12.18
 
-This editable project matches the [Northline Vehicles release on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766). Players can now remap 49 vehicle controls in **Q → Northline → Keymap**. Parked vehicles spend less time updating damage and exhaust effects. The Sandbox Color tool can tint a body on the vehicle root. A static steering wheel can turn with the driver's hands, and braking works without a separate brake light array. Road vehicles without a service component can use the built-in horn binding. Thanks to [Blackterio](https://github.com/Blackterio) for contributions #1, #2, #3 and #5.
+This editable project matches the [Northline Vehicles release on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766). The [first-person camera](../docs/Players.md#settings-and-service) follows the direction of travel during slides, eases back under acceleration and leans forward under braking. Existing vehicles pick up the changes without prefab edits.
+
+Players can remap 49 vehicle controls in **Q → Northline → Keymap**. Parked vehicles spend less time updating damage and exhaust effects. The Sandbox Color tool can tint a body on the vehicle root. A static steering wheel can turn with the driver's hands, and braking works without a separate brake light array. Road vehicles without a service component can use the built-in horn binding. Thanks to [Blackterio](https://github.com/Blackterio) for contributions #1, #2, #3 and #5.
 
 Vehicle authors can use [host controls and change notifications](../docs/NLWDrive.md#vehicle-controls-from-another-add-on) and configure [up to 64 breakable glass panes](../docs/Vehicle-Setup.md#7-fit-the-fuel-system-damage-zones-and-windows) per vehicle. Thanks to [Blackterio](https://github.com/Blackterio) for contributions #4 and #6.
 
@@ -120,6 +122,8 @@ Tap **E** by a door to enter. Hold **E** to open or close it. Drive with **WASD*
 - With hydraulics installed, **Num +/−** raises or lowers the vehicle. **Num 5** resets the suspension. **Num 8/2** controls the front and rear axles. **Num 4/6** controls the left and right sides. The corner keys move individual wheels.
 
 Hold the **middle mouse button**, point at a sector and release. Left-click a submenu action or right-click to close. The driver can control ignition, headlights, indicators, horn, seats and cameras. Neon, hydraulics and the receiver appear after installation. Extra lamps and beacons depend on the parts fitted under **Body**. On equipped vehicles, open **Emergency signals** to switch on the beacons, choose a long or short siren tone or mute it. Passengers can select a seat and a camera.
+
+In the driver's seat, the camera eases back under acceleration and leans forward under braking. The view widens at speed. During a slide, your gaze follows the direction of travel even as you countersteer. Automatic steering of the view fades as you look around with the mouse. Under **Q → Northline → Settings → Chase camera**, adjust **Cockpit inertia and impacts** and **Cockpit turn and drift look ahead** separately. Set both to zero to disable these effects.
 
 Rotate the chase camera through 360° with the mouse. It holds its angle while parked and eases back behind the vehicle after a delay when moving. At speed the camera lowers, widens its field of view and looks into corners. During a slide it follows the direction of travel and moves slightly farther back. Adjust the strength under **Chase camera → Dynamic effects**.
 

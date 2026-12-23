@@ -113,6 +113,8 @@ Aster uses `Seat 3 entry` and `Seat 4 entry` as separate `NLWPanel` triggers (ki
 
 Switch cameras with **V** or **B**. For the chase view tune `NLWCamera.Distance` (`211.6048`), `Height` (`63.5137`), `LookHeight` (`17.0562`) and `LookAhead` (`48`) before adjusting `FollowRate` (`3.6`). Inspect a steep rise, reverse and tight turns. Check the first-person view separately for every seat. The live rear-view mirror is specific to the Aster model. Give your own mirror a suitable static material.
 
+To check the driver's `EyePosition`, set both [cockpit effects](Players.md#settings-and-service) to zero. Confirm the road is visible from the seat, then restore both settings. Accelerate, brake and slide in both directions. Check that the camera stays clear of the seat and windshield and that you can see the instruments when the view widens. The shared controller handles these movements without any extra prefab fields.
+
 ## 6. Align lamps, sounds and exhaust
 
 Move the `NLWLamps.LowBeams` and `HighBeams` spotlights to the headlights (Aster `107,±29,2.75`). Aim the low beams slightly downward. Aster's `LowBeamRange` and `LowBeamCone` are `1780` and `35`. The high beam values are `3240` and `27`. Align the `HeadlightGlows` sprites and all point light references in `FrontLamps`, `TailLamps`, `BrakeLamps`, `ReverseLamps`, `LeftSignals` and `RightSignals`. Aster has `SeparateStop` enabled.

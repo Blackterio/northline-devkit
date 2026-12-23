@@ -127,6 +127,8 @@ float4 NLWSlot6 < Attribute( "NLWSlot6" ); Default4( 0, 0, 0, 0 ); >;
 float4 NLWSlot7 < Attribute( "NLWSlot7" ); Default4( 0, 0, 0, 0 ); >;
 float4 NLWSlot8 < Attribute( "NLWSlot8" ); Default4( 0, 0, 0, 0 ); >;
 float NLWVisor < Attribute( "NLWVisor" ); Default( 0 ); >;
+// Armored panes with a slot set on this renderer. NLWExtraPanes is bound when it is above nine.
+float NLWArmorPanes < Attribute( "NLWArmorPanes" ); Default( 0 ); >;
 float4 WindowImpact0 < Attribute( "WindowImpact0" ); Default4( 0, 0, 0, 0 ); >;
 float4 WindowImpact1 < Attribute( "WindowImpact1" ); Default4( 0, 0, 0, 0 ); >;
 float4 WindowImpact2 < Attribute( "WindowImpact2" ); Default4( 0, 0, 0, 0 ); >;
@@ -136,10 +138,16 @@ float4 WindowImpact5 < Attribute( "WindowImpact5" ); Default4( 0, 0, 0, 0 ); >;
 float4 WindowImpact6 < Attribute( "WindowImpact6" ); Default4( 0, 0, 0, 0 ); >;
 float4 WindowImpact7 < Attribute( "WindowImpact7" ); Default4( 0, 0, 0, 0 ); >;
 float4 WindowImpact8 < Attribute( "WindowImpact8" ); Default4( 0, 0, 0, 0 ); >;
+// Windows ten and up: 55 impacts followed by 55 armor slots.
+StructuredBuffer<float4> NLWExtraPanes < Attribute( "NLWExtraPanes" ); >;
+// Ids 10-13 are the lamp covers, so the tenth window onwards starts at id 14.
+int PaneSlot( int pane ) { return pane <= 9 ? pane - 1 : ( pane >= 14 ? pane - 5 : -1 ); }
 float4 PaneImpact( int pane )
 {
     if ( WholePaneImpact.w > 0.5 ) return WholePaneImpact;
-    if ( pane < 1 || pane > WindowDamageCount ) return float4(0,0,0,0);
+    int index = PaneSlot( pane );
+    if ( index < 0 || index >= WindowDamageCount ) return float4(0,0,0,0);
+    if ( index >= 9 ) return NLWExtraPanes[index - 9];
     if ( pane <= 4 )
         return pane <= 2 ? (pane == 1 ? WindowImpact0 : WindowImpact1) : (pane == 3 ? WindowImpact2 : WindowImpact3);
     if ( pane == 9 ) return WindowImpact8;
@@ -436,10 +444,12 @@ float3 WindowMud( float3 p, bool sidePane )
 	}
 	// The glass shader already knows each pane ID. Project onto its rest pose so
 // the port sticks to hinged windows, across both skins and all detail levels.
-    [branch] if ( NLWVisor > 0.5 && pane >= 1 && pane <= 9 )
+    int armored = PaneSlot( pane );
+    [branch] if ( NLWVisor > 0.5 && armored >= 0 && ( armored < 9 || armored < NLWArmorPanes ) )
     {
         float4 slot = pane <= 4 ? (pane <= 2 ? (pane == 1 ? NLWSlot0 : NLWSlot1) : (pane == 3 ? NLWSlot2 : NLWSlot3))
             : (pane <= 6 ? (pane == 5 ? NLWSlot4 : NLWSlot5) : (pane == 7 ? NLWSlot6 : (pane == 8 ? NLWSlot7 : NLWSlot8)));
+        [branch] if ( armored >= 9 ) slot = NLWExtraPanes[55 + armored - 9];
         bool flank = slot.z < 0;
         float2 p = float2( flank ? i.GlassMudPosition.x : i.GlassMudPosition.y, i.GlassMudPosition.z ) - slot.xy;
         float width = abs(slot.z);

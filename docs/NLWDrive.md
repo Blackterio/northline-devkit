@@ -121,6 +121,31 @@ protected override void OnDestroy()
 
 A failing handler logs a warning. The other subscribers still receive the update.
 
+## Your own list in the Northline tab
+
+An add-on can add its own list to the sidebar of the Northline tab, after the stock categories. It shows the installed vehicles in the Northline categories that your filter accepts. Your vehicles keep their `Category` and also stay in the stock lists. A filter that throws leaves its list empty and logs one warning.
+
+```csharp
+public sealed class StudioVehicleLists : GameObjectSystem
+{
+    public StudioVehicleLists(Scene scene) : base(scene)
+    {
+        try { AddLists(); }
+        catch (Exception) { Log.Info("This Northline release has no custom lists."); }
+    }
+
+    private void AddLists()
+    {
+        NLWMenu.AddList("studio.trucks", "Studio: Trucks",
+            e => e.ResourcePath.StartsWith("vehicles/studio/"), "local_shipping");
+    }
+}
+```
+
+A release without `NLWMenu` fails when the call runs, not when the script loads. Keep the calls in a method of their own and catch the error, as above, so your add-on keeps working there.
+
+The first argument identifies the list, so use a prefix of your own. Adding the same id again replaces that list in place. The icon is a Material icon name. An optional `Texture` after it shows an image instead. Pass the filter as a lambda: the script compiler does not accept a `static` method there.
+
 ## Troubleshooting
 
 - **No card in Q.** Check the registration, category, unique key, icon and both enabled subscriptions. Start in **All vehicles**. Some specialized filters depend on stock vehicle IDs.

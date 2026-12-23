@@ -80,19 +80,62 @@ public sealed class NLWSpawnRules : Component, Global.ISpawnEvents
     }
 }
 
+public sealed class NLWMenuList
+{
+    public string Id;
+    public string Title;
+    public string Icon;
+    public Texture Image;
+    public Func<ScriptedEntity, bool> Filter;
+    private bool _failed;
+
+    // The filter belongs to another add-on. If it throws, its list stays empty and warns once.
+    public bool Accepts( ScriptedEntity e )
+    {
+        try { return Filter(e); }
+        catch(Exception ex)
+        {
+            if(!_failed)Log.Warning($"Northline list '{Id}': filter failed. {ex.Message}");
+            _failed=true;
+            return false;
+        }
+    }
+}
+
+// Lists that other add-ons show in the Northline tab, after the stock categories.
+public static class NLWMenu
+{
+    private static readonly List<NLWMenuList> Entries=new();
+    private static readonly int[] Changes=new int[1];
+    // Methods: the script compiler does not allow properties in a static class.
+    public static IReadOnlyList<NLWMenuList> Lists() => Entries;
+    public static int Revision() => Changes[0];
+    // Adding an id again replaces that list in place, so it is safe to call on every scene load.
+    public static void AddList( string id, string title, Func<ScriptedEntity, bool> filter, string icon="directions_car", Texture image=null )
+    {
+        var list=new NLWMenuList{Id=id,Title=title,Icon=icon,Image=image,Filter=filter};
+        var index=Entries.FindIndex(x=>x.Id==id);
+        if(index<0)Entries.Add(list);
+        else Entries[index]=list;
+        Changes[0]++;
+    }
+}
+
 [Title( "Northline" ), Order( 2110 ), Icon( "directions_car" )]
 public sealed class NLWVehiclePage : Sandbox.BaseSpawnMenu
 {
     private NLWRevision _menuRevision;
+    private int _listRevision;
     public override void Tick()
     {
-        if(IsVisible && _menuRevision!=NLWRevision.Current())RebuildOptions();
+        if(IsVisible && (_menuRevision!=NLWRevision.Current() || _listRevision!=NLWMenu.Revision()))RebuildOptions();
         base.Tick();
     }
 
     protected override void Rebuild()
     {
         _menuRevision=NLWRevision.Current();
+        _listRevision=NLWMenu.Revision();
         AddOption( "apps", NLWText.Get("nlw.ui.449d32ac5ced"), BuildGroup0 );
         AddOption( "directions_car", NLWText.Get("nlw.ui.35a09fc3a340"), BuildGroup1 );
         AddOption( "local_police", NLWText.Get("nlw.ui.c2a0e570f67d"), BuildGroup2 );
@@ -118,9 +161,17 @@ public sealed class NLWVehiclePage : Sandbox.BaseSpawnMenu
         AddOption( "waves", NLWText.Get("nlw.ui.96ef91a8f312"), BuildGroup22 );
         AddOption( "rv_hookup", NLWText.Get("nlw.ui.0ed9082ecb17"), BuildGroup23 );
         AddOption( "air", NLWText.Get("nlw.ui.5e9b935349ec"), BuildGroup24 );
+        foreach(var list in NLWMenu.Lists())AddListOption(list);
         AddOption( "keyboard", "Keymap", BuildGroup25 );
         AddOption( "settings", NLWText.Get("nlw.ui.985b5e0f2ccf"), BuildGroup26 );
         AddOption( "videocam", NLWText.Get("nlw.ui.6ead404d34b4"), BuildGroup27 );
+    }
+
+    private void AddListOption( NLWMenuList list )
+    {
+        var option=AddOption( list.Icon, list.Title, () => new Sandbox.EntityListLocal { Category = "Vehicle/Northline Workshop", Where = list.Accepts } );
+        option.Key="list:"+list.Id;
+        option.IconTexture=list.Image;
     }
 
     private bool FilterGroup0( ScriptedEntity e ) => e.Category != "Vehicle/Northline Workshop/Service";

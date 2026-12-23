@@ -9202,6 +9202,8 @@ public sealed class NLWDamage : Component
 	}
 	protected override void OnDestroy()
 	{
+		_extraBuffer?.Dispose();
+		_extraBuffer=null;
 		ClearPartZones();
 		UnregisterContacts();
 		ClearDents();
@@ -9255,7 +9257,12 @@ public sealed class NLWDamage : Component
 	[Property] public float QuarterBindBoundary {get;set;}
 	private int PaneKind(int i) => PaneKinds!=null && i<PaneKinds.Length?PaneKinds[i]:i<2?i:2;
 	[Sync(SyncFlags.FromHost)] public Vector4[] PaneDamage {get;private set;}
-	private float[] _hitTimes=new float[9];
+	internal const int MaxPanes=64;
+	private const int ExtraPanes=MaxPanes-9;
+	// Panes past the ninth go in one buffer: impacts first, then armor slots.
+	private readonly List<Vector4> _extraPanes=new(new Vector4[ExtraPanes*2]);
+	private GpuBuffer<Vector4> _extraBuffer;
+	private float[] _hitTimes=new float[MaxPanes];
 	private bool _glassActive;
 	private Vector4[] _drawnPanes;
 	private SceneObject _paneObject;
@@ -9298,8 +9305,16 @@ public sealed class NLWDamage : Component
 			return p.WorldTransform.ToWorld(new Transform(PaneOffsets[i],Rotation.FromPitch(PanePitch[i])));
 		return WorldTransform.ToWorld(new Transform(PaneCenters[i],Rotation.FromPitch(PanePitch[i])));
 	}
+	internal void SetArmorSlot(int i,Vector4 slot) => _extraPanes[ExtraPanes+i-9]=slot;
+	internal void BindExtraPanes(ModelRenderer part)
+	{
+		_extraBuffer??=new GpuBuffer<Vector4>(_extraPanes.Count);
+		_extraBuffer.SetData(_extraPanes,0);
+		part.Attributes.Set("NLWExtraPanes",_extraBuffer);
+	}
 	private bool DamagePane(int i,Vector3 point,bool shatter)
     {
+        if(i>=MaxPanes)return false;
         if(Drive.IsValid() && Drive.Service.IsValid() && Drive.Service.ArmoredGlass && !Drive.TankExploded)return true;
 		var panel=PanePanel(i);
 		if(panel.IsValid() && panel.IsDetached)return false;
@@ -9340,19 +9355,22 @@ public sealed class NLWDamage : Component
 			_glassActive=false;
 			return;
 		}
-		int count=Math.Min(9,Math.Min(PaneDamage.Length,PaneCenters.Length));
+		int count=Math.Min(MaxPanes,Math.Min(PaneDamage.Length,PaneCenters.Length));
+		bool extra=false;
 		for(int i=0;i<count;i++)
 		{
 			var d=PaneDamage[i];
 			if(PaneKind(i)==0)WindshieldStrip(d.w>1f);
 			if(d.w!=1f && _drawnPanes==PaneDamage && _paneObject==Chassis.SceneObject)continue;
 			var impact=d.w==1f?new Vector4(PanePose(i).PointToWorld(new Vector3(d.x,d.y,d.z)),1f):d;
-			Chassis.Attributes.Set("WindowImpact"+i,impact);
+			if(i<9)Chassis.Attributes.Set("WindowImpact"+i,impact);
+			else{_extraPanes[i-9]=impact;extra=true;}
 			var owner=PanePanel(i);
 			if(owner.IsValid() && owner.MovingPanel.IsValid() && !owner.UseVehicleRig)
 				owner.MovingPanel.Attributes.Set("WholePaneImpact",impact);
 		}
 		if(_drawnPanes!=PaneDamage || _paneObject!=Chassis.SceneObject)Chassis.Attributes.Set("WindowDamageCount",(float)count);
+		if(extra)BindExtraPanes(Chassis);
 		_drawnPanes=PaneDamage;
 		_paneObject=Chassis.SceneObject;
 		_glassActive=true;
@@ -16255,14 +16273,18 @@ public sealed class NorthlineService : Component
         bool active=ArmoredGlass && HasWindows && !_car.TankExploded;
         part.Attributes.Set("NLWVisor",active?1f:0f);
         if(!active)return;
-        for(int i=0;i<Math.Min(9,_damage.PaneCenters.Length);i++)
+        int count=Math.Min(NLWDamage.MaxPanes,_damage.PaneCenters.Length);
+        for(int i=0;i<count;i++)
         {
             bool side=_damage.PaneKinds[i]>=2;
             var center=_damage.PaneCenters[i];
             var half=_damage.PaneHalves[i];
             float height=MathF.Max(2f,half.z*MathF.Abs(Rotation.FromPitch(_damage.PanePitch[i]).Up.z));
-            part.Attributes.Set("NLWSlot"+i,new Vector4(side?center.x:center.y,center.z,side?-half.x:half.y,height));
+            var slot=new Vector4(side?center.x:center.y,center.z,side?-half.x:half.y,height);
+            if(i<9)part.Attributes.Set("NLWSlot"+i,slot);
+            else _damage.SetArmorSlot(i,slot);
         }
+        if(count>9)_damage.BindExtraPanes(part);
     }
     private int FieldRows() => Section==23?3:5;
     private string FieldCaption(int j)

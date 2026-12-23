@@ -138,7 +138,7 @@ Every pane uses the same index in six arrays. Measure the closed glass in vehicl
 | `PaneOffsets` | `0,0,0` | `-31.5,-9,17` |
 | `PaneKinds` | `0` | `2` |
 
-Aster's `PaneKinds` are `[0, 1, 2, 2, 3, 3]` for the windshield, rear window, two door windows and two fixed quarter windows. With `shaders/nlw_sports_glass.shader`, set U in the first UV channel to `33 + pane index` on every vertex of a pane. Use `33` for the windshield and `35` for the driver glass above. Split shared vertices at pane boundaries. This shader has nine individual window impact slots. Check each pane closed and open, including after repair.
+Aster's `PaneKinds` are `[0, 1, 2, 2, 3, 3]` for the windshield, rear window, two door windows and two fixed quarter windows. With `shaders/nlw_sports_glass.shader`, set U in the first UV channel to `33 + pane index` on every vertex of a pane, or `37 + pane index` from index 9 on (values 42 to 45 belong to the lamp covers). Use `33` for the windshield and `35` for the driver glass above. Split shared vertices at pane boundaries. A vehicle can have up to 64 panes. Check each pane closed and open, including after repair.
 
 ## 8. Give the car paint, weather and decals
 

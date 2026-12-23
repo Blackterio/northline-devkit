@@ -6,9 +6,11 @@ Northline adds 170 vehicles, a fuel pump and two service lifts to Sandbox in s&b
 
 ## Source snapshot
 
-**Workshop release 2026-12-23** · Steam manifest `8210313347038587917` · Tested with s&box 26.12.18
+**Workshop release 2026-12-23** · Steam manifest `318509920793204498` · Tested with s&box 26.12.18
 
 This editable project matches the [Northline Vehicles release on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766). Players can now remap 49 vehicle controls in **Q → Northline → Keymap**. Parked vehicles spend less time updating damage and exhaust effects. The Sandbox Color tool can tint a body on the vehicle root. A static steering wheel can turn with the driver's hands, and braking works without a separate brake light array. Road vehicles without a service component can use the built-in horn binding. Thanks to [Blackterio](https://github.com/Blackterio) for contributions #1, #2, #3 and #5.
+
+Vehicle authors can use [host controls and change notifications](../docs/NLWDrive.md#vehicle-controls-from-another-add-on) and configure [up to 64 breakable glass panes](../docs/Vehicle-Setup.md#7-fit-the-fuel-system-damage-zones-and-windows) per vehicle. Thanks to [Blackterio](https://github.com/Blackterio) for contributions #4 and #6.
 
 For multiplayer, the host attaches each rider to the seat anchor before handing control to the rider. When updating an older [vehicle project](../docs/Vehicle-Setup.md), keep the root in **Object** mode and set each `SeatPosition` object to **Snapshot**. Test entry, driving and exit with a second player.
 

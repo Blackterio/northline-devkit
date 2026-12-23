@@ -81,6 +81,46 @@ See [Sky Six](Sky-Six.md) for all three options in one project.
 
 For piloted vehicles outside the road group, check `NLWPilot`, `DriverSeat`, `RiderSeats`, eye and exit markers, `Housing`, `Shell`, convex collision and sounds. See [Other vehicle types](Other-Vehicles.md).
 
+## Vehicle controls from another add-on
+
+Subscribe to [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766) and list it as a required item. These calls need Steam manifest `318509920793204498` or later. Existing prefabs work without changes.
+
+Only the host can change vehicle state. Each peer can listen for changes. Read the current value when attaching a dashboard, then subscribe for updates.
+
+| Component | Host method | Current value | Subscribe |
+|---|---|---|---|
+| `NLWDrive` | `SetIgnition(bool)` | `EngineRunning` | `SubscribeEngineChanged` |
+| `NLWLamps` | `SetHeadlights(int)` | `Mode` | `SubscribeHeadlightsChanged` |
+| `NLWLamps` | `SetSignals(int)` | `Signals` | `SubscribeSignalsChanged` |
+| `NLWPanel` | `SetOpen(bool)` | `IsOpen` | `SubscribeOpenChanged` |
+
+For headlights, use 0 for off, 1 for low beam and 2 for high beam. For signals, use 0 for off, 1 for left, 2 for right and 3 for hazards. The engine callback reports actual running state. Turning on the ignition alone cannot start an empty car.
+
+Keep the action returned by each subscription. Call it when your component disconnects or changes vehicles. Call `Watch` with the new car when the driver changes vehicles.
+
+```csharp
+private Action stopListening;
+
+public void Watch(NLWDrive car)
+{
+    stopListening?.Invoke();
+    ShowEngine(car.EngineRunning);
+    stopListening = car.SubscribeEngineChanged(ShowEngine);
+}
+
+private void ShowEngine(bool running)
+{
+    Log.Info(running ? "Engine running" : "Engine stopped");
+}
+
+protected override void OnDestroy()
+{
+    stopListening?.Invoke();
+}
+```
+
+A failing handler logs a warning. The other subscribers still receive the update.
+
 ## Troubleshooting
 
 - **No card in Q.** Check the registration, category, unique key, icon and both enabled subscriptions. Start in **All vehicles**. Some specialized filters depend on stock vehicle IDs.

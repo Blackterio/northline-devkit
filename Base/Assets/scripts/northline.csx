@@ -324,14 +324,11 @@ public static class NLWGround
 	}
 }
 
-// Change notifications for other add-ons. Each handler runs on its own, so one that throws does not stop the
-// remaining handlers or the component's update.
 internal static class NLWNotify
 {
 	internal static void Raise( List<Action<bool>> handlers, bool value, Component source, string name )
 	{
 		if ( handlers.Count == 0 ) return;
-		// A copy, so a handler can unsubscribe while it runs.
 		foreach ( var handler in handlers.ToArray() )
 		{
 			try { handler( value ); }
@@ -342,7 +339,6 @@ internal static class NLWNotify
 	internal static void Raise( List<Action<int>> handlers, int value, Component source, string name )
 	{
 		if ( handlers.Count == 0 ) return;
-		// A copy, so a handler can unsubscribe while it runs.
 		foreach ( var handler in handlers.ToArray() )
 		{
 			try { handler( value ); }
@@ -6691,10 +6687,6 @@ protected override void OnDestroy()
 
 	
 
-	// For other add-ons. Raised on every peer when the value changes. Call the returned action to stop listening:
-	// var stop = car.SubscribeEngineChanged( on => ... ); stop();
-	// A method instead of a C# event because a script cannot subscribe to another script's event, and it cannot
-	// remove a handler by passing the method again, which makes a new delegate each time.
 	private readonly List<Action<bool>> _engineChanged = new();
 	public Action SubscribeEngineChanged( Action<bool> handler ) { _engineChanged.Add( handler ); return () => _engineChanged.Remove( handler ); }
 	private bool _engineSeen;
@@ -9436,7 +9428,6 @@ public sealed class NLWDamage : Component
 	[Sync(SyncFlags.FromHost)] public Vector4[] PaneDamage {get;private set;}
 	internal const int MaxPanes=64;
 	private const int ExtraPanes=MaxPanes-9;
-	// Panes past the ninth go in one buffer: impacts first, then armor slots.
 	private readonly List<Vector4> _extraPanes=new(new Vector4[ExtraPanes*2]);
 	private GpuBuffer<Vector4> _extraBuffer;
 	private float[] _hitTimes=new float[MaxPanes];
@@ -13000,7 +12991,6 @@ public sealed class NLWLamps : Component
 			UpdateLights(AuxiliaryBeams,_litAuxiliary>0?1f:0f,_lowCookie,LowBeamBrightness*.80f,LowBeamRange,48f,_litAuxiliary);
 		}
 	}
-	// For other add-ons. Raised on every peer when the value changes.
 	private readonly List<Action<int>> _headlightsChanged = new();
 	private readonly List<Action<int>> _signalsChanged = new();
 	public Action SubscribeHeadlightsChanged( Action<int> handler ) { _headlightsChanged.Add( handler ); return () => _headlightsChanged.Remove( handler ); }
@@ -13403,7 +13393,6 @@ public sealed class NLWPanel : Component, Component.IPressable
 		_holdingUse = null;
 	}
 
-	// For other add-ons. Raised on every peer when the panel opens or closes.
 	private readonly List<Action<bool>> _openChanged = new();
 	public Action SubscribeOpenChanged( Action<bool> handler ) { _openChanged.Add( handler ); return () => _openChanged.Remove( handler ); }
 	private bool _openSeen;

@@ -146,6 +146,8 @@ Every pane uses the same index in six arrays. Measure the closed glass in vehicl
 
 Aster's `PaneKinds` are `[0, 1, 2, 2, 3, 3]` for the windshield, rear window, two door windows and two fixed quarter windows. With `shaders/nlw_sports_glass.shader`, set U in the first UV channel to `33 + pane index` on every vertex of a pane, or `37 + pane index` from index 9 on (values 42 to 45 belong to the lamp covers). Use `33` for the windshield and `35` for the driver glass above. Split shared vertices at pane boundaries. A vehicle can have up to 64 panes. Check each pane closed and open, including after repair.
 
+For more than nine panes, require Northline Vehicles from Steam manifest `318509920793204498` or later. The tenth pane uses U = 46 and the last supported pane uses U = 100. Test the first and last panes with armor fitted before any hits, then remove the armor and verify that each pane breaks independently.
+
 ## 8. Give the car paint, weather and decals
 
 When the body renderer shares the root object with the model-free `Prop` used by `NLWDamage`, the Sandbox Color tool passes the prop tint to that renderer. Test both painting and resetting the tint. Aster keeps the body on a child object.

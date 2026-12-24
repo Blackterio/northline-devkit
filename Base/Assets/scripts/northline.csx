@@ -7715,9 +7715,10 @@ internal sealed class NLWTrafficAudio
 	private float _score;
 
 	internal const int Roll = 5;
-	private static readonly Sandbox.Audio.Mixer[] Parents = new Sandbox.Audio.Mixer[6];
-	private static readonly Sandbox.Audio.Mixer[] Buses = new Sandbox.Audio.Mixer[6];
-	private static readonly int[] Users = new int[6];
+	internal const int V8Stock = 6;
+	private static readonly Sandbox.Audio.Mixer[] Parents = new Sandbox.Audio.Mixer[V8Stock + 1];
+	private static readonly Sandbox.Audio.Mixer[] Buses = new Sandbox.Audio.Mixer[V8Stock + 1];
+	private static readonly int[] Users = new int[V8Stock + 1];
 
 	internal static Sandbox.Audio.Mixer Acquire( Sandbox.Audio.Mixer parent, int group )
 	{
@@ -8085,6 +8086,43 @@ public sealed class NLWAudio : Component
 	private int _engineBank;
 	private bool _timeBank;
 	private float _bankPitch = 1f;
+		private SoundEvent _growlEvent, _powerEvent, _redlineEvent, _burbleEvent;
+	private SoundHandle _growl, _power, _redline, _burble;
+	private bool _v8Bank;
+
+	private void BindV8(NorthlineService shop,float range)
+	{
+		_v8Bank=shop.IsValid() && shop.HasV8;
+		_growlEvent=_powerEvent=_redlineEvent=_burbleEvent=null;
+		if(!_v8Bank)return;
+		_growlEvent=CreateSoundEvent(shop.EngineClip("growl",null),range,true);
+		_powerEvent=CreateSoundEvent(shop.EngineClip("power",null),range,true);
+		_redlineEvent=CreateSoundEvent(shop.EngineClip("redline",null),range,true);
+		_burbleEvent=CreateSoundEvent(shop.EngineClip("burble",null),range,true);
+	}
+
+	private void StopV8()
+	{
+		Stop(ref _growl);
+		Stop(ref _power);
+		Stop(ref _redline);
+		Stop(ref _burble);
+	}
+
+	private void MixV8(NorthlineService bank,float gain,float modulation)
+	{
+		var levels=bank.V8Levels(_rev,_load,_coastMix);
+		if(gain>.001f)gain*=bank.PipeGain(_rev,_load)*bank.BandGain(0);
+		UpdateLoop(ref _idle,_idleEvent,gain*levels[0],bank.V8BandPitch(0,_rev)*modulation,true);
+		UpdateLoop(ref _growl,_growlEvent,gain*levels[8],bank.V8BandPitch(8,_rev)*modulation,true);
+		UpdateLoop(ref _low,_lowEvent,gain*levels[1],bank.V8BandPitch(1,_rev)*modulation,true);
+		UpdateLoop(ref _power,_powerEvent,gain*levels[9],bank.V8BandPitch(9,_rev)*modulation,true);
+		UpdateLoop(ref _high,_highEvent,gain*levels[2],bank.V8BandPitch(2,_rev)*modulation,true);
+		UpdateLoop(ref _redline,_redlineEvent,gain*levels[10],bank.V8BandPitch(10,_rev)*modulation,true);
+		UpdateLoop(ref _burble,_burbleEvent,gain*levels[11],bank.V8BandPitch(11,_rev)*modulation,true);
+		UpdateLoop(ref _coast,_coastEvent,gain*levels[3],bank.V8BandPitch(3,_rev)*modulation,true);
+	}
+
 	private void UpdateEngineBank()
 	{
 		var shop = Car.Service;
@@ -8098,9 +8136,11 @@ public sealed class NLWAudio : Component
 		Stop( ref _low );
 		Stop( ref _high );
 		Stop( ref _coast );
+		StopV8();
 		var range = Math.Clamp( EngineRange, 1200f, 9000f );
 		var idle = bank == 0 ? IdleSound : shop.EngineClip( "idle", IdleSound );
 		BindMotorDetails( idle );
+		BindV8(shop,range);
 		_idleEvent = CreateSoundEvent( idle, range, true );
 		_lowEvent = CreateSoundEvent( bank == 0 ? LowSound : shop.EngineClip( "low", LowSound ), range, true );
 		_highEvent = CreateSoundEvent( bank == 0 ? HighSound : shop.EngineClip( "high", HighSound ), range, true );
@@ -8165,6 +8205,11 @@ public sealed class NLWAudio : Component
 		_bankPitch = Car.Service.IsValid() ? Car.Service.EnginePitch( _rev ) : 1f;
 		var damage = MixMotorDetails( gain, _bankPitch, Car.EngineHealth );
 		gain *= damage.x * (1f - 0.10f * ChaseMix * _boostMix);
+		if ( _v8Bank )
+		{
+			MixV8( Car.Service, gain, damage.y );
+			return;
+		}
 
 		var idle = 1f - SmoothBand( _rev + _load * 0.14f, 0.02f, 0.24f );
 		var highShare = SmoothBand( _rev, 0.34f, 0.74f );
@@ -8199,13 +8244,6 @@ public sealed class NLWAudio : Component
 		var lowPitch = (0.81f + _rev * 0.61f) * damage.y;
 		var highPitch = (0.64f + _rev * 0.12f + 0.36f * SmoothBand( _rev, 0.46f, 1.06f )) * damage.y;
 		var coastPitch = (0.69f + _rev * 0.51f) * damage.y;
-		if ( bank.IsValid() && bank.HasV8 )
-		{
-			idlePitch = bank.V8BandPitch( 0, _rev ) * damage.y;
-			lowPitch = bank.V8BandPitch( 1, _rev ) * damage.y;
-			highPitch = bank.V8BandPitch( 2, _rev ) * damage.y;
-			coastPitch = bank.V8BandPitch( 3, _rev ) * damage.y;
-		}
 
 		UpdateLoop( ref _idle, _idleEvent, gain * (bank.IsValid() ? bank.BandGain( 0 ) : 1f) * MathF.Sqrt( idle ) * 0.57f, idlePitch, true );
 		UpdateLoop( ref _low, _lowEvent, gain * (bank.IsValid() ? bank.BandGain( 1 ) : 1f) * MathF.Sqrt( low ) * loadGain * 0.70f, lowPitch, true );
@@ -8241,7 +8279,7 @@ public sealed class NLWAudio : Component
 		}
 
 		if ( !handle.IsValid() ) return;
-		handle.Volume = handle.Volume.LerpTo( volume, Fade( 15f, _mixStep ) );
+		handle.Volume = handle.Volume.LerpTo( volume, Fade( engine && _v8Bank ? 36f : 15f, _mixStep ) );
 		handle.Pitch = engine ? pitch * _bankPitch : pitch;
 		if ( engine )
 		{
@@ -8290,6 +8328,7 @@ public sealed class NLWAudio : Component
 		Stop( ref _low );
 		Stop( ref _high );
 		Stop( ref _coast );
+		StopV8();
 		_distantMix = false;
 		_silent = false;
 		_rev = _load = _engineEnvelope = _boostMix = _coastMix = _shiftCut = 0f;
@@ -8584,10 +8623,21 @@ public sealed class NLWAudio : Component
 		var local = Scene.Camera.IsValid() ? Scene.Camera.WorldPosition.Distance( WorldPosition ) : 0f;
 		var level = gain * (1f - SmoothBand( local, 1200f, 2300f ));
 		var rate = pitch * modulation;
-		UpdateLoop( ref _mechanism, _mechanismEvent, level * (0.115f + 0.07f * _rev + 0.06f * wear),
-			rate * (0.91f + 1.07f * _rev), false, block );
-		UpdateLoop( ref _intake, _intakeEvent, level * _breath * (0.105f + 0.21f * _rev) * (1f - _miss * 0.35f),
-			rate * (0.61f + 0.54f * _rev), false, block );
+		if ( _v8Bank )
+		{
+			var motor = Car.Service;
+			UpdateLoop( ref _mechanism, _mechanismEvent, level * (motor.V8DetailGain(4,_rev,_breath) + .06f*wear),
+				rate * motor.V8BandPitch(4,_rev), false, block );
+			UpdateLoop( ref _intake, _intakeEvent, level * motor.V8DetailGain(5,_rev,_breath) * (1f - _miss * .35f),
+				rate * motor.V8BandPitch(5,_rev), false, block );
+		}
+		else
+		{
+			UpdateLoop( ref _mechanism, _mechanismEvent, level * (0.115f + 0.07f * _rev + 0.06f * wear),
+				rate * (0.91f + 1.07f * _rev), false, block );
+			UpdateLoop( ref _intake, _intakeEvent, level * _breath * (0.105f + 0.21f * _rev) * (1f - _miss * 0.35f),
+				rate * (0.61f + 0.54f * _rev), false, block );
+		}
 		var cadence = Math.Clamp( rpm / 1500f, 0.57f, 1f ) + 0.52f * SmoothBand( rpm, 1500f, 5100f );
 		var knock = wear * (0.135f + 0.105f * _load + 0.04f * rough) * (1f - 0.38f * _rev);
 		UpdateLoop( ref _wear, _wearEvent, level * knock, cadence, false, block );
@@ -11703,6 +11753,7 @@ public sealed class NLWExhaust : Component
 		_lastPop = Time.Now;
 		var shop = Car.Service;
 		var level = audio.IsValid() ? audio.TrafficGain : 1f;
+		if ( shop.IsValid() && shop.HasV8 ) gain *= performance ? .61f : .78f;
 		voice.Volume = (performance ? 1f : .71f) * (shop.IsValid() ? shop.PopGain : .86f) * gain * level * NLWAudioLevels.Motor();
 		voice.Pitch = Game.Random.Float( .91f, 1.04f );
 	}
@@ -17978,6 +18029,8 @@ public sealed class NorthlineService : Component
 	}
 	private void ConfigurePipe(int mode)
 	{
+		if(mode==NLWTrafficAudio.V8Stock)
+			_pipeBus.AddProcessor(new Sandbox.Audio.LowPassProcessor{Frequency=3400f,Mix=.42f});
 		if(mode==0)
 			_pipeBus.AddProcessor(new Sandbox.Audio.LowPassProcessor{Frequency=930f,Mix=.91f});
 		if(mode==2)
@@ -17994,6 +18047,7 @@ public sealed class NorthlineService : Component
 	{
 		if(!channel.IsValid())return;
 		int mode=ToneIndex;
+		if(mode==0 && HasV8)mode=NLWTrafficAudio.V8Stock;
 		var parent=_pipeParent!=null && _lastTone==Time.Now?_pipeParent:Sandbox.Audio.Mixer.FindMixerByName("Game");
 		if(parent==null)return;
 		if(_pipeParent!=parent || _busTone!=mode)
@@ -18283,12 +18337,57 @@ public sealed class NorthlineService : Component
 		return file.IsValid()?file:factory;
 	}
 	internal bool HasV8 => EngineIndex==2 || EngineIndex==5 || EngineIndex==10;
-	internal float V8BandPitch(int band,float rev)
+	private float V8Rpm(float rev)
 	{
 		int i=EngineIndex;
-		float rpm=750f+(_limit[i]/_pitch[i]-750f)*rev;
-		float reference=band==0?750f:band==1?2700f:band==2?5325f:3750f;
-		return Math.Clamp(rpm/reference,.32f,2.4f);
+		return 750f+(_limit[i]/_pitch[i]-750f)*rev;
+	}
+
+	internal float V8BandPitch(int band,float rev)
+	{
+		if(band==4)return .87f+.43f*rev;
+		if(band==5)return .81f+.38f*rev;
+		float reference=band==0?750f:band==1?2700f:band==2?5475f:band==3?3650f:
+			band==8?1450f:band==9?4050f:band==10?7100f:1750f;
+		return Math.Clamp(V8Rpm(rev)/reference,.32f,2.4f);
+	}
+
+	internal float V8DetailGain(int band,float rev,float breath)
+	{
+		return band==4?.095f+.045f*rev:breath*(.118f+.164f*rev);
+	}
+
+	private static float V8Fade(float value,float start,float end)
+	{
+		float t=Math.Clamp((value-start)/(end-start),0f,1f);
+		return t*t*(3f-2f*t);
+	}
+
+	private float[] _v8Levels;
+	internal float[] V8Levels(float rev,float load,float coast)
+	{
+		if(_v8Levels==null)_v8Levels=new float[12];
+		float rpm=V8Rpm(rev);
+		float growl=V8Fade(rpm,810f,1340f);
+		float low=V8Fade(rpm,1540f,2510f);
+		float power=V8Fade(rpm,2780f,3930f);
+		float high=V8Fade(rpm,4120f,5310f);
+		float redline=V8Fade(rpm,5550f,6900f);
+
+		float closed=1f-load;
+		float overrun=V8Fade(rpm,950f,1510f)*(1f-V8Fade(rpm,4650f,6210f))*
+			closed*(.60f*closed+.31f*coast);
+		float roll=V8Fade(rpm,1940f,3180f);
+		float drive=(.54f+.46f*load)*MathF.Sqrt(1f-overrun);
+		_v8Levels[0]=.59f*MathF.Sqrt(1f-growl);
+		_v8Levels[8]=.68f*drive*MathF.Sqrt(growl-low);
+		_v8Levels[1]=.705f*drive*MathF.Sqrt(low-power);
+		_v8Levels[9]=.71f*drive*MathF.Sqrt(power-high);
+		_v8Levels[2]=.715f*drive*MathF.Sqrt(high-redline);
+		_v8Levels[10]=.695f*drive*MathF.Sqrt(redline);
+		_v8Levels[11]=.49f*MathF.Sqrt(overrun*(1f-roll));
+		_v8Levels[3]=.47f*MathF.Sqrt(overrun*roll);
+		return _v8Levels;
 	}
 
 
@@ -18335,7 +18434,9 @@ public sealed class NorthlineService : Component
 		_audition=new SoundHandle[]{AuditionLoop("idle",audio.IdleSound),AuditionLoop("low",audio.LowSound),
 			AuditionLoop("high",audio.HighSound),AuditionLoop("throttle_low",audio.CoastSound),
 			AuditionLoop("mechanism",null),AuditionLoop("intake",null),
-			AuditionLoop("dynamo",null),AuditionLoop("turbine",null)};
+			AuditionLoop("dynamo",null),AuditionLoop("turbine",null),
+			HasV8?AuditionLoop("growl",null):null,HasV8?AuditionLoop("power",null):null,
+			HasV8?AuditionLoop("redline",null):null,HasV8?AuditionLoop("burble",null):null};
 		_auditionMode=Induction;
 		_auditionLift=false;
 		if(Induction>0)
@@ -18358,6 +18459,11 @@ public sealed class NorthlineService : Component
 		float high=Math.Clamp((rev-.34f)*2.5f,0f,1f);
 		float coast=Math.Clamp((t-1.76f)*8f,0f,1f)*(1f-idle);
 		float drive=MathF.Max(0f,1f-idle-coast);
+		if(HasV8)
+		{
+			coast=V8Fade(t,1.76f,1.93f);
+			drive=V8Fade(t,.29f,.45f)*(1f-coast);
+		}
 		if(_auditionDrive.IsValid())
 		{
 			float rpm=.12f+.88f*rev;
@@ -18370,12 +18476,25 @@ public sealed class NorthlineService : Component
 			_auditionLift=true;
 			_auditionValve=Flutter(1f,true);
 		}
-		float gain=NLWAudioLevels.Motor()*PipeGain(rev,drive)*Math.Clamp(MathF.Min(t,3.1f-t)*8f,0f,1f);
+		float previewLevel=NLWAudioLevels.Motor()*Math.Clamp(MathF.Min(t,3.1f-t)*8f,0f,1f);
+		float gain=previewLevel*PipeGain(rev,drive);
+		var levels=HasV8?V8Levels(rev,drive,coast):null;
 		float pitch=EnginePitch(rev);
 		for(int i=0;i<_audition.Length;i++)
 		{
 			var h=_audition[i];
 			if(!h.IsValid())continue;
+			if(levels!=null && i!=6 && i!=7)
+			{
+				h.Pitch=pitch*V8BandPitch(i,rev);
+				if(i==4 || i==5)h.Volume=.68f*previewLevel*V8DetailGain(i,rev,drive);
+				else
+				{
+					RouteMotor(h);
+					h.Volume=.68f*gain*BandGain(i)*levels[i];
+				}
+				continue;
+			}
 			if(i>=4)
 			{
 				bool shaft=i==4 || i==6;
@@ -18385,7 +18504,7 @@ public sealed class NorthlineService : Component
 				continue;
 			}
 			float weight=i==0?idle:i==1?drive*(1f-high):i==2?drive*high:coast;
-			h.Pitch=HasV8?pitch*V8BandPitch(i,rev):pitch*(i==0?.98f+.26f*rev:i==1?.81f+.61f*rev:i==2?.64f+.12f*rev+.36f*Math.Clamp((rev-.46f)/.6f,0f,1f):.69f+.51f*rev);
+			h.Pitch=pitch*(i==0?.98f+.26f*rev:i==1?.81f+.61f*rev:i==2?.64f+.12f*rev+.36f*Math.Clamp((rev-.46f)/.6f,0f,1f):.69f+.51f*rev);
 			RouteMotor(h);
 			h.Volume=gain*BandGain(i)*(i==3?.32f:.48f)*MathF.Sqrt(weight);
 		}

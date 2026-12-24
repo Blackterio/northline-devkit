@@ -43,10 +43,14 @@ float4 SoilBasisZ < Attribute( "SoilBasisZ" ); Default4( 0, 0, 1, 0 ); >;
 	o.NorthlineCut = NorthlineOpening( o.vPositionWs );
 	if ( GlassCabinCenter.w > 1.5 )
 	{
+	    // The instance matrix starts in mesh bind space. Undo the same rigid
+	    // projection used for GlassMudPosition before transforming the cabin.
+	    float3 offset = GlassCabinCenter.xyz - float3( SoilBasisX.w, SoilBasisY.w, SoilBasisZ.w );
+	    float3 bindCenter = offset.x * SoilBasisX.xyz + offset.y * SoilBasisY.xyz + offset.z * SoilBasisZ.xyz;
 	    float3x4 frame = GetTransformMatrix( i.nInstanceTransformID );
-	    o.CabinOrigin = float4( mul( frame, float4( GlassCabinCenter.xyz, 1 ) ), 1 );
-	    o.CabinForward = normalize( mul( frame, float4( 1, 0, 0, 0 ) ) );
-	    o.CabinLeft = normalize( mul( frame, float4( 0, 1, 0, 0 ) ) );
+	    o.CabinOrigin = float4( mul( frame, float4( bindCenter, 1 ) ), 1 );
+	    o.CabinForward = normalize( mul( frame, float4( SoilBasisX.xyz, 0 ) ) );
+	    o.CabinLeft = normalize( mul( frame, float4( SoilBasisY.xyz, 0 ) ) );
 	}
 	else
 	{

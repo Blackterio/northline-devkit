@@ -6,7 +6,7 @@ Northline adds 170 vehicles, a fuel pump and two service lifts to Sandbox in s&b
 
 ## Source snapshot
 
-**Workshop release 2026-12-24** · Steam manifest `736220585098042267` · Tested with s&box 26.12.18
+**Workshop release 2026-12-24** · Steam manifest `2617492008417593514` · Tested with s&box 26.12.18
 
 This editable project matches the [Northline Vehicles release on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766). The [first-person camera](../docs/Players.md#settings-and-service) follows the direction of travel during slides, eases back under acceleration and leans forward under braking. Existing vehicles pick up the changes without prefab edits.
 
@@ -171,6 +171,7 @@ Service uses no in-game currency. The server verifies the driver and the occupie
 
 - **Paint** includes 64 color swatches, three RGB channels and gloss, satin, matte, metallic and pearlescent finishes. Reset restores the factory color and finish.
 - **Paint → Window Tint** lets you choose a shade. Selecting a color while tint is off turns it on at 50%. **A/D** adjusts tint from 0% to 100% in 5% steps. At 0% the glass looks stock. The Window Tint tool accepts custom colors and 1% steps.
+- **Sunstrips and visors** are optional. The windshield extends to the roof with either option on or off. If the windshield shatters, its sunstrip disappears until you repair the glass. A roof-mounted visor stays in place.
 - **Vinyl** offers 23 patterns under **Wrap 1** and **Wrap 2**. Select **Base** or **Pattern** above the palette, then pick a color. Each wrap keeps its own colors, size, angle and opacity.
 - **Entire body** offers 11 sets for the sides and hood. Adjust opacity with **−/+**. **Remove** clears only the set. You can remove a factory livery saved in an older preset separately.
 - **Decal layers A–J** offer 11 decals under **General**, four under **Ponies**, 14 under **Furry** and eight under **GMod**. Click a thumbnail. For full-color art, choose both sides, a single side, the hood, roof, trunk lid or rear panel. Drag with the left mouse button and rotate the camera with the right. **Reset view** reframes the part. Select **Left** or **Right**, then **Mirror**, to reflect the artwork onto the opposite side. **Other side** turns the camera around. Mirroring reverses text. Choose **Sides** without mirroring to keep text readable on both sides. Stripes support custom colors.

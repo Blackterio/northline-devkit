@@ -8199,6 +8199,13 @@ public sealed class NLWAudio : Component
 		var lowPitch = (0.81f + _rev * 0.61f) * damage.y;
 		var highPitch = (0.64f + _rev * 0.12f + 0.36f * SmoothBand( _rev, 0.46f, 1.06f )) * damage.y;
 		var coastPitch = (0.69f + _rev * 0.51f) * damage.y;
+		if ( bank.IsValid() && bank.HasV8 )
+		{
+			idlePitch = bank.V8BandPitch( 0, _rev ) * damage.y;
+			lowPitch = bank.V8BandPitch( 1, _rev ) * damage.y;
+			highPitch = bank.V8BandPitch( 2, _rev ) * damage.y;
+			coastPitch = bank.V8BandPitch( 3, _rev ) * damage.y;
+		}
 
 		UpdateLoop( ref _idle, _idleEvent, gain * (bank.IsValid() ? bank.BandGain( 0 ) : 1f) * MathF.Sqrt( idle ) * 0.57f, idlePitch, true );
 		UpdateLoop( ref _low, _lowEvent, gain * (bank.IsValid() ? bank.BandGain( 1 ) : 1f) * MathF.Sqrt( low ) * loadGain * 0.70f, lowPitch, true );
@@ -18275,6 +18282,16 @@ public sealed class NorthlineService : Component
 		var file=SoundFile.Load("sounds/nlw/"+_clips[i]+"/"+band+".vsnd");
 		return file.IsValid()?file:factory;
 	}
+	internal bool HasV8 => EngineIndex==2 || EngineIndex==5 || EngineIndex==10;
+	internal float V8BandPitch(int band,float rev)
+	{
+		int i=EngineIndex;
+		float rpm=750f+(_limit[i]/_pitch[i]-750f)*rev;
+		float reference=band==0?750f:band==1?2700f:band==2?5325f:3750f;
+		return Math.Clamp(rpm/reference,.32f,2.4f);
+	}
+
+
 	internal float BandGain(int band)
 	{
 		int i=EngineIndex;
@@ -18283,7 +18300,7 @@ public sealed class NorthlineService : Component
 		if(i==3 && band==1)return 1.36f;
 		if(i==7)return 1.48f;
 		if((i==6 || i==9) && band==0)return 1.55f;
-		if(i==5)return band==0?1.18f:band==2?.78f:1f;
+		if(HasV8)return ToneIndex==2?.71f:ToneIndex==3 || ToneIndex==4?.88f:1f;
 		return 1f;
 	}
 	private SoundHandle[] _audition;
@@ -18368,7 +18385,7 @@ public sealed class NorthlineService : Component
 				continue;
 			}
 			float weight=i==0?idle:i==1?drive*(1f-high):i==2?drive*high:coast;
-			h.Pitch=pitch*(i==0?.98f+.26f*rev:i==1?.81f+.61f*rev:i==2?.64f+.12f*rev+.36f*Math.Clamp((rev-.46f)/.6f,0f,1f):.69f+.51f*rev);
+			h.Pitch=HasV8?pitch*V8BandPitch(i,rev):pitch*(i==0?.98f+.26f*rev:i==1?.81f+.61f*rev:i==2?.64f+.12f*rev+.36f*Math.Clamp((rev-.46f)/.6f,0f,1f):.69f+.51f*rev);
 			RouteMotor(h);
 			h.Volume=gain*BandGain(i)*(i==3?.32f:.48f)*MathF.Sqrt(weight);
 		}

@@ -6,9 +6,11 @@ Northline adds 170 vehicles, a fuel pump and two service lifts to Sandbox in s&b
 
 ## Source snapshot
 
-**Workshop release 2026-12-24** · Steam manifest `4954272535295572095` · Tested with s&box 26.12.18
+**Workshop release 2026-12-24** · Steam manifest `1661482990001314287` · Tested with s&box 26.12.18
 
-This editable project matches the [Northline Vehicles release on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766). All 12 engines have new meshes and illustrated previews. Each of the five superchargers uses the mounting plate and belt drive for the selected engine. The two turbochargers share a new material with the engines. Existing saves and vehicle projects need no changes.
+This editable project matches the [Northline Vehicles release on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766). The 6.4, 5.0 and 4.2 GT V8s now have distinct exhaust notes. The new loops follow engine speed on the road and on the lift, with smoother transitions as you accelerate and release the throttle. Existing presets and vehicle projects pick up the sounds automatically.
+
+All 12 engines have new meshes and illustrated previews. Each of the five superchargers uses the mounting plate and belt drive for the selected engine. The two turbochargers share a new material with the engines. Existing saves and vehicle projects need no changes.
 
 The [first-person camera](../docs/Players.md#settings-and-service) follows the direction of travel during slides, eases back under acceleration and leans forward under braking. Existing vehicles pick up the changes without prefab edits.
 
@@ -197,6 +199,7 @@ Service uses no in-game currency. The server verifies the driver and the occupie
 
 ### Engine, transmission and handling
 
+- **V8 sound.** Use **Listen to engine** on the lift to hear the installed V8 rev up and coast back to idle. The 6.4 has a deep, uneven rumble, the 5.0 growls through the midrange, and the 4.2 GT has a brighter note near redline. The same sound follows the engine when you swap it into another vehicle.
 - **Gear changes.** The driver reaches for the lever as a shift approaches. Power pauses while the lever crosses neutral. The gear display changes when the new gear engages. The driver and passengers hear the click in first person. The installed gearbox sets the duration of the throw, and the engine volume control also adjusts the click.
 - **Revving.** While stationary, hold **Space** and repeatedly press and release the throttle. The body rocks on the suspension, especially with a powerful engine. The rocking settles at steady RPM. The engine and accessories also rock around the crankshaft axis. Increasing power above stock raises engine pitch, especially at high RPM. You can hear this under **Listen to engine**.
 - **Drag launch.** Use rear-wheel drive, at least 820 hp without nitro and a Stage 3 supercharger. Under **Wheels and suspension → Tires → Tread**, select **Drag slick** on the rear. Set **Tire size** to 100% at the front and at least 112% at the rear. For other sizes, use a rear percentage at least 12% larger than the front. At rest, hold **Space** and apply full throttle, normally **Shift + W**. At 90–100% of the rev limit, release only **Space**. More RPM and power lift the front higher. More power sustains the wheelie longer. Easing off the throttle brings the front down sooner.

@@ -182,9 +182,7 @@ public sealed class NLWVehiclePage : Sandbox.BaseSpawnMenu
         AddOption( "rv_hookup", NLWText.Get("nlw.ui.0ed9082ecb17"), BuildGroup23 );
         AddOption( "air", NLWText.Get("nlw.ui.5e9b935349ec"), BuildGroup24 );
         NLWMenu.AddOptions( this );
-        AddOption( "keyboard", "Keymap", BuildGroup25 );
-        AddOption( "settings", NLWText.Get("nlw.ui.985b5e0f2ccf"), BuildGroup26 );
-        AddOption( "videocam", NLWText.Get("nlw.ui.6ead404d34b4"), BuildGroup27 );
+        AddOption( "settings", NLWText.Get("nlw.ui.985b5e0f2ccf"), BuildGroup25 );
     }
 
     private bool FilterGroup0( ScriptedEntity e ) => e.Category != "Vehicle/Northline Workshop/Service";
@@ -218,9 +216,7 @@ public sealed class NLWVehiclePage : Sandbox.BaseSpawnMenu
     private Panel BuildGroup23() => new Sandbox.EntityListLocal { Category = "Vehicle/Northline Workshop/Trailers" };
     private bool FilterGroup24( ScriptedEntity e ) => e.Category == "Vehicle/Northline Workshop/Air" || e.ResourcePath == "registrations/nlw/nlw_deluxo.sent" || e.ResourcePath == "registrations/nlw/nlw_deluxo_time.sent";
     private Panel BuildGroup24() => new Sandbox.EntityListLocal { Category = "Vehicle/Northline Workshop", Where = FilterGroup24 };
-    private Panel BuildGroup25() => new NLWKeymap();
-    private Panel BuildGroup26() => Options( false );
-    private Panel BuildGroup27() => Options( true );
+    private Panel BuildGroup25() => Options();
     private static bool ServiceVehicle( string path )
     {
         return path == "registrations/nlw/bravado_buffalo_sx.sent" ||
@@ -242,64 +238,49 @@ public sealed class NLWVehiclePage : Sandbox.BaseSpawnMenu
             path == "registrations/nlw/nlw_response_h_5.sent";
     }
 
-    private Panel Options( bool camera )
+    private Panel Options()
     {
-        var pane = new Sandbox.UISettingsPane();
-        pane.Title = camera ? NLWText.Get("nlw.ui.6ead404d34b4") : NLWText.Get("nlw.ui.22d826b3131d");
-        AttachSettings( pane, camera );
-        return pane;
+        var tabs = new TabPanel();
+        tabs.AddClass( "nlw-settings-tabs" );
+        tabs.StyleSheet.Load( "ui/nlw_spawn.scss" );
+        tabs.TabBar.AutoHideText = true;
+        tabs.TabBar.MinimumTextWidth = 116;
+        var general = SettingsPage( NLWText.Get("nlw.ui.99e7a81de743") );
+        general.AddChild<Label>( "nlw-note" ).Text = NLWText.Get("nlw.ui.094af4495e8e");
+        general.AddChild<Sandbox.UISheet>().Target=new NLWVehicleSettings();
+        tabs.AddTab( NLWText.Get("nlw.ui.d40de76d56d7"), general, "tune" );
+        tabs.AddTab( "Keymap", new NLWKeymap(), "keyboard" );
+
+        var camera = SettingsPage( NLWText.Get("nlw.ui.368be2e71eca") );
+        camera.AddChild<Sandbox.UISheet>().Target=new NLWCameraSettings();
+        tabs.AddTab( NLWText.Get("nlw.ui.ac9b1450af7a"), camera, "videocam" );
+
+        var sound = SettingsPage( NLWText.Get("nlw.ui.8f46f2187417") );
+        sound.AddChild<Label>( "nlw-note" ).Text = NLWText.Get("nlw.ui.2807f34f2df9");
+        var audio=sound.AddChild<Sandbox.UISheet>();
+        audio.Target=new NLWAudioSettings();
+        tabs.AddTab( NLWText.Get("nlw.ui.6a40ca96136a"), sound, "volume_up" );
+
+        if ( Networking.IsHost )
+        {
+            NLWSpawnRules.Install();
+            var host = SettingsPage( NLWText.Get("nlw.ui.93cd1ec35325") );
+            host.AddChild<Label>( "nlw-note" ).Text = NLWText.Get("nlw.ui.c3065d658a09");
+            var spawn=host.AddChild<Sandbox.UISheet>();
+            spawn.AddClass("nlw-spawn-rule");
+            spawn.Target=new NLWSpawnSettings();
+            host.AddChild<Sandbox.UISheet>().Target=new NLWImpactSettings();
+            tabs.AddTab( NLWText.Get("nlw.ui.5a03382f1926"), host, "dns" );
+        }
+        return tabs;
     }
 
-    private async System.Threading.Tasks.Task AttachSettings( Sandbox.UISettingsPane pane, bool camera )
+    private Panel SettingsPage( string title )
     {
-        for ( int i=0; i<120; i++ )
-        {
-            System.Threading.Tasks.Task tick=Task.Delay( 16 );
-            await tick;
-            if ( !pane.IsValid ) return;
-            var body=pane.Descendants.FirstOrDefault(x=>x.HasClass("settings-body"));
-            if ( body==null ) continue;
-            var sheet=body.AddChild<Sandbox.UISheet>();
-            if(camera) sheet.Target=new NLWCameraSettings();
-            else sheet.Target=new NLWVehicleSettings();
-            if ( !camera && Networking.IsHost )
-            {
-                NLWSpawnRules.Install();
-                var access=body.AddChild<Label>();
-                access.Text=NLWText.Get("nlw.ui.13c3fc48b976");
-                access.AddClass("section-header");
-                var spawn=body.AddChild<Sandbox.UISheet>();
-                spawn.AddClass("nlw-spawn-rule");
-                spawn.StyleSheet.Load("ui/nlw_spawn.scss");
-                spawn.Target=new NLWSpawnSettings();
-            }
-            if ( !camera )
-            {
-                var heading=body.AddChild<Label>();
-                heading.Text=NLWText.Get("nlw.ui.8f46f2187417");
-                heading.AddClass("section-header");
-                var hint=body.AddChild<Label>();
-                hint.Text=NLWText.Get("nlw.ui.2807f34f2df9");
-                hint.AddClass("note");
-                var audio=body.AddChild<Sandbox.UISheet>();
-                audio.Target=new NLWAudioSettings();
-                var damage=body.AddChild<Label>();
-                damage.Text=NLWText.Get("nlw.ui.15de995258d4");
-                damage.AddClass("section-header");
-            }
-            if ( !camera && Networking.IsHost )
-            {
-                var server=body.AddChild<Sandbox.UISheet>();
-                server.Target=new NLWImpactSettings();
-            }
-            if ( !camera && !Networking.IsHost )
-            {
-                var note=body.AddChild<Label>();
-                note.Text=NLWText.Get("nlw.ui.6703ed3adf5b");
-                note.AddClass("note");
-            }
-            return;
-        }
+        var page = new Panel();
+        page.AddClass( "nlw-settings" );
+        page.AddChild<Label>( "nlw-heading" ).Text = title;
+        return page;
     }
 
     public NLWVehiclePage()
@@ -387,89 +368,92 @@ public sealed class NLWFlightCamera : Component, Local.IPlayerEvents, Global.IPl
 
 public sealed class NLWCameraSettings
 {
-    [Property, Title( "#nlw.ui.7f5a5b9dff2c" ), Order( 0 ), Range( 0.8f, 1.6f ), Step( 0.05f )]
+    [Property, Title( "#nlw.ui.7f5a5b9dff2c" ), Group("#nlw.ui.4e8f42cd216f"), Order(0), Range( 0.8f, 1.6f ), Step( 0.05f )]
     public float Distance { get => NLWPreferences.Read( 0 ); set => NLWPreferences.Set( 0, value ); }
-    [Property, Title( "#nlw.ui.e2b07a3dc55e" ), Order( 1 ), Range( -12f, 40f ), Step( 1f )]
+    [Property, Title( "#nlw.ui.e2b07a3dc55e" ), Group("#nlw.ui.4e8f42cd216f"), Order(1), Range( -12f, 40f ), Step( 1f )]
     public float Height { get => NLWPreferences.Read( 1 ); set => NLWPreferences.Set( 1, value ); }
-    [Property, Title( "#nlw.ui.036a76cb9b4a" ), Order( 2 ), Range( -12f, 20f ), Step( 1f )]
+    [Property, Title( "#nlw.ui.036a76cb9b4a" ), Group("#nlw.ui.4e8f42cd216f"), Order(2), Range( -12f, 20f ), Step( 1f )]
     public float FieldOfView { get => NLWPreferences.Read( 2 ); set => NLWPreferences.Set( 2, value ); }
-    [Property, Title( "#nlw.ui.aad66ca9420f" ), Order( 3 ), Range( 0f, 1f ), Step( 0.05f )]
+    [Property, Title( "#nlw.ui.aad66ca9420f" ), Group("#nlw.ui.dcd772f0ed06"), Order(3), Range( 0f, 1f ), Step( 0.05f )]
     public float Motion { get => NLWPreferences.Read( 3 ); set => NLWPreferences.Set( 3, value ); }
-    [Property, Title( "#nlw.ui.29e92d6e0820" ), Order( 4 )]
-		[Description( "#nlw.ui.904f0381b0c8" )]
-    public bool DriftMode { get => NLWPreferences.Read( 4 ) > 0f; set => NLWPreferences.Set( 4, value ? 1f : 0f ); }
-    [Property, Title( "#nlw.ui.778828ee0582" ), Order( 5 ), Range( 0f, 12f ), Step( 0.5f )]
+    [Property, Title( "#nlw.ui.778828ee0582" ), Group("#nlw.ui.dcd772f0ed06"), Order(4), Range( 0f, 12f ), Step( 0.5f )]
 		[Description( "#nlw.ui.30ac38aa9856" )]
     public float Recenter { get => NLWPreferences.Read( 5 ); set => NLWPreferences.Set( 5, value ); }
-    [Property, Title( "#nlw.ui.d62722e1e971" ), Order( 6 )]
+    [Property, Title( "#nlw.ui.29e92d6e0820" ), Group("#nlw.ui.dcd772f0ed06"), Order(5)]
+		[Description( "#nlw.ui.904f0381b0c8" )]
+    public bool DriftMode { get => NLWPreferences.Read( 4 ) > 0f; set => NLWPreferences.Set( 4, value ? 1f : 0f ); }
+    [Property, Title( "#nlw.ui.d62722e1e971" ), Group("#nlw.ui.dcd772f0ed06"), Order(6)]
     public bool ReverseView { get => NLWPreferences.Read( 6 ) > 0f; set => NLWPreferences.Set( 6, value ? 1f : 0f ); }
-    [Property, Title( "#nlw.ui.313169460234" ), Order( 7 ), Range( 0f, 1.5f ), Step( 0.05f )]
+    [Property, Title( "#nlw.ui.313169460234" ), Group("#nlw.ui.04f321a46487"), Order(7), Range( 0f, 1.5f ), Step( 0.05f )]
     public float CockpitEffects { get => NLWPreferences.Read( 7 ); set => NLWPreferences.Set( 7, value ); }
-    [Property, Title( "#nlw.ui.44252ca0d945" ), Order( 8 ), Range( 0f, 1f ), Step( 0.05f )]
+    [Property, Title( "#nlw.ui.44252ca0d945" ), Group("#nlw.ui.04f321a46487"), Order(8), Range( 0f, 1f ), Step( 0.05f )]
     public float CockpitLookAhead { get => NLWPreferences.Read( 8 ); set => NLWPreferences.Set( 8, value ); }
 }
 public sealed class NLWVehicleSettings
 {
-    [Property, Title( "#nlw.ui.b79a75c0c2d2" ), Range( 60, 140 ), Step( 5 ), Order( 0 )]
-    public int Steering { get => (int)NLWPreferences.Read( 9 ); set => NLWPreferences.Set( 9, value ); }
-    [Property, Title( "#nlw.ui.616f45d77989" ), Range( 70, 120 ), Step( 5 ), Order( 1 )]
-        [Description( "#nlw.ui.9bdf903b7e8a" )]
-    public int SpeedLock { get => (int)NLWPreferences.Read( 10 ); set => NLWPreferences.Set( 10, value ); }
-    [Property, Title( "#nlw.ui.c28ce74342fd" ), Range( 50, 150 ), Step( 5 ), Order( 2 )]
-    public int Throttle { get => (int)NLWPreferences.Read( 11 ); set => NLWPreferences.Set( 11, value ); }
-    [Property, Title( "#nlw.ui.892efe9f5f8b" ), Range( 0, 100 ), Step( 5 ), Order( 3 )]
-        [Description( "#nlw.ui.a346a9da3818" )]
-    public int Drift { get => (int)NLWPreferences.Read( 12 ); set => NLWPreferences.Set( 12, value ); }
-    [Property, Title("#nlw.ui.f22b32f171bd"), Order(4)]
+    [Property, Title("#nlw.ui.f24368978ed5"), Group("#nlw.ui.517c6d91fcdb"), Order(0)]
+    [Description("#nlw.ui.abbb15e04269")]
+    public bool ShowHud { get => NLWPreferences.ShowHud(); set => NLWPreferences.Set(32,value?1f:0f); }
+    [Property, Title("#nlw.ui.f22b32f171bd"), Group("#nlw.ui.517c6d91fcdb"), Order(1)]
     [Description("#nlw.ui.2184b83c968b")]
     public bool MilesPerHour { get => NLWPreferences.Miles(); set => NLWPreferences.Set(28,value?1f:0f); }
-    [Property, Title("#nlw.ui.53dedae27eb8"), Order(5)]
+    [Property, Title( "#nlw.ui.b79a75c0c2d2" ), Range( 60, 140 ), Step( 5 ), Group("#nlw.ui.a4bba03c40fd"), Order(2)]
+    public int Steering { get => (int)NLWPreferences.Read( 9 ); set => NLWPreferences.Set( 9, value ); }
+    [Property, Title( "#nlw.ui.616f45d77989" ), Range( 70, 120 ), Step( 5 ), Group("#nlw.ui.a4bba03c40fd"), Order(3)]
+        [Description( "#nlw.ui.9bdf903b7e8a" )]
+    public int SpeedLock { get => (int)NLWPreferences.Read( 10 ); set => NLWPreferences.Set( 10, value ); }
+    [Property, Title( "#nlw.ui.892efe9f5f8b" ), Range( 0, 100 ), Step( 5 ), Group("#nlw.ui.a4bba03c40fd"), Order(4)]
+        [Description( "#nlw.ui.a346a9da3818" )]
+    public int Drift { get => (int)NLWPreferences.Read( 12 ); set => NLWPreferences.Set( 12, value ); }
+    [Property, Title( "#nlw.ui.c28ce74342fd" ), Range( 50, 150 ), Step( 5 ), Group("#nlw.ui.a4bba03c40fd"), Order(5)]
+    public int Throttle { get => (int)NLWPreferences.Read( 11 ); set => NLWPreferences.Set( 11, value ); }
+    [Property, Title("#nlw.ui.53dedae27eb8"), Group("#nlw.ui.a4bba03c40fd"), Order(6)]
     [Description("#nlw.ui.4add1e8e25dd")]
     public bool FullWithoutShift { get => NLWPreferences.Read(29)>0f; set => NLWPreferences.Set(29,value?1f:0f); }
-    [Property, Title("#nlw.ui.ce697ed46bc7"), Order(6)]
+    [Property, Title("#nlw.ui.ce697ed46bc7"), Group("#nlw.ui.89cc0e40297f"), Order(7)]
     [Description("#nlw.ui.b02b6088dda7")]
     public bool PreloadTextures { get => NLWPreferences.PreloadTextures(); set => NLWPreferences.Set(31,value?1f:0f); }
 }
 
 public sealed class NLWSpawnSettings
 {
-    [Property, Title("#nlw.ui.1ec64337ad9b"), Order(0)]
+    [Property, Title("#nlw.ui.1ec64337ad9b"), Group("#nlw.ui.13c3fc48b976"), Order(0)]
     [Description("#nlw.ui.682e4d13a99d")]
     public bool RestrictAggressor { get => NLWPreferences.Read(30)>0f; set => NLWPreferences.Set(30,value?1f:0f); }
 }
 
 public sealed class NLWImpactSettings
 {
-    [Property, Title("#nlw.ui.be8be3a29f83"), Order(0)]
+    [Property, Title("#nlw.ui.be8be3a29f83"), Group("#nlw.ui.15de995258d4"), Order(0)]
     public bool BodyDeformation { get => NLWPreferences.Read(13)>0f; set => NLWPreferences.Set(13,value?1f:0f); }
-    [Property, Title("#nlw.ui.dfc0978bd440"), Order(1)]
+    [Property, Title("#nlw.ui.dfc0978bd440"), Group("#nlw.ui.15de995258d4"), Order(1)]
     public bool WheelDeformation { get => NLWPreferences.Read(14)>0f; set => NLWPreferences.Set(14,value?1f:0f); }
-    [Property, Title("#nlw.ui.9eee1c3d637b"), Order(2)]
+    [Property, Title("#nlw.ui.9eee1c3d637b"), Group("#nlw.ui.15de995258d4"), Order(2)]
     public bool DentShader { get => NLWPreferences.Read(15)>0f; set => NLWPreferences.Set(15,value?1f:0f); }
 }
 public sealed class NLWAudioSettings
 {
-    [Property, Title( "#nlw.ui.80b668698330" ), Range( 0, 150 ), Step( 5 ), Order( 0 )]
+    [Property, Title( "#nlw.ui.80b668698330" ), Range( 0, 150 ), Step( 5 ), Group("#nlw.ui.77e13b86fbed"), Order(0)]
     public int Master { get => (int)NLWPreferences.Read( 17 ); set => NLWPreferences.Set( 17, value ); }
-    [Property, Title( "#nlw.ui.a0481eb04214" ), Range( 0, 150 ), Step( 5 ), Order( 1 )]
+    [Property, Title( "#nlw.ui.a0481eb04214" ), Range( 0, 150 ), Step( 5 ), Group("#nlw.ui.1564e28712cf"), Order(1)]
     public int Motor { get => (int)NLWPreferences.Read( 18 ); set => NLWPreferences.Set( 18, value ); }
-    [Property, Title( "#nlw.ui.d75211033f0b" ), Range( 0, 150 ), Step( 5 ), Order( 2 )]
-    public int Rolling { get => (int)NLWPreferences.Read( 19 ); set => NLWPreferences.Set( 19, value ); }
-    [Property, Title( "#nlw.ui.2afb2e186873" ), Range( 0, 150 ), Step( 5 ), Order( 3 )]
-    public int Surface { get => (int)NLWPreferences.Read( 20 ); set => NLWPreferences.Set( 20, value ); }
-    [Property, Title( "#nlw.ui.377206e22cf4" ), Range( 0, 150 ), Step( 5 ), Order( 4 )]
-    public int Skid { get => (int)NLWPreferences.Read( 21 ); set => NLWPreferences.Set( 21, value ); }
-    [Property, Title( "#nlw.ui.cec21d034a99" ), Range( 0, 150 ), Step( 5 ), Order( 5 )]
-    public int Suspension { get => (int)NLWPreferences.Read( 22 ); set => NLWPreferences.Set( 22, value ); }
-    [Property, Title( "#nlw.ui.5d584014120f" ), Range( 0, 150 ), Step( 5 ), Order( 6 )]
+    [Property, Title( "#nlw.ui.5d584014120f" ), Range( 0, 150 ), Step( 5 ), Group("#nlw.ui.1564e28712cf"), Order(2)]
     public int Blower { get => (int)NLWPreferences.Read( 23 ); set => NLWPreferences.Set( 23, value ); }
-    [Property, Title( "#nlw.ui.be896dccea93" ), Range( 0, 150 ), Step( 5 ), Order( 7 )]
+    [Property, Title( "#nlw.ui.be896dccea93" ), Range( 0, 150 ), Step( 5 ), Group("#nlw.ui.1564e28712cf"), Order(3)]
     public int Turbo { get => (int)NLWPreferences.Read( 24 ); set => NLWPreferences.Set( 24, value ); }
-    [Property, Title( "#nlw.ui.1f2d8b33b12b" ), Range( 0, 150 ), Step( 5 ), Order( 8 )]
+    [Property, Title( "#nlw.ui.1f2d8b33b12b" ), Range( 0, 150 ), Step( 5 ), Group("#nlw.ui.1564e28712cf"), Order(4)]
     public int Nitro { get => (int)NLWPreferences.Read( 25 ); set => NLWPreferences.Set( 25, value ); }
-    [Property, Title( "#nlw.ui.cb24ea4831d7" ), Range( 0, 150 ), Step( 5 ), Order( 9 )]
+    [Property, Title( "#nlw.ui.d75211033f0b" ), Range( 0, 150 ), Step( 5 ), Group("#nlw.ui.1da456d5733e"), Order(5)]
+    public int Rolling { get => (int)NLWPreferences.Read( 19 ); set => NLWPreferences.Set( 19, value ); }
+    [Property, Title( "#nlw.ui.2afb2e186873" ), Range( 0, 150 ), Step( 5 ), Group("#nlw.ui.1da456d5733e"), Order(6)]
+    public int Surface { get => (int)NLWPreferences.Read( 20 ); set => NLWPreferences.Set( 20, value ); }
+    [Property, Title( "#nlw.ui.377206e22cf4" ), Range( 0, 150 ), Step( 5 ), Group("#nlw.ui.1da456d5733e"), Order(7)]
+    public int Skid { get => (int)NLWPreferences.Read( 21 ); set => NLWPreferences.Set( 21, value ); }
+    [Property, Title( "#nlw.ui.cec21d034a99" ), Range( 0, 150 ), Step( 5 ), Group("#nlw.ui.1da456d5733e"), Order(8)]
+    public int Suspension { get => (int)NLWPreferences.Read( 22 ); set => NLWPreferences.Set( 22, value ); }
+    [Property, Title( "#nlw.ui.cb24ea4831d7" ), Range( 0, 150 ), Step( 5 ), Group("#nlw.ui.87df770954ef"), Order(9)]
     public int Signals { get => (int)NLWPreferences.Read( 26 ); set => NLWPreferences.Set( 26, value ); }
-    [Property, Title( "#nlw.ui.25dc2971dd07" ), Range( 0, 150 ), Step( 5 ), Order( 10 )]
+    [Property, Title( "#nlw.ui.25dc2971dd07" ), Range( 0, 150 ), Step( 5 ), Group("#nlw.ui.87df770954ef"), Order(10)]
     public int Impact { get => (int)NLWPreferences.Read( 27 ); set => NLWPreferences.Set( 27, value ); }
 }
 

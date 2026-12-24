@@ -8,11 +8,11 @@ Subscribe to Northline Vehicles on Steam. For another author's vehicle, subscrib
 
 Open **Q → Northline → All vehicles** and spawn the vehicle in a clear area. You can also use **Q → Entities → Vehicles**. If the card is missing, check the host's enabled items. A missing model or unresponsive vehicle can indicate a missing base subscription, incompatible versions or an incomplete package.
 
-An add-on can group its vehicles in a [custom list](NLWDrive.md#your-own-list-in-the-northline-tab) above **Keymap**. Those vehicles also remain in their normal categories.
+An add-on can group its vehicles in a [custom list](NLWDrive.md#your-own-list-in-the-northline-tab) above **Settings**. Those vehicles also remain in their normal categories.
 
 ## Controls
 
-Open **Q → Northline → Keymap** to change a shortcut. Select an action and click a key on the diagram. Teal keys are assigned. The selected key lights up in amber. If another action uses that key, confirm the swap or pick a different key. Use **Restore key** for one action or **Reset all** for the whole layout. Each player’s choices are saved locally. Sandbox handles reserved keys and vehicle entry. The controls below show the defaults.
+Open **Q → Northline → Settings → Keymap** to change a shortcut. Select an action and click a key on the diagram. Teal keys are assigned. The selected key lights up in amber. If another action uses that key, confirm the swap or pick a different key. Use **Restore key** for one action or **Reset all** for the whole layout. Each player’s choices are saved locally. Sandbox handles reserved keys and vehicle entry. The controls below show the defaults.
 
 Press **E** at a door, saddle or hull to enter. **B** or **V** switches cameras. Hold the middle mouse button, point at a radial menu option and release. Right-click to cancel. Available actions depend on the vehicle.
 
@@ -34,9 +34,13 @@ In road cars the driver reaches for the lever before the gear changes. Power bri
 
 ## Settings and service
 
-In the driver's seat, the view widens at speed and follows the direction of travel during a slide. Look around with the mouse to take over. Under **Q → Northline → Settings → Chase camera**, adjust **Cockpit inertia and impacts** for movement under acceleration and braking, or **Cockpit turn and drift look ahead** for automatic turning. Set both to zero for a fixed view relative to the vehicle.
+In the driver's seat, the view widens at speed and follows the direction of travel during a slide. Look around with the mouse to take over. Under **Q → Northline → Settings → Camera → Cockpit view**, adjust **Cockpit inertia and impacts** for movement under acceleration and braking, or **Cockpit turn and drift look ahead** for automatic turning. Set both to zero for a fixed view relative to the vehicle.
 
-Use **Q → Northline → Settings** to choose speed units, audio, steering and camera response. Host settings include spawn restrictions and damage. For compatible road vehicles, place a fuel pump or lift from **Service** on level ground. Stop beside a pump and press **R**. Press **R** again to stop refueling. Repair a leaking tank first. Raise the vehicle on the workshop lift to customize it.
+Open **Q → Northline → Settings → General → Interface** to choose speed units or turn off **Show vehicle HUD**. This hides on-screen instruments, prompts, tank sights, aircraft markers and missile lock indicators. The radial menu and cabin instruments stay available. The HUD starts enabled and each player’s choice is saved locally.
+
+Use **General** for driving controls, **Keymap** for shortcuts, **Camera** for the view and **Audio** for volume levels. The host also has a **Server** tab for spawn restrictions and damage.
+
+For compatible road vehicles, place a fuel pump or lift from **Service** on level ground. Stop beside a pump and press **R**. Press **R** again to stop refueling. Repair a leaking tank first. Raise the vehicle on the workshop lift to customize it.
 
 Whole-body designs follow the doors, hood and trunk lid as they open. The artwork faces the front of the vehicle even when the imported model uses reversed axes.
 

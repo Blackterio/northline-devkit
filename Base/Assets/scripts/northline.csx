@@ -915,10 +915,10 @@ public sealed class NLWDrive : Component
     {
         if(!_sightFrame.IsValid())
         {
-            _sightFrame=Box(_craftPanel,"optic");
+            _sightFrame=Box(_craftHud,"optic");
             _sightInstruments?.Release();
             _sightInstruments=new NLWInstruments();
-            _impactMark=Box(_craftPanel,"impact");
+            _impactMark=Box(_craftHud,"impact");
         }
         _sightFrame.Style.Opacity=_wheelOpen?0f:SightOpacity;
         _aim.Style.Opacity=0f;
@@ -3091,10 +3091,10 @@ private void RoadJets()
     }
     private void TargetDisplay(CameraComponent cam)
     {
-        if(!_craftPanel.IsValid())return;
+        if(!_craftHud.IsValid())return;
         if(!_lockBox.IsValid())
         {
-            _lockBox=Box(_craftPanel,"missile-lock");
+            _lockBox=Box(_craftHud,"missile-lock");
             Box(_lockBox,"corner").AddClass("tl");
             Box(_lockBox,"corner").AddClass("tr");
             Box(_lockBox,"corner").AddClass("bl");
@@ -3106,7 +3106,7 @@ private void RoadJets()
         var found=LockKind!=0 && LockTarget.IsValid() && EngineRunning && !SafeGun;
         var ready=found && LockFraction>=1f;
         TargetSounds(cam,found,ready);
-        _lockBox.Style.Opacity=found && !_wheelOpen?(_flightCluster.Style.Opacity??1f):0f;
+        _lockBox.Style.Opacity=found && !_wheelOpen?1f:0f;
         if(!found)return;
         var point=LockPoint;
         if(TargetCenter(LockTarget,LockKind,out var near))point=near;
@@ -3227,13 +3227,14 @@ private void RoadJets()
         return handle;
     }
     private NLWInstruments _flightInstruments;
+    private Panel _craftHud;
+    private bool _gameHudVisible=true;
     private Sandbox.UI.Panel _flightCluster;
     private Vector4 _flightEffects=new Vector4(1.68f,3.7f,.55f,.46f);
     private Color _flightTint=new Color(.97f,.77f,.302f);
     public void SetFlightStyle(bool visible,Color tint,Vector4 effects)
     {
-        if(!_flightCluster.IsValid())return;
-        _flightCluster.Style.Opacity=visible?1f:0f;
+        _gameHudVisible=visible;
         _flightTint=tint;
         _flightEffects=effects;
     }
@@ -3251,28 +3252,31 @@ private void RoadJets()
             _craftPanel=pane;
             pane.StyleSheet.Load("ui/nlw_craft.scss");
             if(!_local)return;
+            _craftHud=Box(pane,"nlw-hud");
             if(CraftCluster)
             {
                 _flightInstruments?.Release();
                 _flightInstruments=new NLWInstruments();
-                _flightCluster=pane.AddChild<Sandbox.UI.Panel>();
-                _flightCluster.AddClass("cluster");
+                _flightCluster=Box(_craftHud,"cluster");
             }
             else
             {
-                _status=pane.AddChild<Label>();
+                _status=_craftHud.AddChild<Label>();
                 _status.AddClass("readout");
             }
-            _aim=pane.AddChild<Label>();
+            _aim=_craftHud.AddChild<Label>();
             _aim.AddClass("aim");
             _aim.Text=FlightView || Armament!=0?"○":"";
-            _pipper=pane.AddChild<Label>();
+            _pipper=_craftHud.AddChild<Label>();
             _pipper.AddClass("pipper");
             _pipper.Text=FlightView || Armament!=0?"+":"";
             var adapter=Game.TypeLibrary.GetType("NLWFlightCamera");
             if(adapter!=null)_display.Components.Create(adapter);
         }
         if(!_local)return;
+        bool visible=_gameHudVisible && NLWPreferences.ShowHud();
+        _craftHud.Style.Opacity=visible?1f:0f;
+        if(!visible){_readout=0f;return;}
         if(Kind==NLWVehicleKind.Tank)SightDisplay();
         else if(_aim.IsValid() && _pipper.IsValid())
         {
@@ -3384,6 +3388,7 @@ private void RoadJets()
         _sightInstruments?.Release();
         _sightInstruments=null;
         _craftPanel=null;
+        _craftHud=null;
         _local=false;
         _flightInstruments?.Release();
         _flightInstruments=null;
@@ -15448,7 +15453,7 @@ public sealed class NorthlineService : Component
 		}
 		if(_deckHint.IsValid())_deckHint.Delete();
 		_deckHint=null;
-		if(_dash.IsValid())_dash.Style.Opacity=enabled?0f:_instrumentVisible?1f:0f;
+		if(_dash.IsValid())_dash.Style.Opacity=!enabled && ShowInstruments?1f:0f;
 		_refresh=0f;
 	}
 	private void ResetDeckView()
@@ -23018,12 +23023,13 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
     private Panel _dash;
     private Panel _fieldReticle;
     private NLWInstruments _instruments;
-    private bool _instrumentVisible=true;
+    private bool _gameHudVisible=true;
+    private bool ShowInstruments => _gameHudVisible && NLWPreferences.ShowHud();
     private Color _instrumentTint=new Color(0.97f,0.77f,0.302f);
     private Vector4 _instrumentEffects=new Vector4(1.68f,3.7f,0.55f,0.46f);
     public void SetInstrumentStyle(bool visible,Color tint,Vector4 effects)
     {
-        _instrumentVisible=visible;
+        _gameHudVisible=visible;
         _instrumentTint=tint;
         _instrumentEffects=effects;
     }
@@ -23068,15 +23074,17 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
         var rider=seat.GetOccupant();
         if(_deckFocus){DeckHover();return;}
         WheelControls(rider,driving);
-        if(_fieldReticle.IsValid())_fieldReticle.Style.Opacity=driving && FieldAiming?1f:0f;
+        bool visible=ShowInstruments;
+        if(_fieldReticle.IsValid())_fieldReticle.Style.Opacity=visible && driving && FieldAiming?1f:0f;
         if(Time.Now<_refresh)return;
         _refresh=Time.Now+0.033f;
+        _dash.Style.Opacity=visible?1f:0f;
+        if(!visible)return;
         string prompt="";
         if(driving && _car.TowTarget.IsValid())prompt=_car.Winching?NLWText.Get("nlw.ui.414dd106d314").Replace("{Service}",NLWKeys.Display(NLWKeys.Service)):NLWText.Get("nlw.ui.aae5f129b1d3").Replace("{Service}",NLWKeys.Display(NLWKeys.Service));
         else if(driving && _near.IsValid())prompt=_near.Pump?NLWText.Get("nlw.ui.8b64e300bd6b").Replace("{Service}",NLWKeys.Display(NLWKeys.Service)):NLWText.Get("nlw.ui.17bda50ff91f").Replace("{Service}",NLWKeys.Display(NLWKeys.Service));
         if(driving && NoticeTime>Time.Now)prompt=LocalNotice;
-        _dash.Style.Opacity=_instrumentVisible?1f:0f;
-        if(_instrumentVisible)_instruments.Show(_dash,_car,this,_lights,seat,prompt,_instrumentTint,_instrumentEffects);
+        _instruments.Show(_dash,_car,this,_lights,seat,prompt,_instrumentTint,_instrumentEffects);
     }
 
 	[Property, Hide, Sync(SyncFlags.FromHost)] public int IndicatorSpot {get;set;}
@@ -24560,7 +24568,8 @@ public static class NLWPreferences
         0f, // 28: speed display, metric by default
         0f, // 29: invert full throttle on keyboard
         0f, // 30: reserve Aggressor spawning for the host and administrators
-        1f // 31: preload local vehicle textures on this client
+        1f, // 31: preload local vehicle textures on this client
+        1f // 32: show Northline instruments and sights on this client
     };
     private static readonly float[] Values = new float[Defaults.Length];
 
@@ -24642,6 +24651,7 @@ public static class NLWPreferences
     }
     public static bool Miles() => Read(28) > 0f;
     public static bool PreloadTextures() => Read(31) > 0f;
+    public static bool ShowHud() => Read(32) > 0f;
     public static int Speed( float inchesPerSecond, bool miles )
     {
         return (int)MathF.Round( MathF.Abs(inchesPerSecond) * (miles ? 1f / 17.6f : 0.09144f) );

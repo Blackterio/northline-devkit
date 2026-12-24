@@ -18374,9 +18374,9 @@ public sealed class NorthlineService : Component
 	internal float LayerDetailGain(int band,float rev,float breath)
 	{
 		int p=LayerProfile;
-		if(band==4)return (p==9 || p==14?.122f:.095f)+.045f*rev;
-		float intake=p==0 || p==6 || p==13?.198f:p==9 || p==12?.132f:.164f;
-		return breath*(.118f+intake*rev);
+		if(band==4)return (p==9 || p==14?.094f:.071f)+.035f*rev;
+		float intake=p==0 || p==6 || p==13?.162f:p==9 || p==12?.108f:.134f;
+		return breath*(.094f+intake*rev);
 	}
 
 	private static float LayerFade(float value,float start,float end)
@@ -27396,6 +27396,9 @@ Northline engine recordings
 These sound effects are edited composites. Northline selected excerpts,
 converted them to mono, adjusted the speed along the recorded engine orders,
 equalized the exhaust, intake and mechanical detail, and mixed loop transitions.
+The mixes also use the original Northline vehicle loops (Rockstar Games,
+Styled and the Glide contributors, credited in LICENSE). The two-channel
+aircraft and special vehicle mixes blend the original and processed takes.
 Recordings represent engine families. They are not measurements of each vehicle.
 
 Wikimedia Commons recordings, licensed by their authors under CC BY 3.0

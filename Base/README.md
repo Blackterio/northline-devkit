@@ -6,9 +6,9 @@ Northline adds 170 vehicles, a fuel pump and two service lifts to Sandbox in s&b
 
 ## Source snapshot
 
-**Workshop release 2026-12-24** · Steam manifest `2745514372410910527` · Tested with s&box 26.12.18
+**Workshop release 2026-12-24** · Steam manifest `7264478427604303700` · Tested with s&box 26.12.18
 
-This editable project matches the [Northline Vehicles release on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766). All 12 car engines and three stock motorcycle profiles blend ten audio layers each. The release includes updated V8 recordings, corrected factory profiles for seven vehicles and 24 remastered specialty vehicle tracks. The Workshop package preserves these recordings as 48 kHz, 16-bit PCM. Recording credits are listed in [LICENSE](LICENSE). Existing presets and vehicle projects pick up the sounds automatically.
+This editable project matches the [Northline Vehicles release on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766). All 12 car engines and three stock motorcycle profiles blend the original Northline loops with field recordings. The original sound leads at idle and on deceleration. The mix also restores part of the original sound to 24 aircraft and specialty vehicle tracks. The Workshop package keeps the recordings in 48 kHz, 16-bit PCM. See [LICENSE](LICENSE) for credits. Existing presets and vehicle projects pick up the changes automatically.
 
 All 12 engines have new meshes and illustrated previews. Each of the five superchargers uses the mounting plate and belt drive for the selected engine. The two turbochargers share a new material with the engines. Existing saves and vehicle projects need no changes.
 
@@ -199,7 +199,7 @@ Service uses no in-game currency. The server verifies the driver and the occupie
 
 ### Engine, transmission and handling
 
-- **Engine sound.** Use **Listen to engine** on the lift to preview a swap. The 12 car engines and three stock motorcycle profiles use six rev ranges, two deceleration layers, intake and mechanical detail. The layers follow the firing rhythm of the engine, including the uneven beat of the V-twin and the two-rotor exhaust note. Engine swaps carry the same recordings onto the road. The sound credits are in LICENSE.
+- **Engine sound.** Use **Listen to engine** on the lift to preview a swap. The 12 car engines and three stock motorcycle profiles blend the original Northline loops with field recordings. The original tone leads at idle and on deceleration. The field recordings come forward as the engine revs higher. Each profile has six rev ranges, two deceleration layers, intake and mechanical detail. Engine swaps carry the same mix onto the road. The sound credits are in LICENSE.
 - **Gear changes.** The driver reaches for the lever as a shift approaches. Power pauses while the lever crosses neutral. The gear display changes when the new gear engages. The driver and passengers hear the click in first person. The installed gearbox sets the duration of the throw, and the engine volume control also adjusts the click.
 - **Revving.** While stationary, hold **Space** and repeatedly press and release the throttle. The body rocks on the suspension, especially with a powerful engine. The rocking settles at steady RPM. The engine and accessories also rock around the crankshaft axis. Increasing power above stock raises engine pitch, especially at high RPM. You can hear this under **Listen to engine**.
 - **Drag launch.** Use rear-wheel drive, at least 820 hp without nitro and a Stage 3 supercharger. Under **Wheels and suspension → Tires → Tread**, select **Drag slick** on the rear. Set **Tire size** to 100% at the front and at least 112% at the rear. For other sizes, use a rear percentage at least 12% larger than the front. At rest, hold **Space** and apply full throttle, normally **Shift + W**. At 90–100% of the rev limit, release only **Space**. More RPM and power lift the front higher. More power sustains the wheelie longer. Easing off the throttle brings the front down sooner.

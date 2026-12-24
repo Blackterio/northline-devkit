@@ -6,9 +6,13 @@ Northline adds 170 vehicles, a fuel pump and two service lifts to Sandbox in s&b
 
 ## Source snapshot
 
-**Workshop release 2026-12-24** · Steam manifest `848038357008462771` · Tested with s&box 26.12.18
+**Workshop release 2026-12-25** (UTC+03:00) · Steam manifest `7919435720718760592` · Tested with s&box 26.12.18
 
-This editable project matches the [Northline Vehicles release on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766). This release keeps vinyl aligned across moving panels and isolates gear lever and handbrake animation from the body. The fix applies to existing presets.
+This editable project matches the [Northline Vehicles release on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766). Heavy vehicles retain suspension support when tires sink deep into [soft ground](../docs/Other-Vehicles.md#trucks-utility-vehicles-buses-and-service-vehicles). A driver in a plain `BaseChair` can turn their head without pulling their hands off the wheel. The flashlight key controls the headlights in vehicles without `NorthlineService`.
+
+For a quieter custom engine, [configure `NLWAudio.RideMix`](../docs/Vehicle-Setup.md). Existing vehicles keep their previous sound balance. Thanks to [Blackterio](https://github.com/Blackterio) for [#8](https://github.com/dispersivia-oss/northline-devkit/pull/8), [#10](https://github.com/dispersivia-oss/northline-devkit/pull/10), [#11](https://github.com/dispersivia-oss/northline-devkit/pull/11) and [#12](https://github.com/dispersivia-oss/northline-devkit/pull/12).
+
+Existing presets retain the previous fixes for vinyl on moving panels, gear lever animation and handbrake animation.
 
 All 12 car engines and three stock motorcycle profiles blend the original Northline loops with field recordings. The original sound leads at idle and on deceleration. The mix also restores part of the original sound to 24 aircraft and specialty vehicle tracks. The Workshop package keeps the recordings in 48 kHz, 16-bit PCM. See [LICENSE](LICENSE) for credits. Existing presets and vehicle projects pick up the changes automatically.
 

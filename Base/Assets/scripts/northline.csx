@@ -4506,6 +4506,7 @@ private void ScheduleVisuals()
 		ReadPreferences( occupant );
 		bool driving = ReadsInput( occupant ) && !DriverExiting;
 		if ( !driving && _dragDriver != null ) ResetDragLaunch();
+		if ( GearReach > 0f && (!driving || (Service.IsValid() && Service.Dock.IsValid())) ) ResetGearChange();
 		if ( !driving || _controlOwner != occupant || _controlsUntil < Time.Now ) ResetControls();
 		if ( driving && !occupant.IsProxy ) ReadAuxiliaryInput( occupant );
 		if ( Service.IsValid() && Service.Dock.IsValid() )
@@ -5356,6 +5357,65 @@ private void LoadUnderWheel(int i,PhysicsBody other,Vector3 point,Vector3 normal
 
 	private float WorkshopShift => Service.IsValid() ? Service.ShiftFactor() : 1f;
 	private float WorkshopPower => Service.IsValid() ? Service.PowerFactor() : 1f;
+	internal bool UsesGearLever => IsRoadVehicle && !IsBike && !IsQuad && !Tracked;
+	[Sync( SyncFlags.FromHost )] internal float GearReach { get; private set; }
+	[Sync( SyncFlags.FromHost )] internal int ShiftTarget { get; private set; }
+	[Sync( SyncFlags.FromHost )] internal float ShiftStroke { get; private set; }
+	private const float ReachTime = 0.22f;
+	private float _lastShaftRpm, _shaftRate;
+
+	private void ResetGearChange()
+	{
+		ShiftTarget = 0;
+		GearReach = ShiftStroke = _lastShaftRpm = _shaftRate = 0f;
+	}
+
+	private void UpdateGearChange( float[] gears, float pedal, float throttle, float idle, float redline,
+		float shaftRpm, bool slow, bool hold, float dt )
+	{
+		if ( Gear == 0 )
+		{
+			Gear = SelectGear( Handling, gears, pedal, throttle, idle, redline, shaftRpm, slow );
+			ClutchEngagement = 0f;
+			_lastShaftRpm = shaftRpm;
+			return;
+		}
+
+		var rate = (shaftRpm - _lastShaftRpm) / dt;
+		_lastShaftRpm = shaftRpm;
+		_shaftRate = MathX.Lerp( _shaftRate, rate, 1f - MathF.Exp( -14f * dt ) );
+		if ( ShiftTarget != 0 )
+		{
+			bool reversing = ShiftTarget < 0 || Gear < 0;
+			bool unsafeShift = reversing
+				? ServiceBrakePressed || pedal * ShiftTarget <= 0f
+				: ShiftTarget < Gear && shaftRpm * GearRatio( Handling, gears, ShiftTarget ) > redline;
+			if ( !unsafeShift )
+			{
+				ShiftStroke = MathF.Min( 1f, ShiftStroke + dt / MathF.Max( dt, Handling.ShiftTime * WorkshopShift ) );
+				if ( ShiftStroke < 1f ) return;
+				Gear = ShiftTarget;
+			}
+			ShiftTarget = 0;
+			ShiftStroke = 0f;
+			return;
+		}
+
+		int requested = hold ? Gear : BurnoutActive ? 1 :
+			SelectGear( Handling, gears, pedal, throttle, idle, redline, shaftRpm, slow );
+		bool reaching = requested != Gear;
+		if ( !reaching && !slow && !HandbrakeEngaged && GroundedWheels > 0 &&
+			((_shaftRate < -25f && Gear > 1) || (_shaftRate > 25f && Gear > 0 && Gear < gears.Length)) )
+		{
+			var ahead = shaftRpm + Math.Clamp( _shaftRate * ReachTime, -shaftRpm * .25f, shaftRpm * .25f );
+			reaching = SelectGear( Handling, gears, pedal, throttle, idle, redline, ahead, false ) != Gear;
+		}
+		GearReach = GearReach.Approach( reaching ? 1f : 0f, dt / (reaching ? ReachTime : .24f) );
+		if ( GearReach < 1f || requested == Gear ) return;
+
+		ShiftTarget = requested;
+		ClutchEngagement = _handbrakeRpm = 0f;
+	}
 	private float _shiftRemaining;
 	private float _handbrakeRpm;
 	private float _launchCharge;
@@ -5376,6 +5436,7 @@ private void LoadUnderWheel(int i,PhysicsBody other,Vector3 point,Vector3 normal
 		_crawlSpinLimit = 0f;
 		if ( parked || !EngineRunning || gears == null || gears.Length == 0 )
 		{
+			ResetGearChange();
 			Gear = 0;
 			EngineRpm = EngineRunning ? idle : 0f;
 			ThrottleAmount = _shiftRemaining = ClutchEngagement = _handbrakeRpm = 0f;
@@ -5401,7 +5462,9 @@ private void LoadUnderWheel(int i,PhysicsBody other,Vector3 point,Vector3 normal
 		}
 		if ( ForwardSpeed < 0f ) rollingShaftRpm = 0f;
 		var holdGear = HandbrakeEngaged && Gear > 0 && pedal >= 0f && !ServiceBrakePressed;
-		if ( _shiftRemaining <= 0f && !holdGear )
+		if ( UsesGearLever )
+			UpdateGearChange( gears, pedal, throttle, idle, redline, rollingShaftRpm, slowEnoughToLaunch, holdGear, dt );
+		else if ( _shiftRemaining <= 0f && !holdGear )
 		{
 			var requested = BurnoutActive ? 1
 				: SelectGear( tuning, gears, pedal, throttle, idle, redline, rollingShaftRpm, slowEnoughToLaunch );
@@ -5416,8 +5479,8 @@ private void LoadUnderWheel(int i,PhysicsBody other,Vector3 point,Vector3 normal
 			}
 		}
 
-		var shifting = _shiftRemaining > 0f;
-		var shiftClutch = shifting ? Math.Clamp( 1f - 2f * _shiftRemaining / MathF.Max( dt, tuning.ShiftTime * WorkshopShift ), 0f, 1f ) : 1f;
+		var shifting = ShiftTarget != 0 || _shiftRemaining > 0f;
+		var shiftClutch = ShiftTarget != 0 ? 0f : shifting ? Math.Clamp( 1f - 2f * _shiftRemaining / MathF.Max( dt, tuning.ShiftTime * WorkshopShift ), 0f, 1f ) : 1f;
 		var directionMatches = pedal * Gear >= 0f;
 		var requestedThrottle = directionMatches ? throttle : 0f;
 		var accelerating = pedal > 0f && requestedThrottle > 0f;
@@ -5440,7 +5503,7 @@ private void LoadUnderWheel(int i,PhysicsBody other,Vector3 point,Vector3 normal
 			_burnoutSpin = redline * 0.93f * ThrottleAmount / (RadiansToRpm * gearRatio * FinalDriveRatio * drivenShare);
 		}
 		var coupledRpm = DriveShaftAngularSpeed * RadiansToRpm * gearRatio * MathF.Sign( Gear );
-		var targetRpm = shifting ? rollingShaftRpm * gearRatio : coupledRpm;
+		var targetRpm = ShiftTarget != 0 ? rollingShaftRpm * GearRatio( tuning, gears, ShiftTarget ) : shifting ? rollingShaftRpm * gearRatio : coupledRpm;
 		if ( !shifting && !HandbrakeEngaged && !BurnoutActive && Math.Abs( Gear ) == 1 && GroundedWheels > 0 )
 			targetRpm = MathF.Max( targetRpm, idle + (redline - idle) * 0.28f * ThrottleAmount );
 		var crankTorque = UpdateEngineTorque( tuning, idle, redline, targetRpm, clutchSlip, accelerating, quickRev, shifting, dt );
@@ -7786,6 +7849,31 @@ public sealed class NLWAudio : Component
 	private float _coastMix;
 	private float _shiftCut;
 	private int _previousGear;
+	private SoundEvent _gearEvent;
+	private SoundHandle _gearSound;
+
+	private void MixGearSound( int gear )
+	{
+		if ( !_firstPersonSeat || !_riding || !Car.UsesGearLever )
+		{
+			if ( _gearSound != null ) Stop( ref _gearSound );
+			return;
+		}
+		if ( gear == 0 || _previousGear == 0 ) return;
+		if ( _gearEvent == null && (Car.GearReach > 0f || gear != _previousGear) )
+			_gearEvent = CreateSoundEvent( SoundFile.Load( "sounds/nlw/contacts/shift.vsnd" ), 100f, true );
+		if ( gear == _previousGear || _gearEvent == null ) return;
+		var gain = NLWAudioLevels.Motor();
+		if ( gain <= 0f ) return;
+		Stop( ref _gearSound );
+		_gearSound = Sound.Play( _gearEvent );
+		if ( !_gearSound.IsValid() ) return;
+		_gearSound.ListenLocal = true;
+		_gearSound.OcclusionEnabled = false;
+		_gearSound.Volume = .64f * gain;
+		_gearSound.Pitch = (gear > _previousGear ? 1.04f : .94f) * Game.Random.Float( .975f, 1.025f );
+	}
+
 
 	protected override void OnStart()
 	{
@@ -8052,6 +8140,7 @@ public sealed class NLWAudio : Component
 
 		if ( gear > 0 && _previousGear > 0 && gear != _previousGear )
 			_shiftCut = 1f;
+		MixGearSound( gear );
 		_previousGear = gear;
 		var load = throttle * (gear == 0 ? 1f : MathX.Lerp( 0.62f, 1f, clutch )) * (1f - 0.28f * _shiftCut);
 		_shiftCut = _shiftCut.LerpTo( 0f, Fade( 11f, dt ) );
@@ -8182,6 +8271,7 @@ public sealed class NLWAudio : Component
 		Stop( ref _horn );
 		Stop( ref _flame );
 		StopEngineStartup();
+		Stop( ref _gearSound );
 		ResetCabinAcoustics();
 		_wasHornDown = false;
 	}
@@ -18405,7 +18495,7 @@ public sealed class NorthlineService : Component
 		if(path=="models/nlw_catalog/catalog_05/models/northline/gtav/dinka_citi/dinka_citi.vmdl"){ _deckPoint=new Vector3(24.09f,0f,0f); _doorPoint=new Vector3(26f,28.93f,-14f); _shelfPoint=Vector3.Zero; _dashMount=new Vector3(32f,-6f,4.549f); _dashLeft=new Vector3(29.5f,13f,5.077f); _dashCenter=new Vector3(32f,0f,4.65f); _dashRight=new Vector3(31.5f,-12f,3.813f); SetHinge("Trunk",new Angles(55,0,0)); _shiftBase=new Vector3(12.599f,0.192f,-10.959f); _brakeBase=new Vector3(-1.401f,2.85f,-10.981f); _stockShift=new Vector3(16.292f,0.192f,-10.959f); _stockBrake=new Vector3(-1.401f,2.85f,-10.981f); _dashScale=0.94f; FitEngine(1,65f,-3f,0.93f,1,16f,20f,0f,6.08f,5.25f,-9.02f); return; }
 		if(path=="models/nlw_catalog/catalog_05/models/northline/gtav/dinka_jester/dinka_jester.vmdl"){ _deckPoint=new Vector3(13.73f,-1f,16f); _doorPoint=new Vector3(22f,34.9f,4f); _shelfPoint=new Vector3(-57f,15f,16.21f); _dashMount=new Vector3(22f,-9f,23.602f); _dashLeft=new Vector3(22f,9.5f,25.176f); _dashCenter=new Vector3(24f,-0.5f,23.419f); _dashRight=new Vector3(22f,-12f,23.672f); SetHinge("Trunk",new Angles(55,0,0)); _shiftBase=new Vector3(5.79f,0.412f,4.614f); _brakeBase=new Vector3(-8.621f,2.85f,4.193f); _stockShift=new Vector3(5.79f,0.412f,4.614f); _stockBrake=new Vector3(-8.621f,2.85f,4.193f); _dashScale=0.94f; FitEngine(2,64f,18f,0.98f,1,19f,16f,3f,4.94f,4f,-0.56f); return; }
 		if(path=="models/nlw_catalog/fleet/models/northline/gtav/dinka_kanjo_sj_custom/dinka_kanjo_sj_custom.vmdl"){ _deckPoint=new Vector3(21.38f,0f,20f); _doorPoint=new Vector3(18f,32.4f,4f); _shelfPoint=new Vector3(-65f,15f,30.38f); _dashMount=new Vector3(29f,-9f,26.313f); _dashLeft=new Vector3(30f,8f,26.318f); _dashCenter=new Vector3(26f,0f,25.853f); _dashRight=new Vector3(29f,-12f,26.311f); _shiftBase=new Vector3(5.108f,-0.157f,5.902f); _brakeBase=new Vector3(-6.734f,2.85f,8.921f); _stockShift=new Vector3(5.108f,-0.157f,5.902f); _stockBrake=new Vector3(-6.734f,2.85f,8.921f); _dashScale=0.94f; FitEngine(1,63f,19f,0.94f,1,18f,19f,5f,6.48f,5.25f,3.32f); return; }
-		if(path=="models/nlw_catalog/sbcore_vehicles_core/models/gta5/vehicles/dukes/chassis.vmdl"){ _deckPoint=new Vector3(16.12f,0f,7f); _doorPoint=Vector3.Zero; _shelfPoint=Vector3.Zero; _dashMount=new Vector3(22.5f,-9f,15.034f); _dashLeft=new Vector3(22.5f,12f,14.961f); _dashCenter=new Vector3(22.5f,0f,15.012f); _dashRight=new Vector3(22.5f,-12f,15.01f); _shiftBase=new Vector3(3.4f,0.4f,-6.8f); _brakeBase=new Vector3(-11.6f,2.35f,-6.4f); _stockShift=new Vector3(17.9f,1.3f,-6.9f); _stockBrake=new Vector3(0.5f,2f,-6.1f); _dashScale=0.94f; FitEngine(3,74f,8f,1.08f,1,19f,15f,2f,4.2f,5.25f,-13.76f); return; }
+		if(path=="models/nlw_catalog/sbcore_vehicles_core/models/gta5/vehicles/dukes/chassis.vmdl"){ _deckPoint=new Vector3(16.12f,0f,7f); _doorPoint=Vector3.Zero; _shelfPoint=Vector3.Zero; _dashMount=new Vector3(22.5f,-9f,15.034f); _dashLeft=new Vector3(22.5f,12f,14.961f); _dashCenter=new Vector3(22.5f,0f,15.012f); _dashRight=new Vector3(22.5f,-12f,15.01f); _shiftBase=new Vector3(3.4f,0.4f,-6.8f); _brakeBase=new Vector3(-11.6f,2.35f,-6.4f); _stockShift=new Vector3(7.483f,0f,-2.609f); _stockBrake=new Vector3(0.5f,2f,-6.1f); _dashScale=0.94f; FitEngine(3,74f,8f,1.08f,1,19f,15f,2f,4.2f,5.25f,-13.76f); return; }
 		if(path=="models/nlw_catalog/catalog_03/models/northline/gtav/dundreary_admiral/dundreary_admiral.vmdl"){ _deckPoint=new Vector3(24.23f,0f,6f); _doorPoint=new Vector3(21f,37.89f,-9f); _shelfPoint=new Vector3(-66f,15f,14.62f); _dashMount=new Vector3(27.5f,-9f,14.559f); _dashLeft=new Vector3(27.5f,12f,14.561f); _dashCenter=new Vector3(27.5f,0f,14.555f); _dashRight=new Vector3(27.5f,-12f,14.56f); SetHinge("Trunk",new Angles(55,0,0)); _shiftBase=new Vector3(9.177f,1.5f,-6.36f); _brakeBase=new Vector3(-3.823f,2.85f,-3.092f); _stockShift=new Vector3(9.177f,1.5f,-6.36f); _stockBrake=new Vector3(-3.823f,2.85f,-3.092f); _dashScale=0.94f; FitEngine(3,62f,9f,1.06f,1,14f,17f,4f,3.48f,5.25f,0.03f); return; }
 		if(path=="models/nlw_catalog/catalog_03/models/northline/gtav/dundreary_landstalker/dundreary_landstalker.vmdl"){ _deckPoint=new Vector3(33.58f,0f,22f); _doorPoint=new Vector3(32f,35.44f,3f); _shelfPoint=Vector3.Zero; _dashMount=new Vector3(39f,-9.5f,35.353f); _dashLeft=new Vector3(39f,12f,35.353f); _dashCenter=new Vector3(38f,0f,34.358f); _dashRight=new Vector3(39f,-12f,35.353f); SetHinge("Trunk",new Angles(55,0,0)); _shiftBase=new Vector3(18.395f,2.316f,6.104f); _brakeBase=new Vector3(6.066f,2.85f,9.275f); _stockShift=new Vector3(18.395f,2.316f,6.104f); _stockBrake=new Vector3(6.066f,2.85f,9.275f); _dashScale=0.94f; FitEngine(6,78f,31f,1.03f,1,14f,17f,2f,4.47f,4.76f,10.34f); return; }
 		if(path=="models/nlw_catalog/fleet/models/northline/gtav/dundreary_regina/dundreary_regina.vmdl"){ _deckPoint=new Vector3(19.04f,0f,-3f); _doorPoint=new Vector3(15f,39.77f,-16f); _shelfPoint=Vector3.Zero; _dashMount=new Vector3(22.5f,-9f,10.217f); _dashLeft=new Vector3(22.5f,12f,10.216f); _dashCenter=new Vector3(22.5f,0f,10.221f); _dashRight=new Vector3(22.5f,-12f,10.211f); _shiftBase=new Vector3(2.859f,0f,-14.128f); _brakeBase=new Vector3(-10.141f,2.85f,-14.128f); _stockShift=new Vector3(2.859f,0f,-14.128f); _stockBrake=new Vector3(-10.141f,2.85f,-14.128f); _dashScale=0.94f; FitEngine(3,66f,7f,1.06f,1,14f,17f,3f,2.38f,5.25f,-0.35f); return; }
@@ -18463,26 +18553,26 @@ public sealed class NorthlineService : Component
 		if(path=="models/nlw_catalog/fleet/models/northline/gtav/vulcar_ingot/vulcar_ingot.vmdl"){ _deckPoint=new Vector3(24.62f,0f,4.48f); _doorPoint=new Vector3(22f,33.08f,-10f); _shelfPoint=Vector3.Zero; _dashMount=new Vector3(30f,-9f,12.528f); _dashLeft=new Vector3(30f,12f,13.642f); _dashCenter=new Vector3(30f,-2f,12.586f); _dashRight=new Vector3(30f,-12f,12.526f); SetHinge("Trunk",new Angles(80,0,0)); _shiftBase=new Vector3(4.599f,1.987f,-12.166f); _brakeBase=new Vector3(-6.453f,2.85f,-10.447f); _stockShift=new Vector3(4.599f,1.987f,-12.166f); _stockBrake=new Vector3(-6.453f,2.85f,-10.447f); _dashScale=0.94f; FitEngine(1,70f,5f,1.06f,1,17.9f,17f,4f,5.23f,4.95f,-7.23f); return; }
 		if(path=="models/nlw_catalog/sedans/models/northline/gtav/vulcar_warrener/vulcar_warrener.vmdl"){ _deckPoint=new Vector3(19.9f,0f,25f); _doorPoint=new Vector3(24f,32.64f,11f); _shelfPoint=new Vector3(-57f,18f,38.71f); _dashMount=new Vector3(27.5f,-9f,32.96f); _dashLeft=new Vector3(27.5f,12f,32.918f); _dashCenter=new Vector3(27.5f,0f,32.958f); _dashRight=new Vector3(27.5f,-12f,32.946f); _shiftBase=new Vector3(5.828f,0f,10.613f); _brakeBase=new Vector3(-4.172f,2.85f,10.613f); _stockShift=new Vector3(5.828f,0f,10.613f); _stockBrake=new Vector3(-4.172f,2.85f,10.613f); _dashScale=0.94f; FitEngine(1,66f,24f,0.97f,-1,14f,20.9f,4f,5.12f,5.25f,6.66f); return; }
 		if(path=="models/nlw_catalog/fleet/models/northline/gtav/zirconium_stratum/zirconium_stratum.vmdl"){ _deckPoint=new Vector3(20.28f,-1f,17f); _doorPoint=new Vector3(19f,33.61f,2f); _shelfPoint=Vector3.Zero; _dashMount=new Vector3(28.5f,-9f,22.755f); _dashLeft=new Vector3(28.5f,12f,23.619f); _dashCenter=new Vector3(28.5f,0f,23.015f); _dashRight=new Vector3(28.5f,-12f,22.744f); _shiftBase=new Vector3(7.508f,0f,-0.116f); _brakeBase=new Vector3(-5.492f,2.85f,0.897f); _stockShift=new Vector3(7.508f,0f,-0.116f); _stockBrake=new Vector3(-5.492f,2.85f,0.897f); _dashScale=0.94f; FitEngine(2,69f,17f,1.06f,1,14f,19.3f,2f,4.62f,5.09f,-3.94f); return; }
-		if(path=="models/nlw_catalog/jalopy/dukes_jalopy.vmdl"){ _deckPoint=new Vector3(16.12f,0f,7f); _doorPoint=Vector3.Zero; _shelfPoint=Vector3.Zero; _dashMount=new Vector3(22.5f,-9f,15.034f); _dashLeft=new Vector3(22.5f,12f,14.961f); _dashCenter=new Vector3(22.5f,0f,15.012f); _dashRight=new Vector3(22.5f,-12f,15.01f); _shiftBase=new Vector3(3.4f,0.4f,-6.8f); _brakeBase=new Vector3(-11.6f,2.35f,-6.4f); _stockShift=new Vector3(17.9f,1.3f,-6.9f); _stockBrake=new Vector3(0.5f,2f,-6.1f); _dashScale=0.94f; FitEngine(3,67f,18f,1.35f,1,23f,23f,0f,0f,5.25f,-17f); return; }
-if(path=="models/nlw_catalog/craft/nlw_kuruma_shell.vmdl"){ _dashMount=new Vector3(30.991f,0f,11.904f); _dashLeft=new Vector3(30.991f,23.422f,11.904f); _dashCenter=new Vector3(30.991f,0f,11.904f); _dashRight=new Vector3(30.991f,-23.422f,11.904f); _dashScale=.8f; _shiftBase=new Vector3(10.973f,0f,-8.502f); _brakeBase=new Vector3(0.973f,3f,-9.502f); _deckPoint=new Vector3(29.991f,0f,2.904f); _doorPoint=new Vector3(0.973f,39.465f,-9.502f); _shelfPoint=new Vector3(-21.027f,0f,2.498f); FitEngine(1,70.31f,3.828f,0.91f,1,15.47f,16.38f,0f,1f,4.55f,-15.282f); return; }
-if(path=="models/nlw_catalog/craft/nlw_coquette_shell.vmdl"){ _dashMount=new Vector3(10.815f,0f,24.816f); _dashLeft=new Vector3(10.815f,23.238f,24.816f); _dashCenter=new Vector3(10.815f,0f,24.816f); _dashRight=new Vector3(10.815f,-23.238f,24.816f); _dashScale=.8f; _shiftBase=new Vector3(-9.178f,0f,4.814f); _brakeBase=new Vector3(-19.178f,3f,3.814f); _deckPoint=new Vector3(9.815f,0f,15.816f); _doorPoint=new Vector3(-19.178f,39.29f,3.814f); _shelfPoint=new Vector3(-41.178f,0f,15.814f); FitEngine(11,61.954f,17.836f,0.91f,1,15.47f,16.38f,0f,1f,4.55f,-1.274f); return; }
-if(path=="models/nlw_catalog/craft/nlw_futo_shell.vmdl"){ _dashMount=new Vector3(23.038f,0f,20.788f); _dashLeft=new Vector3(23.038f,20.358f,20.788f); _dashCenter=new Vector3(23.038f,0f,20.788f); _dashRight=new Vector3(23.038f,-20.358f,20.788f); _dashScale=.8f; _shiftBase=new Vector3(2.572f,0f,-0.695f); _brakeBase=new Vector3(-7.428f,3f,-1.695f); _deckPoint=new Vector3(22.038f,0f,11.788f); _doorPoint=new Vector3(-7.428f,38.381f,-1.695f); _shelfPoint=new Vector3(-29.428f,0f,10.305f); FitEngine(1,66.328f,12.189f,0.91f,1,15.47f,16.38f,0f,1f,4.55f,-6.921f); return; }
-if(path=="models/nlw_catalog/craft/nlw_voltic2_shell.vmdl"){ _dashMount=new Vector3(26.051f,0f,12.507f); _dashLeft=new Vector3(26.051f,21.331f,12.507f); _dashCenter=new Vector3(26.051f,0f,12.507f); _dashRight=new Vector3(26.051f,-21.331f,12.507f); _dashScale=.8f; _shiftBase=new Vector3(7.053f,0f,-7.992f); _brakeBase=new Vector3(-2.946f,3f,-8.992f); _deckPoint=new Vector3(25.051f,0f,3.507f); _doorPoint=new Vector3(-2.946f,37.379f,-8.992f); _shelfPoint=new Vector3(-24.947f,0f,3.008f); FitEngine(4,60.954f,2.987f,0.91f,-1,15.47f,16.38f,0f,1f,4.55f,-16.123f); return; }
-if(path=="models/nlw_catalog/craft/nlw_zentorno_shell.vmdl"){ _dashMount=new Vector3(29.753f,0f,9.328f); _dashLeft=new Vector3(29.753f,22.903f,9.328f); _dashCenter=new Vector3(29.753f,0f,9.328f); _dashRight=new Vector3(29.753f,-22.903f,9.328f); _dashScale=.8f; _shiftBase=new Vector3(10.253f,0f,-12.173f); _brakeBase=new Vector3(0.253f,3f,-13.173f); _deckPoint=new Vector3(28.753f,0f,0.328f); _doorPoint=new Vector3(0.253f,39.9f,-13.173f); _shelfPoint=new Vector3(-21.747f,0f,-1.173f); FitEngine(12,-61.091f,5.336f,0.91f,-1,15.47f,16.38f,0f,1f,4.55f,-13.774f); return; }
-if(path=="models/nlw_catalog/craft/nlw_bullet_shell.vmdl"){ _dashMount=new Vector3(16.984f,0f,18.312f); _dashLeft=new Vector3(16.984f,26.441f,18.312f); _dashCenter=new Vector3(16.984f,0f,18.312f); _dashRight=new Vector3(16.984f,-26.441f,18.312f); _dashScale=.8f; _shiftBase=new Vector3(-3.016f,0f,-2.894f); _brakeBase=new Vector3(-13.016f,3f,-3.894f); _deckPoint=new Vector3(15.984f,0f,9.312f); _doorPoint=new Vector3(-13.016f,46.592f,-3.894f); _shelfPoint=new Vector3(-35.016f,0f,8.106f); FitEngine(6,-81.406f,20.104f,0.91f,-1,15.47f,16.38f,0f,1f,4.55f,0.994f); return; }
-if(path=="models/nlw_catalog/craft/nlw_entityxf_shell.vmdl"){ _dashMount=new Vector3(25.708f,0f,19.041f); _dashLeft=new Vector3(25.708f,23.17f,19.041f); _dashCenter=new Vector3(25.708f,0f,19.041f); _dashRight=new Vector3(25.708f,-23.17f,19.041f); _dashScale=.8f; _shiftBase=new Vector3(6.21f,0f,-2.555f); _brakeBase=new Vector3(-3.79f,3f,-3.555f); _deckPoint=new Vector3(24.708f,0f,10.041f); _doorPoint=new Vector3(-3.79f,40.201f,-3.555f); _shelfPoint=new Vector3(-25.79f,0f,8.445f); FitEngine(11,-60.465f,20.798f,0.91f,-1,15.47f,16.38f,0f,1f,4.55f,1.688f); return; }
-if(path=="models/nlw_catalog/craft/nlw_italigtb_shell.vmdl"){ _dashMount=new Vector3(22.235f,0f,22.155f); _dashLeft=new Vector3(22.235f,21.063f,22.155f); _dashCenter=new Vector3(22.235f,0f,22.155f); _dashRight=new Vector3(22.235f,-21.063f,22.155f); _dashScale=.8f; _shiftBase=new Vector3(3.238f,0f,0.159f); _brakeBase=new Vector3(-6.762f,3f,-0.841f); _deckPoint=new Vector3(21.235f,0f,13.155f); _doorPoint=new Vector3(-6.762f,40.468f,-0.841f); _shelfPoint=new Vector3(-28.762f,0f,11.159f); FitEngine(11,-74.119f,20.996f,0.91f,-1,15.47f,16.38f,0f,1f,4.55f,1.886f); return; }
-if(path=="models/nlw_catalog/craft/nlw_turismor_shell.vmdl"){ _dashMount=new Vector3(31.854f,0f,29.918f); _dashLeft=new Vector3(31.854f,21.11f,29.918f); _dashCenter=new Vector3(31.854f,0f,29.918f); _dashRight=new Vector3(31.854f,-21.11f,29.918f); _dashScale=.8f; _shiftBase=new Vector3(11.944f,0f,8.22f); _brakeBase=new Vector3(1.944f,3f,7.22f); _deckPoint=new Vector3(30.854f,0f,20.918f); _doorPoint=new Vector3(1.944f,40.101f,7.22f); _shelfPoint=new Vector3(-20.056f,0f,19.22f); FitEngine(12,-54.535f,21.616f,0.91f,1,15.47f,16.38f,0f,1f,4.55f,2.506f); return; }
-if(path=="models/nlw_catalog/craft/nlw_voltic_shell.vmdl"){ _dashMount=new Vector3(25.897f,0f,12.164f); _dashLeft=new Vector3(25.897f,19.702f,12.164f); _dashCenter=new Vector3(25.897f,0f,12.164f); _dashRight=new Vector3(25.897f,-19.702f,12.164f); _dashScale=.8f; _shiftBase=new Vector3(5.889f,0f,-8.832f); _brakeBase=new Vector3(-4.111f,3f,-9.832f); _deckPoint=new Vector3(24.897f,0f,3.164f); _doorPoint=new Vector3(-4.111f,37.379f,-9.832f); _shelfPoint=new Vector3(-26.111f,0f,2.168f); FitEngine(4,60.907f,3.046f,0.91f,-1,15.47f,16.38f,0f,1f,4.55f,-16.064f); return; }
-if(path=="models/nlw_catalog/craft/nlw_vacca_shell.vmdl"){ _dashMount=new Vector3(30.974f,0f,14.818f); _dashLeft=new Vector3(30.974f,23.319f,14.818f); _dashCenter=new Vector3(30.974f,0f,14.818f); _dashRight=new Vector3(30.974f,-23.319f,14.818f); _dashScale=.8f; _shiftBase=new Vector3(11.44f,0f,-6.483f); _brakeBase=new Vector3(1.44f,3f,-7.483f); _deckPoint=new Vector3(29.974f,0f,5.818f); _doorPoint=new Vector3(1.44f,42.997f,-7.483f); _shelfPoint=new Vector3(-20.56f,0f,4.517f); FitEngine(4,-55.802f,19.771f,0.91f,-1,15.47f,16.38f,0f,1f,4.55f,0.661f); return; }
-if(path=="models/nlw_catalog/craft/nlw_deluxo_shell.vmdl" || path=="models/nlw_catalog/craft/nlw_deluxo_time_shell.vmdl"){ _dashMount=new Vector3(12.619f,0f,17.012f); _dashLeft=new Vector3(12.619f,23f,17.012f); _dashCenter=new Vector3(12.619f,0f,17.012f); _dashRight=new Vector3(12.619f,-23f,17.012f); _dashScale=.8f; _shiftBase=new Vector3(-7.385f,0f,-2.981f); _brakeBase=new Vector3(-17.385f,3f,-3.981f); _deckPoint=new Vector3(11.619f,0f,8.012f); _doorPoint=new Vector3(-17.385f,36.77f,-3.981f); _shelfPoint=new Vector3(-39.385f,0f,8.019f); FitEngine(5,-68f,18f,0.84f,-1,14.28f,15.12f,0f,1f,4.2f,0.36f); return; }
+		if(path=="models/nlw_catalog/jalopy/dukes_jalopy.vmdl"){ _deckPoint=new Vector3(16.12f,0f,7f); _doorPoint=Vector3.Zero; _shelfPoint=Vector3.Zero; _dashMount=new Vector3(22.5f,-9f,15.034f); _dashLeft=new Vector3(22.5f,12f,14.961f); _dashCenter=new Vector3(22.5f,0f,15.012f); _dashRight=new Vector3(22.5f,-12f,15.01f); _shiftBase=new Vector3(3.4f,0.4f,-6.8f); _brakeBase=new Vector3(-11.6f,2.35f,-6.4f); _stockShift=new Vector3(7.483f,0f,-2.609f); _stockBrake=new Vector3(0.5f,2f,-6.1f); _dashScale=0.94f; FitEngine(3,67f,18f,1.35f,1,23f,23f,0f,0f,5.25f,-17f); return; }
+if(path=="models/nlw_catalog/craft/nlw_kuruma_shell.vmdl"){ _dashMount=new Vector3(30.991f,0f,11.904f); _dashLeft=new Vector3(30.991f,23.422f,11.904f); _dashCenter=new Vector3(30.991f,0f,11.904f); _dashRight=new Vector3(30.991f,-23.422f,11.904f); _dashScale=.8f; _shiftBase=new Vector3(10.973f,0f,-8.502f); _stockShift=_shiftBase; _brakeBase=new Vector3(0.973f,3f,-9.502f); _deckPoint=new Vector3(29.991f,0f,2.904f); _doorPoint=new Vector3(0.973f,39.465f,-9.502f); _shelfPoint=new Vector3(-21.027f,0f,2.498f); FitEngine(1,70.31f,3.828f,0.91f,1,15.47f,16.38f,0f,1f,4.55f,-15.282f); return; }
+if(path=="models/nlw_catalog/craft/nlw_coquette_shell.vmdl"){ _dashMount=new Vector3(10.815f,0f,24.816f); _dashLeft=new Vector3(10.815f,23.238f,24.816f); _dashCenter=new Vector3(10.815f,0f,24.816f); _dashRight=new Vector3(10.815f,-23.238f,24.816f); _dashScale=.8f; _shiftBase=new Vector3(-9.178f,0f,4.814f); _stockShift=_shiftBase; _brakeBase=new Vector3(-19.178f,3f,3.814f); _deckPoint=new Vector3(9.815f,0f,15.816f); _doorPoint=new Vector3(-19.178f,39.29f,3.814f); _shelfPoint=new Vector3(-41.178f,0f,15.814f); FitEngine(11,61.954f,17.836f,0.91f,1,15.47f,16.38f,0f,1f,4.55f,-1.274f); return; }
+if(path=="models/nlw_catalog/craft/nlw_futo_shell.vmdl"){ _dashMount=new Vector3(23.038f,0f,20.788f); _dashLeft=new Vector3(23.038f,20.358f,20.788f); _dashCenter=new Vector3(23.038f,0f,20.788f); _dashRight=new Vector3(23.038f,-20.358f,20.788f); _dashScale=.8f; _shiftBase=new Vector3(2.572f,0f,-0.695f); _stockShift=_shiftBase; _brakeBase=new Vector3(-7.428f,3f,-1.695f); _deckPoint=new Vector3(22.038f,0f,11.788f); _doorPoint=new Vector3(-7.428f,38.381f,-1.695f); _shelfPoint=new Vector3(-29.428f,0f,10.305f); FitEngine(1,66.328f,12.189f,0.91f,1,15.47f,16.38f,0f,1f,4.55f,-6.921f); return; }
+if(path=="models/nlw_catalog/craft/nlw_voltic2_shell.vmdl"){ _dashMount=new Vector3(26.051f,0f,12.507f); _dashLeft=new Vector3(26.051f,21.331f,12.507f); _dashCenter=new Vector3(26.051f,0f,12.507f); _dashRight=new Vector3(26.051f,-21.331f,12.507f); _dashScale=.8f; _shiftBase=new Vector3(7.053f,0f,-7.992f); _stockShift=_shiftBase; _brakeBase=new Vector3(-2.946f,3f,-8.992f); _deckPoint=new Vector3(25.051f,0f,3.507f); _doorPoint=new Vector3(-2.946f,37.379f,-8.992f); _shelfPoint=new Vector3(-24.947f,0f,3.008f); FitEngine(4,60.954f,2.987f,0.91f,-1,15.47f,16.38f,0f,1f,4.55f,-16.123f); return; }
+if(path=="models/nlw_catalog/craft/nlw_zentorno_shell.vmdl"){ _dashMount=new Vector3(29.753f,0f,9.328f); _dashLeft=new Vector3(29.753f,22.903f,9.328f); _dashCenter=new Vector3(29.753f,0f,9.328f); _dashRight=new Vector3(29.753f,-22.903f,9.328f); _dashScale=.8f; _shiftBase=new Vector3(10.253f,0f,-12.173f); _stockShift=_shiftBase; _brakeBase=new Vector3(0.253f,3f,-13.173f); _deckPoint=new Vector3(28.753f,0f,0.328f); _doorPoint=new Vector3(0.253f,39.9f,-13.173f); _shelfPoint=new Vector3(-21.747f,0f,-1.173f); FitEngine(12,-61.091f,5.336f,0.91f,-1,15.47f,16.38f,0f,1f,4.55f,-13.774f); return; }
+if(path=="models/nlw_catalog/craft/nlw_bullet_shell.vmdl"){ _dashMount=new Vector3(16.984f,0f,18.312f); _dashLeft=new Vector3(16.984f,26.441f,18.312f); _dashCenter=new Vector3(16.984f,0f,18.312f); _dashRight=new Vector3(16.984f,-26.441f,18.312f); _dashScale=.8f; _shiftBase=new Vector3(-3.016f,0f,-2.894f); _stockShift=_shiftBase; _brakeBase=new Vector3(-13.016f,3f,-3.894f); _deckPoint=new Vector3(15.984f,0f,9.312f); _doorPoint=new Vector3(-13.016f,46.592f,-3.894f); _shelfPoint=new Vector3(-35.016f,0f,8.106f); FitEngine(6,-81.406f,20.104f,0.91f,-1,15.47f,16.38f,0f,1f,4.55f,0.994f); return; }
+if(path=="models/nlw_catalog/craft/nlw_entityxf_shell.vmdl"){ _dashMount=new Vector3(25.708f,0f,19.041f); _dashLeft=new Vector3(25.708f,23.17f,19.041f); _dashCenter=new Vector3(25.708f,0f,19.041f); _dashRight=new Vector3(25.708f,-23.17f,19.041f); _dashScale=.8f; _shiftBase=new Vector3(6.21f,0f,-2.555f); _stockShift=_shiftBase; _brakeBase=new Vector3(-3.79f,3f,-3.555f); _deckPoint=new Vector3(24.708f,0f,10.041f); _doorPoint=new Vector3(-3.79f,40.201f,-3.555f); _shelfPoint=new Vector3(-25.79f,0f,8.445f); FitEngine(11,-60.465f,20.798f,0.91f,-1,15.47f,16.38f,0f,1f,4.55f,1.688f); return; }
+if(path=="models/nlw_catalog/craft/nlw_italigtb_shell.vmdl"){ _dashMount=new Vector3(22.235f,0f,22.155f); _dashLeft=new Vector3(22.235f,21.063f,22.155f); _dashCenter=new Vector3(22.235f,0f,22.155f); _dashRight=new Vector3(22.235f,-21.063f,22.155f); _dashScale=.8f; _shiftBase=new Vector3(3.238f,0f,0.159f); _stockShift=_shiftBase; _brakeBase=new Vector3(-6.762f,3f,-0.841f); _deckPoint=new Vector3(21.235f,0f,13.155f); _doorPoint=new Vector3(-6.762f,40.468f,-0.841f); _shelfPoint=new Vector3(-28.762f,0f,11.159f); FitEngine(11,-74.119f,20.996f,0.91f,-1,15.47f,16.38f,0f,1f,4.55f,1.886f); return; }
+if(path=="models/nlw_catalog/craft/nlw_turismor_shell.vmdl"){ _dashMount=new Vector3(31.854f,0f,29.918f); _dashLeft=new Vector3(31.854f,21.11f,29.918f); _dashCenter=new Vector3(31.854f,0f,29.918f); _dashRight=new Vector3(31.854f,-21.11f,29.918f); _dashScale=.8f; _shiftBase=new Vector3(11.944f,0f,8.22f); _stockShift=_shiftBase; _brakeBase=new Vector3(1.944f,3f,7.22f); _deckPoint=new Vector3(30.854f,0f,20.918f); _doorPoint=new Vector3(1.944f,40.101f,7.22f); _shelfPoint=new Vector3(-20.056f,0f,19.22f); FitEngine(12,-54.535f,21.616f,0.91f,1,15.47f,16.38f,0f,1f,4.55f,2.506f); return; }
+if(path=="models/nlw_catalog/craft/nlw_voltic_shell.vmdl"){ _dashMount=new Vector3(25.897f,0f,12.164f); _dashLeft=new Vector3(25.897f,19.702f,12.164f); _dashCenter=new Vector3(25.897f,0f,12.164f); _dashRight=new Vector3(25.897f,-19.702f,12.164f); _dashScale=.8f; _shiftBase=new Vector3(5.889f,0f,-8.832f); _stockShift=_shiftBase; _brakeBase=new Vector3(-4.111f,3f,-9.832f); _deckPoint=new Vector3(24.897f,0f,3.164f); _doorPoint=new Vector3(-4.111f,37.379f,-9.832f); _shelfPoint=new Vector3(-26.111f,0f,2.168f); FitEngine(4,60.907f,3.046f,0.91f,-1,15.47f,16.38f,0f,1f,4.55f,-16.064f); return; }
+if(path=="models/nlw_catalog/craft/nlw_vacca_shell.vmdl"){ _dashMount=new Vector3(30.974f,0f,14.818f); _dashLeft=new Vector3(30.974f,23.319f,14.818f); _dashCenter=new Vector3(30.974f,0f,14.818f); _dashRight=new Vector3(30.974f,-23.319f,14.818f); _dashScale=.8f; _shiftBase=new Vector3(11.44f,0f,-6.483f); _stockShift=_shiftBase; _brakeBase=new Vector3(1.44f,3f,-7.483f); _deckPoint=new Vector3(29.974f,0f,5.818f); _doorPoint=new Vector3(1.44f,42.997f,-7.483f); _shelfPoint=new Vector3(-20.56f,0f,4.517f); FitEngine(4,-55.802f,19.771f,0.91f,-1,15.47f,16.38f,0f,1f,4.55f,0.661f); return; }
+if(path=="models/nlw_catalog/craft/nlw_deluxo_shell.vmdl" || path=="models/nlw_catalog/craft/nlw_deluxo_time_shell.vmdl"){ _dashMount=new Vector3(12.619f,0f,17.012f); _dashLeft=new Vector3(12.619f,23f,17.012f); _dashCenter=new Vector3(12.619f,0f,17.012f); _dashRight=new Vector3(12.619f,-23f,17.012f); _dashScale=.8f; _shiftBase=new Vector3(-7.385f,0f,-2.981f); _stockShift=new Vector3(1.639f,1.22f,-0.458f); _brakeBase=new Vector3(-17.385f,3f,-3.981f); _deckPoint=new Vector3(11.619f,0f,8.012f); _doorPoint=new Vector3(-17.385f,36.77f,-3.981f); _shelfPoint=new Vector3(-39.385f,0f,8.019f); FitEngine(5,-68f,18f,0.84f,-1,14.28f,15.12f,0f,1f,4.2f,0.36f); return; }
 if(path=="models/nlw_catalog/craft/nlw_blazer_hotrod_shell.vmdl"){ FitEngine(6,2f,6f,0.46f,1,7.82f,8.28f,0f,1f,2.3f,-3.66f); return; }
 if(path=="models/nlw_catalog/craft/nlw_blazer_custom_shell.vmdl"){ FitEngine(1,2f,6f,0.46f,1,7.82f,8.28f,0f,1f,2.3f,-3.66f); return; }
 if(path=="models/nlw_catalog/craft/nlw_blazer_shell.vmdl"){ FitEngine(1,2f,6f,0.46f,1,7.82f,8.28f,0f,1f,2.3f,-3.66f); return; }
-if(path=="models/nlw_catalog/craft/nlw_mtl_pounder_shell.vmdl"){ _dashMount=new Vector3(111.131f,0f,55.102f); _dashLeft=new Vector3(111.131f,32.249f,55.102f); _dashCenter=new Vector3(111.131f,0f,55.102f); _dashRight=new Vector3(111.131f,-32.249f,55.102f); _dashScale=.8f; _shiftBase=new Vector3(90.915f,0f,38.089f); _brakeBase=new Vector3(80.915f,3f,37.089f); _deckPoint=new Vector3(110.131f,0f,46.102f); _doorPoint=new Vector3(80.915f,67.734f,37.089f); _shelfPoint=new Vector3(58.915f,0f,49.089f); FitEngine(10,159.865f,21.501f,1.45f,-1,24.65f,26.1f,0f,1f,7.25f,-8.949f); return; }
-if(path=="models/nlw_catalog/craft/nlw_maibatsu_mule_shell.vmdl"){ _dashMount=new Vector3(141.303f,0f,34.326f); _dashLeft=new Vector3(141.303f,30.999f,34.326f); _dashCenter=new Vector3(141.303f,0f,34.326f); _dashRight=new Vector3(141.303f,-30.999f,34.326f); _dashScale=.8f; _shiftBase=new Vector3(120.954f,0f,16.319f); _brakeBase=new Vector3(110.954f,3f,15.319f); _deckPoint=new Vector3(140.303f,0f,25.326f); _doorPoint=new Vector3(110.954f,54.447f,15.319f); _shelfPoint=new Vector3(88.954f,0f,27.319f); FitEngine(10,107f,-2.12f,1.45f,1,24.65f,26.1f,0f,1f,7.25f,-32.57f); return; }
-if(path=="models/nlw_catalog/craft/nlw_riot_shell.vmdl"){ _dashMount=new Vector3(61.401f,0f,28.692f); _dashLeft=new Vector3(61.401f,35.625f,28.692f); _dashCenter=new Vector3(61.401f,0f,28.692f); _dashRight=new Vector3(61.401f,-35.625f,28.692f); _dashScale=.8f; _shiftBase=new Vector3(41.817f,0f,11.575f); _brakeBase=new Vector3(31.817f,3f,10.575f); _deckPoint=new Vector3(60.401f,0f,19.692f); _doorPoint=new Vector3(31.817f,61.291f,10.575f); _shelfPoint=new Vector3(9.817f,0f,22.575f); FitEngine(10,100.063f,1.472f,1.45f,1,24.65f,26.1f,0f,1f,7.25f,-28.978f); return; }
-if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=new Vector3(38.819f,0f,26.572f); _dashLeft=new Vector3(38.819f,22.454f,26.572f); _dashCenter=new Vector3(38.819f,0f,26.572f); _dashRight=new Vector3(38.819f,-22.454f,26.572f); _dashScale=.8f; _shiftBase=new Vector3(17.819f,0f,5.772f); _brakeBase=new Vector3(7.819f,3f,4.772f); _deckPoint=new Vector3(37.819f,0f,17.572f); _doorPoint=new Vector3(7.819f,38.487f,4.772f); _shelfPoint=new Vector3(-14.181f,0f,16.772f); FitEngine(1,74.068f,17.699f,0.91f,1,15.47f,16.38f,0f,1f,4.55f,-1.411f); return; }
+if(path=="models/nlw_catalog/craft/nlw_mtl_pounder_shell.vmdl"){ _dashMount=new Vector3(111.131f,0f,55.102f); _dashLeft=new Vector3(111.131f,32.249f,55.102f); _dashCenter=new Vector3(111.131f,0f,55.102f); _dashRight=new Vector3(111.131f,-32.249f,55.102f); _dashScale=.8f; _shiftBase=new Vector3(90.915f,0f,38.089f); _stockShift=_shiftBase; _brakeBase=new Vector3(80.915f,3f,37.089f); _deckPoint=new Vector3(110.131f,0f,46.102f); _doorPoint=new Vector3(80.915f,67.734f,37.089f); _shelfPoint=new Vector3(58.915f,0f,49.089f); FitEngine(10,159.865f,21.501f,1.45f,-1,24.65f,26.1f,0f,1f,7.25f,-8.949f); return; }
+if(path=="models/nlw_catalog/craft/nlw_maibatsu_mule_shell.vmdl"){ _dashMount=new Vector3(141.303f,0f,34.326f); _dashLeft=new Vector3(141.303f,30.999f,34.326f); _dashCenter=new Vector3(141.303f,0f,34.326f); _dashRight=new Vector3(141.303f,-30.999f,34.326f); _dashScale=.8f; _shiftBase=new Vector3(120.954f,0f,16.319f); _stockShift=_shiftBase; _brakeBase=new Vector3(110.954f,3f,15.319f); _deckPoint=new Vector3(140.303f,0f,25.326f); _doorPoint=new Vector3(110.954f,54.447f,15.319f); _shelfPoint=new Vector3(88.954f,0f,27.319f); FitEngine(10,107f,-2.12f,1.45f,1,24.65f,26.1f,0f,1f,7.25f,-32.57f); return; }
+if(path=="models/nlw_catalog/craft/nlw_riot_shell.vmdl"){ _dashMount=new Vector3(61.401f,0f,28.692f); _dashLeft=new Vector3(61.401f,35.625f,28.692f); _dashCenter=new Vector3(61.401f,0f,28.692f); _dashRight=new Vector3(61.401f,-35.625f,28.692f); _dashScale=.8f; _shiftBase=new Vector3(41.817f,0f,11.575f); _stockShift=_shiftBase; _brakeBase=new Vector3(31.817f,3f,10.575f); _deckPoint=new Vector3(60.401f,0f,19.692f); _doorPoint=new Vector3(31.817f,61.291f,10.575f); _shelfPoint=new Vector3(9.817f,0f,22.575f); FitEngine(10,100.063f,1.472f,1.45f,1,24.65f,26.1f,0f,1f,7.25f,-28.978f); return; }
+if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=new Vector3(38.819f,0f,26.572f); _dashLeft=new Vector3(38.819f,22.454f,26.572f); _dashCenter=new Vector3(38.819f,0f,26.572f); _dashRight=new Vector3(38.819f,-22.454f,26.572f); _dashScale=.8f; _shiftBase=new Vector3(17.819f,0f,5.772f); _stockShift=_shiftBase; _brakeBase=new Vector3(7.819f,3f,4.772f); _deckPoint=new Vector3(37.819f,0f,17.572f); _doorPoint=new Vector3(7.819f,38.487f,4.772f); _shelfPoint=new Vector3(-14.181f,0f,16.772f); FitEngine(1,74.068f,17.699f,0.91f,1,15.47f,16.38f,0f,1f,4.55f,-1.411f); return; }
 	}
 	private void FitEngine(int type,float x,float ceiling,float scale,int access,float halfX,float halfY,float top,float roof,float turboZ,float floor)
 	{
@@ -19205,8 +19295,7 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 	}
 
 	private bool _controlsBound;
-	private int _displayGear;
-	private int _nextGate;
+	private bool _stickMoved;
 	private int _handTask;
 	private float _reach;
 	private float _stroke;
@@ -19226,22 +19315,27 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 	{
 		if(!_controlsBound || !riding)
 		{
-			_displayGear=gear;
 			_reach=_stroke=0f;
 			_handTask=0;
-			_returning=_pullRequested=_lowerBrake=false;
+			_stickMoved=_returning=_pullRequested=_lowerBrake=false;
 			_controlsBound=riding;
 		}
 		if(riding && pull && (_handTask!=2 || _returning))_pullRequested=true;
-		if(riding && _handTask==0 && (_pullRequested || gear!=_displayGear))
+		if(riding && _handTask==0 && (_pullRequested || _car.GearReach>0f))
 		{
-			_handTask=_pullRequested?2:1;
+			_handTask=_pullRequested && _car.ShiftTarget==0?2:1;
 			_pullRequested=false;
-			_nextGate=gear;
-			_returning=false;
+			_stickMoved=_returning=false;
 			_stroke=0f;
 		}
-		if(_handTask!=0)
+		if(_handTask==1)
+		{
+			_reach=_car.ShiftTarget!=0?1f:_reach.Approach(_car.GearReach,dt*5.5f);
+			_stroke=_car.ShiftStroke;
+			if(_stroke>0f)_stickMoved=true;
+			if(_reach<=0f)_handTask=0;
+		}
+		else if(_handTask==2)
 		{
 			if(_returning)
 			{
@@ -19249,11 +19343,6 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 				if(_reach<=0f)_handTask=0;
 			}
 			else if(_reach<1f)_reach=MathF.Min(1f,_reach+dt*6.5f);
-			else if(_handTask==1)
-			{
-				_stroke=MathF.Min(1f,_stroke+dt*5.7f);
-				if(_stroke>=1f){_displayGear=_nextGate;_returning=true;}
-			}
 			else if(_stroke<1f && !_lowerBrake)_stroke=MathF.Min(1f,_stroke+dt*8f);
 			else if(!pull)
 			{
@@ -19263,15 +19352,16 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 			}
 			else _lowerBrake=false;
 		}
-		_gatePose=Gate(_displayGear);
-		if(_handTask==1 && !_returning)
+		_gatePose=Gate(gear);
+		if(_handTask==1 && _car.ShiftTarget!=0)
 		{
 			var from=_gatePose;
-			var to=Gate(_nextGate);
+			var to=Gate(_car.ShiftTarget);
+			if(!_stick.IsValid())from=Rotation.Slerp(Rotation.Identity,from,EaseControl(MathF.Min(1f,_stroke*5f)));
 			float t=EaseControl(_stroke);
 			_gatePose=t<.5f?Rotation.Slerp(from,Rotation.Identity,t*2f):Rotation.Slerp(Rotation.Identity,to,t*2f-1f);
 		}
-		if(!_stick.IsValid())_gatePose=Rotation.Slerp(Rotation.Identity,_gatePose,_handTask==1?EaseControl(_reach)*.78f:0f);
+		if(!_stick.IsValid())_gatePose=Rotation.Slerp(Rotation.Identity,_gatePose,_handTask==1 && _stickMoved?EaseControl(_reach)*.78f:0f);
 		_brakePose=Rotation.FromPitch(_handTask==2?-EaseControl(_stroke)*(CustomBrake==4?15f:26f):0f);
 	}
 	private bool _lowerBrake;

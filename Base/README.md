@@ -6,9 +6,11 @@ Northline adds 170 vehicles, a fuel pump and two service lifts to Sandbox in s&b
 
 ## Source snapshot
 
-**Workshop release 2026-12-23** · Steam manifest `3473397784279999613` · Tested with s&box 26.12.18
+**Workshop release 2026-12-24** · Steam manifest `736220585098042267` · Tested with s&box 26.12.18
 
 This editable project matches the [Northline Vehicles release on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766). The [first-person camera](../docs/Players.md#settings-and-service) follows the direction of travel during slides, eases back under acceleration and leans forward under braking. Existing vehicles pick up the changes without prefab edits.
+
+Authors can add [custom vehicle lists](../docs/NLWDrive.md#your-own-list-in-the-northline-tab) above **Keymap**. Searches stay within the list, and a broken filter stops after one warning. Thanks to [Blackterio](https://github.com/Blackterio) for [PR #7](https://github.com/dispersivia-oss/northline-devkit/pull/7). In road cars the driver reaches for the lever before a shift. The gear display and first-person click now coincide with engagement.
 
 Players can remap 49 vehicle controls in **Q → Northline → Keymap**. Parked vehicles spend less time updating damage and exhaust effects. The Sandbox Color tool can tint a body on the vehicle root. A static steering wheel can turn with the driver's hands, and braking works without a separate brake light array. Road vehicles without a service component can use the built-in horn binding. Thanks to [Blackterio](https://github.com/Blackterio) for contributions #1, #2, #3 and #5.
 
@@ -24,7 +26,7 @@ Open [northline_workshop.sbproj](northline_workshop.sbproj) directly in the s&bo
 | [Assets/scripts](Assets/scripts/) | Vehicle controller, spawn menu and service tools |
 | [Assets/models](Assets/models/) | Model definitions, DMX meshes, levels of detail, OBJ collision hulls, materials and textures |
 | [Assets/registrations](Assets/registrations/) and [Assets/vehicles](Assets/vehicles/) | Spawn entries, vehicle and service prefabs, artwork and in-game localization |
-| [Assets/sounds](Assets/sounds/) | 188 WAV source clips |
+| [Assets/sounds](Assets/sounds/) | 189 WAV source clips |
 | [Assets/shaders](Assets/shaders/), [Assets/surface](Assets/surface/) and [Assets/ui](Assets/ui/) | Shaders and includes, surface properties, styles, icons and the radio page |
 | [Tools](Tools/) | Optional host utility for importing public Steam badges |
 
@@ -192,6 +194,7 @@ Service uses no in-game currency. The server verifies the driver and the occupie
 
 ### Engine, transmission and handling
 
+- **Gear changes.** The driver reaches for the lever as a shift approaches. Power pauses while the lever crosses neutral. The gear display changes when the new gear engages. The driver and passengers hear the click in first person. The installed gearbox sets the duration of the throw, and the engine volume control also adjusts the click.
 - **Revving.** While stationary, hold **Space** and repeatedly press and release the throttle. The body rocks on the suspension, especially with a powerful engine. The rocking settles at steady RPM. The engine and accessories also rock around the crankshaft axis. Increasing power above stock raises engine pitch, especially at high RPM. You can hear this under **Listen to engine**.
 - **Drag launch.** Use rear-wheel drive, at least 820 hp without nitro and a Stage 3 supercharger. Under **Wheels and suspension → Tires → Tread**, select **Drag slick** on the rear. Set **Tire size** to 100% at the front and at least 112% at the rear. For other sizes, use a rear percentage at least 12% larger than the front. At rest, hold **Space** and apply full throttle, normally **Shift + W**. At 90–100% of the rev limit, release only **Space**. More RPM and power lift the front higher. More power sustains the wheelie longer. Easing off the throttle brings the front down sooner.
 - **Engine and gearbox.** Adjust torque and fit a supercharger, a single turbo or twin turbos. An engine swap changes the torque curve, rev limit and sound. **Listen to engine** plays a short rev. Enable sport backfires and choose a flame color. **Test backfire** previews it while parked. On the road, it triggers at high RPM on throttle lift, upshifts and the limiter. Sport, racing and long-ratio gearboxes change ratios and shift speed. For nitro, install the kit and hold **Alt** while accelerating forward.

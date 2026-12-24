@@ -6295,7 +6295,6 @@ protected override void OnDestroy()
             if(raised)mount+=Vector3.Down*lift[i];
             var anchor=transform.PointToWorld(mount);
 			var width=tracked?MathF.Max(1f,BeltWidth(i))*scale:front?widthF:widthR;
-			// A sunken tire sits below the surface, so the sweep has to reach that much higher to keep supporting it.
 			float sunk=tracked?0f:lastSink[i]*2f*radius;
 			var contact = tracked
                 ? BeltSupport(i,wheelTrace,anchor,forward,down,radius,travel,tuning.BumpTravel*scale,scale,Service.Tracks==1)
@@ -12889,7 +12888,6 @@ public sealed class NLWLamps : Component
 
 	protected override void OnStart()
 	{
-		// NorthlineService brings its own view adapter, which already keeps the flashlight off
 		if ( GetComponent<NorthlineService>().IsValid() ) return;
 		var adapter = Game.TypeLibrary.GetType( "NLWLampKey" );
 		if ( adapter == null ) return;
@@ -14326,7 +14324,6 @@ private SkinnedModelRenderer _driver;
 				NLWSeatedHead.Prepare(seat,person,person.Renderer);
 			seat.PoseRider(person);
 		}
-		// A plain BaseChair has no rider pose of its own: keep the torso on the wheel and turn only the head
 		bool plainChair=!current.IsValid() && driver.IsValid();
 		if(plainChair && driver.Animation.Graph==null)NLWSeatedHead.Prepare(Car.DriverSeat,rider,driver);
 		if(!driver.IsValid() || !driver.Animation.IsValid || !driver.SceneModel.IsValid())return;
@@ -26009,7 +26006,6 @@ public sealed class NLWSeatedHead : Component
 		SetAimWeights( renderer, 0f, 0f );
 		var strength = Math.Clamp( rider.AimStrengthHead, 0f, 1f );
 		var seatRotation = chair.WorldRotation;
-		// Chairs can allow a wider view than a neck can turn
 		var look = Rotation.From( Math.Clamp( eye.pitch, -35f, 38f ) * strength, Math.Clamp( eye.yaw, -65f, 65f ) * strength, 0f );
 		var eyes = renderer.Model.GetAttachment( "eyes" );
 		var neutral = eyes.HasValue ? eyes.Value.Rotation.Inverse : bone.LocalTransform.Rotation;

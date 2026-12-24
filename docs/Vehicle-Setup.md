@@ -127,7 +127,11 @@ Keep the shared sounds while fitting the car. For custom sounds, import your own
 
 When the active idle clip ends in `/idle.vsnd`, the controller also looks in that directory for `mechanism.vsnd`, `intake.vsnd` and `wear.vsnd`. Include these compiled sounds in the package if using this convention. Move the particle effects linked by `NLWExhaust.Outlets` to the tailpipe tips (Aster `-112,±20,-10.4`). Aim them away from the car.
 
+For a quieter custom engine, try clearing `NLWAudio.RideMix`. It defaults to `true`. Turning it off restores normal distance attenuation for tire, skid and suspension sounds, removes the chase-camera boost and silences the driver's gear lever. It also restores engine occlusion and changes how engine details and boost sounds carry. Closed-cabin filtering still applies in first person. Compare both camera views from the driver and passenger seats.
+
 On a road vehicle without `NorthlineService`, assigning `NLWAudio.HornSound` enables the driver's **H** key. Remove any duplicate horn binding from your project. Hovercars reserve that key for their own controls. Test a press, a hold and a release.
+
+With the current [Northline Vehicles subscription](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766), `NLWLamps` reserves the driver's flashlight key even without `NorthlineService`. Test with the flashlight already on, then try it from a passenger seat and on foot. If using a plain `BaseChair` for the driver, keep `NLWRig` connected and check that looking around turns the head while the torso stays aligned with the wheel. Older releases lack these fixes and the `RideMix` option. Omit the field for projects that must also open on those releases.
 
 ## 7. Fit the fuel system, damage zones and windows
 

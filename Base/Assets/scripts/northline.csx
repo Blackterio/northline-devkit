@@ -2446,6 +2446,47 @@ private void PoseBikeWheel(int i,NLWSuspensionPose pose)
 
 [Property] public float TrailingAxle {get;set;}
 [Property] public Model[] TrailingWheelModels {get;set;}
+[Property, Description("Positions along the vehicle, in inches from the root, of axles beyond the four main wheels and the trailing axle. They carry weight with the nearest main axle. Their wheel models are up to the vehicle.")]
+public float[] ExtraAxles {get;set;}
+private bool HasExtraAxles => ExtraAxles!=null && ExtraAxles.Length>0;
+[Sync(SyncFlags.FromHost)] private Vector4 AxleRise {get;set;}
+private NLWWheelContact _extraContact;
+
+/// <summary>Adds the extra axles that share wheel i's spring. The body rests on the average height of the group.</summary>
+private float AddExtraAxles(int i,SceneTrace trace,NLWWheelContact contact,Vector3 anchor,Vector3 forward,Vector3 down,Vector3 axle,
+    float radius,float width,float reach,float bump,float previous,float scale,bool trailing,out Vector3 loadPoint)
+{
+    float mount=_fittedAnchors[i].x;
+    float middle=WheelAnchorOffset.x;
+    int count=trailing?2:1;
+    float full=radius+reach;
+    float total=(contact.Hit?contact.Distance:full)*count;
+    var points=contact.Point*count;
+    int touching=contact.Hit?count:0;
+    if(touching==0)points=Vector3.Zero;
+    for(int k=0;k<ExtraAxles.Length;k++)
+    {
+        if((ExtraAxles[k]>middle)!=(i<2))continue;
+        if(_extraContact==null)_extraContact=new NLWWheelContact();
+        var extra=NLWGround.SweepFiltered(trace,anchor+forward*((ExtraAxles[k]-mount)*scale),down,axle,radius,width,reach,bump,previous,_extraContact);
+        count++;
+        total+=extra.Hit?extra.Distance:full;
+        if(!extra.Hit)continue;
+        if(!contact.Hit)
+        {
+            contact.Hit=true;
+            contact.Point=extra.Point;
+            contact.Normal=extra.Normal;
+            contact.Surface=extra.Surface;
+            contact.Body=extra.Body;
+        }
+        points+=extra.Point;
+        touching++;
+    }
+    loadPoint=touching>0?points/touching:contact.Point;
+    contact.Distance=total/count;
+    return contact.Distance;
+}
 internal Model TrailingModel(int side)
 {
     if(TrailingWheelModels==null || TrailingWheelModels.Length!=2)return null;
@@ -2483,6 +2524,7 @@ private void DeployRoadCar(bool driving,float dt)
     if(!_flightMode)_holdAltitude=false;
     if(Deployment<=0f)return;
     if(HasTandem)TandemTravel=Vector2.Zero;
+    if(HasExtraAxles)AxleRise=Vector4.Zero;
     WheelSpeeds=_wheelRollingSpeeds=_wheelDriveGrip=Vector4.Zero;
     TireSlip=TireSinkFraction=TireCompression=TireNormalX=TireNormalY=Vector4.Zero;
     TireRollSpeed=TireSurfaceSlip=Vector2.Zero;
@@ -6138,6 +6180,8 @@ protected override void OnDestroy()
         float limitFront=(1f-restFront+startStop)*travel;
         float limitRear=(1f-restRear+startStop)*travel;
 		var articulation = Vector2.Zero;
+		bool extraAxles=!tracked && !bike && !quad && HasExtraAxles;
+		var axleRise = Vector4.Zero;
         var flatMask=tracked?0:FlatTires;
         var handbrakeOn=HandbrakeEngaged;
         var burnout=BurnoutActive;
@@ -6276,6 +6320,21 @@ protected override void OnDestroy()
 				else if ( trailDistance < leadDistance ) contact = trailing;
 				contact.Distance = (leadDistance + trailDistance) * 0.5f;
 			}
+			var loadPoint=contact.Point;
+			if ( extraAxles )
+			{
+				float own=contact.Hit?contact.Distance:radius+reach;
+				float shared=AddExtraAxles(i,wheelTrace,contact,anchor,forward,down,axle,radius,width,reach,bump+sunk,
+					radius-bump-sunk,scale,tandem && !front,out loadPoint);
+				// With a trailing axle, own is already the average of the pair.
+				if(tandem && !front)
+				{
+					float half=i==2?articulation.x:articulation.y;
+					axleRise[i]=(shared-own)/scale+half;
+					if(i==2)articulation.x=(own-shared)/scale+half; else articulation.y=(own-shared)/scale+half;
+				}
+				else axleRise[i]=(shared-own)/scale;
+			}
 			if (!contact.Hit) drops[i]=reach/travel;
             if ( contact.Hit )
 			{
@@ -6311,6 +6370,11 @@ protected override void OnDestroy()
 				var groundVelocity = hasRoadBody ? roadBody.GetVelocityAtPoint( pointAtWheel ) : Vector3.Zero;
 				var contactVelocity = wheelBody.GetVelocityAtPoint( pointAtWheel ) - groundVelocity;
 				var verticalSpeed = contactVelocity.Dot( normalAtWheel );
+				if ( extraAxles )
+				{
+					verticalSpeed = (wheelBody.GetVelocityAtPoint( loadPoint ) - (hasRoadBody ? roadBody.GetVelocityAtPoint( loadPoint ) : Vector3.Zero)).Dot( normalAtWheel );
+					contactVelocity += normalAtWheel * (verticalSpeed - contactVelocity.Dot( normalAtWheel ));
+				}
                 var lever=localAxes*(pointAtWheel-massCenter);
                 
                 float shockSpeed=verticalSpeed;
@@ -6471,7 +6535,13 @@ protected override void OnDestroy()
 						mass, load, driveLimit * forwardGrip, turning?0f:_holdSpeed, dt, holding?longitudinalRate:0f, lateralRate );
 				var tirePoint=loose?pointAtWheel-normalAtWheel*(tireSink[i]*2f*radius):pointAtWheel;
 				var forceAtTire=normalAtWheel*load+traction;
-				wheelBody.ApplyForceAt(tirePoint,forceAtTire);
+				if ( extraAxles )
+				{
+					// The whole group carries the weight, but the main wheel keeps steering and driving where it is.
+					wheelBody.ApplyForceAt(tirePoint + loadPoint - pointAtWheel,normalAtWheel*load);
+					wheelBody.ApplyForceAt(tirePoint,traction);
+				}
+				else wheelBody.ApplyForceAt(tirePoint,forceAtTire);
                 if(crawler && !tracked && load>0f && hasRoadBody && roadBody.MotionEnabled)
                     LoadUnderWheel(i,roadBody,tirePoint,normalAtWheel,forceAtTire,load,verticalSpeed,radius);
 				if(bike)BalanceContact(tirePoint,forceAtTire);
@@ -6611,6 +6681,7 @@ protected override void OnDestroy()
 		SkidSpeed = grounded == 0 ? 0f : MathF.Max( MathF.Abs( lateralSpeed ),
 			HandbrakeEngaged ? MathF.Max( tireSkid, MathF.Abs( ForwardSpeed ) * 0.65f ) : tireSkid );
 		if ( tandem ) TandemTravel = articulation;
+		if ( extraAxles ) AxleRise = axleRise;
 		WheelDrops = drops;
         if(crawler)UpdateTreadHulls(drops);
         if(tracked)SyncRollers(drops,travel,scale);
@@ -6754,6 +6825,7 @@ protected override void OnDestroy()
 			
 			_wheelSpin[i] = (_wheelSpin[i] + (WheelSpeeds[i] * Time.Delta).RadianToDegree()) % 360f;
 			wheel.LocalTransform = new Transform( suspension.Hub, suspension.Knuckle * Rotation.FromAxis( Vector3.Left, _wheelSpin[i] ), wheel.LocalScale ); if(fold)FoldWheel(wheel,i,suspension.Hub); if(tandem)PoseTandem( wheel, i );
+			if(HasExtraAxles && !(tandem && i>=2))wheel.LocalPosition+=Vector3.Up*AxleRise[i];
 		}
 	}
 
@@ -6945,13 +7017,14 @@ protected override void OnDestroy()
 			_trailingTires[side] = tire;
 		}
 		var tilt = side == 0 ? TandemTravel.x : TandemTravel.y;
-		wheel.LocalPosition += Vector3.Up * tilt;
+		var rise = HasExtraAxles ? AxleRise[index] : tilt;
+		wheel.LocalPosition += Vector3.Up * rise;
 		var trailing = TrailingModel(side) ?? source.Model;
 		if ( tire.Model != trailing ) tire.Model = trailing;
 		tire.Tint = source.Tint;
 		tire.LodOverride = source.LodOverride;
 		tire.WorldTransform = source.WorldTransform;
-		tire.LocalPosition -= new Vector3( TandemSpacing, 0f, 2f * tilt );
+		tire.LocalPosition -= new Vector3( TandemSpacing, 0f, rise + tilt );
 		tire.GameObject.Enabled = true;
 	}
 

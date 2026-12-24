@@ -38,6 +38,10 @@ In the driver's seat, the view widens at speed and follows the direction of trav
 
 Use **Q → Northline → Settings** to choose speed units, audio, steering and camera response. Host settings include spawn restrictions and damage. For compatible road vehicles, place a fuel pump or lift from **Service** on level ground. Stop beside a pump and press **R**. Press **R** again to stop refueling. Repair a leaking tank first. Raise the vehicle on the workshop lift to customize it.
 
+Whole-body designs follow the doors, hood and trunk lid as they open. The artwork faces the front of the vehicle even when the imported model uses reversed axes.
+
+On supported cars, choose a gear lever or handbrake under **Body and interior → Wheels and levers**. Choose the stock option to undo a swap. Factory handles animate only when the model has a separate movable part. Shifting, pulling the handbrake and swapping controls leave the body panels in place.
+
 On the lift, open **Engine and gearbox → Swap engine**. Click an engine or use **W/S** to preview it under the hood. Press **Enter** to install it or **Backspace** to leave the current engine in place. If you have a supercharger fitted, the preview includes the matching manifold and belt drive. Removing the supercharger restores the stock intake.
 
 Use **Listen to engine** on the lift to preview a swap. The 12 car engines and three stock motorcycle profiles blend the original Northline loops with field recordings. The original tone leads at idle and on deceleration. The field recordings come forward as the engine revs higher. Each profile has six rev ranges, two deceleration layers, intake and mechanical detail. Engine swaps carry the same mix onto the road. The sound credits are in LICENSE.

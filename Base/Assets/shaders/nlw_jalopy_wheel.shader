@@ -46,8 +46,8 @@ struct PixelInput
 	PixelInput o = ProcessVertex( i );
 	o.NorthlineCut = NorthlineOpening( o.vPositionWs );
 	o.RestPosition = wheelRest;
-	float3 localPoint = NorthlineLocalPosition( i, o.vPositionWs, o.FrameMetric );
-	o.BodyPosition = BodyBindPosition( i, localPoint );
+	NorthlineLocalPosition( i, o.vPositionWs, o.FrameMetric );
+	o.BodyPosition = BodyBindPosition( i );
 	return FinalizeVertex( o );
 }
 

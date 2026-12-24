@@ -7362,6 +7362,40 @@ private void UpdateDetail()
 	private Vector4 _steeringGrip;
 	private Vector3 _steeringAxis;
 	private NLWRig _paintRig;
+	private Transform _wrapFrame;
+	private bool _wrapBound;
+	private Texture _panelFrame;
+	private Bitmap _panelPixels;
+
+	private void SetWrapFrame()
+	{
+		var t=Chassis.WorldTransform;
+		if(_wrapBound && _wrapFrame.Position==t.Position && _wrapFrame.Rotation==t.Rotation && _wrapFrame.Scale==t.Scale)return;
+		_wrapFrame=t;
+		_wrapBound=true;
+		var p=t.Position/256f;
+		var cell=new Vector3(MathF.Floor(p.x),MathF.Floor(p.y),MathF.Floor(p.z));
+		var rest=t.Position-cell*256f;
+		var x=-t.Rotation.Forward/MathF.Max(.001f,t.Scale.x);
+		var y=-t.Rotation.Left/MathF.Max(.001f,t.Scale.y);
+		var z=t.Rotation.Up/MathF.Max(.001f,t.Scale.z);
+		_panelPixels.SetPixel(0,0,new Color(cell.x,cell.y,cell.z,1f));
+		_panelPixels.SetPixel(1,0,new Color(x.x,x.y,x.z,rest.x));
+		_panelPixels.SetPixel(2,0,new Color(y.x,y.y,y.z,rest.y));
+		_panelPixels.SetPixel(3,0,new Color(z.x,z.y,z.z,rest.z));
+		_panelFrame.Update(_panelPixels);
+	}
+
+	protected override void OnPreRender()
+	{
+		if(_panelFrame.IsValid() && Chassis.IsValid())SetWrapFrame();
+	}
+
+	protected override void OnDestroy()
+	{
+		_panelFrame?.Dispose();
+		_panelPixels?.Dispose();
+	}
 
 	private void SetAxes(ModelRenderer r)
 	{
@@ -7435,14 +7469,22 @@ private void UpdateDetail()
 	internal void BindPaint(ModelRenderer part)
 	{
 		if (!part.IsValid() || string.IsNullOrEmpty(AtlasPath)) return;
-		if(part==Chassis)_localCabin=false;
+		if(part==Chassis){_localCabin=false;_wrapBound=false;}
 		if (!_paintedParts.Contains(part)) { _paintedParts.Add(part); _detailDirty=true; }
 		part.Attributes.Set("WeatherAtlas",Texture.Load(AtlasPath));
 		part.Attributes.Set("OxideGrain",Texture.Load("vehicles/nlw/weather/oxide.png"));
 		part.Attributes.Set("WeatherBounds",new Vector4(MapSpan,1f));
 		part.Attributes.Set("WeatherOrigin",MapMin);
-		if(Hinges!=null)
+		if(part==Chassis && Hinges!=null && Hinges.Length>0 && !Networking.IsDedicatedServer)
 		{
+			if(!_panelFrame.IsValid())
+			{
+				_panelPixels?.Dispose();
+				_panelPixels=new Bitmap(4,1,true);
+				_panelFrame=Texture.Create(4,1,ImageFormat.RGBA16161616F).WithDynamicUsage().Finish();
+			}
+			SetWrapFrame();
+			part.Attributes.Set("NLWPanelFrame",_panelFrame);
 			for(int i=0;i<Hinges.Length && i<8;i++)
 				part.Attributes.Set("WeatherPivot"+i,new Vector4(Hinges[i],255f));
 		}
@@ -19352,8 +19394,10 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 	private GameObject _lever;
 	private GameObject _boot;
 	private GameObject _bracket;
-	private ModelDeformer _factoryStick;
-	private ModelDeformer _factoryLever;
+	private GameObject _factoryStick;
+	private GameObject _factoryLever;
+	private Model _controlRig;
+	private Rotation _controlRest;
 	private Vector3 _leftSocket;
 	private Vector3 _rightSocket;
 	private Vector3 _stickSocket;
@@ -19385,32 +19429,32 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 		if(_lever.IsValid())_lever.Destroy();
 		if(_boot.IsValid())_boot.Destroy();
 		if(_bracket.IsValid())_bracket.Destroy();
-		if(_factoryStick.IsValid())_factoryStick.GameObject.Destroy();
-		if(_factoryLever.IsValid())_factoryLever.GameObject.Destroy();
+		PoseFactory(_factoryStick,_stockShift,Rotation.Identity,false);
+		PoseFactory(_factoryLever,_stockBrake+Vector3.Up*1.35f,Rotation.Identity,false);
+		_factoryStick=_factoryLever=null;
+		_controlRig=null;
 		_shownRim=_shownStick=_shownLever=-1;
 		_controlsBound=false;
 	}
-	private ModelDeformer FactoryControl(bool brake,bool hide)
+	private void BindFactoryControls()
 	{
-		var half=brake?new Vector3(5.8f,1.22f,2.1f):new Vector3(3.1f,2.36f,5.1f);
-		var center=(brake?_stockBrake+Vector3.Forward*5f:_stockShift)+Vector3.Up*(half.z+.12f);
-		var bind=EngineBind();
-		var go=MotorObject("Northline factory control",_rig.GameObject);
-		go.LocalPosition=bind.PointToWorld(center);
-		go.LocalRotation=bind.Rotation;
-		var shape=go.Components.Create<ModelDeformer>();
-		shape.ApplyToBoneMergedChildren=false;
-		shape.SceneVolume=new SceneVolume{Type=SceneVolume.VolumeTypes.Box,Box=new BBox(-half,half)};
-		shape.Operation=ModelDeformer.OperationType.Transform;
-		shape.TransformBlend=.03f;
-		shape.Falloff=.04f;
-		if(hide)
-		{
-			shape.ScaleFactor=new Vector3(.65f,.7f,.015f);
-			shape.Translation=Vector3.Down*(half.z+.34f);
-		}
-		go.Enabled=true;
-		return shape;
+		var skin=_rig as SkinnedModelRenderer;
+		if(!skin.IsValid() || !skin.CreateBoneObjects)return;
+		if(_controlRig==skin.Model && (_factoryStick==null || _factoryStick.IsValid()) &&
+			(_factoryLever==null || _factoryLever.IsValid()))return;
+		_controlRig=skin.Model;
+		_factoryStick=skin.GetBoneObject("nlw_shift");
+		_factoryLever=skin.GetBoneObject("nlw_handbrake");
+		if(!_factoryStick.IsValid() && !_factoryLever.IsValid())return;
+		var bind=EngineBind(true);
+		var joint=skin.Model.Bones.GetBone(_factoryStick.IsValid()?"nlw_shift":"nlw_handbrake");
+		_controlRest=bind.Rotation.Inverse*joint.LocalTransform.Rotation;
+	}
+	private void PoseFactory(GameObject bone,Vector3 pivot,Rotation pose,bool hide)
+	{
+		if(!bone.IsValid())return;
+		bone.Flags|=GameObjectFlags.ProceduralBone;
+		bone.LocalTransform=new Transform(pivot,pose*_controlRest,hide?Vector3.One*.0001f:Vector3.One);
 	}
 	private void FitControls(float radius)
 	{
@@ -19430,26 +19474,23 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 			_shownRim=wheel;
 		}
 		if(_shiftBase.IsNearZeroLength)return;
+		BindFactoryControls();
 		if(_shownStick!=gear)
 		{
 			if(_stick.IsValid())_stick.Destroy();
 			if(_boot.IsValid())_boot.Destroy();
-			if(_factoryStick.IsValid())_factoryStick.GameObject.Destroy();
 			_stick=gear==0?null:ControlModel("shift"+gear,_shiftBase);
 			_boot=_stick.IsValid()?ControlModel("boot",_shiftBase):null;
 			_stickSocket=Socket(_stick,"grip",Vector3.Up*6.8f);
-			_factoryStick=_stick.IsValid()?FactoryControl(false,true):null;
 			_shownStick=gear;
 		}
 		if(_shownLever!=brake)
 		{
 			if(_lever.IsValid())_lever.Destroy();
 			if(_bracket.IsValid())_bracket.Destroy();
-			if(_factoryLever.IsValid())_factoryLever.GameObject.Destroy();
 			_lever=brake==0?null:ControlModel("brake"+brake,_brakeBase);
 			_bracket=_lever.IsValid()?ControlModel("pivot",BrakePivot+Vector3.Up*1.35f):null;
 			_leverSocket=Socket(_lever,"grip",new Vector3(7.5f,0,1.4f));
-			_factoryLever=_lever.IsValid()?FactoryControl(true,true):null;
 			if(_lever.IsValid())_lever.LocalPosition=BrakePivot+Vector3.Up*1.35f;
 			_shownLever=brake;
 		}
@@ -19537,25 +19578,9 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 		if(_shiftBase.IsNearZeroLength)return;
 		MoveControls(riding,_car.Gear,_car.HandbrakeEngaged,Math.Clamp(Time.Delta,0f,.08f));
 		if(_stick.IsValid())_stick.LocalRotation=_gatePose;
-		else
-		{
-			if(_handTask==1 && !_factoryStick.IsValid())_factoryStick=FactoryControl(false,false);
-			if(_factoryStick.IsValid())
-			{
-				if(_handTask==0)_factoryStick.GameObject.Destroy();
-				else _factoryStick.Translation=_gatePose*_stickSocket-_stickSocket;
-			}
-		}
 		if(_lever.IsValid())_lever.LocalRotation=_brakePose;
-		else
-		{
-			if(_handTask==2 && !_factoryLever.IsValid())_factoryLever=FactoryControl(true,false);
-			if(_factoryLever.IsValid())
-			{
-				if(_handTask==0)_factoryLever.GameObject.Destroy();
-				else _factoryLever.Translation=_brakePose*_leverSocket-_leverSocket;
-			}
-		}
+		PoseFactory(_factoryStick,_stockShift,_gatePose,_stick.IsValid());
+		PoseFactory(_factoryLever,_stockBrake+Vector3.Up*1.35f,_brakePose,_lever.IsValid());
 	}
 
 	private float Regrip(bool left)
@@ -20290,7 +20315,10 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 			livery=new Vector4(LiveryStyle,LiveryOpacity*0.1f,(float)sideArt.Width/sideArt.Height,(float)topArt.Width/topArt.Height);
 		var first=Swatch(WrapBase);
 		var second=Swatch(WrapAccent);
-		var wrap=new Vector4(tile.IsValid()?WrapOpacity*0.1f:0f,WrapSize*3.6f,WrapTurn*0.08726646f,_rig.Model.IsValid() && _rig.Model.Name.EndsWith("/dukes/chassis.vmdl")?1f:0f);
+		float frame=0f;
+		if(_rig.Model.IsValid())
+			frame=_rig.Model.Name.EndsWith("/dukes/chassis.vmdl")?1f:EngineBind(true).Rotation.Forward.x>0f?-1f:0f;
+		var wrap=new Vector4(tile.IsValid()?WrapOpacity*0.1f:0f,WrapSize*3.6f,WrapTurn*0.08726646f,frame);
 		var tile2=VinylPattern(WrapStyle2);
 		if(tile2.IsValid() && tile2.IsError)tile2=null;
 		var base2=Swatch(WrapBase2);

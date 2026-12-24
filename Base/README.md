@@ -6,9 +6,11 @@ Northline adds 170 vehicles, a fuel pump and two service lifts to Sandbox in s&b
 
 ## Source snapshot
 
-**Workshop release 2026-12-24** · Steam manifest `7264478427604303700` · Tested with s&box 26.12.18
+**Workshop release 2026-12-24** · Steam manifest `848038357008462771` · Tested with s&box 26.12.18
 
-This editable project matches the [Northline Vehicles release on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766). All 12 car engines and three stock motorcycle profiles blend the original Northline loops with field recordings. The original sound leads at idle and on deceleration. The mix also restores part of the original sound to 24 aircraft and specialty vehicle tracks. The Workshop package keeps the recordings in 48 kHz, 16-bit PCM. See [LICENSE](LICENSE) for credits. Existing presets and vehicle projects pick up the changes automatically.
+This editable project matches the [Northline Vehicles release on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766). This release keeps vinyl aligned across moving panels and isolates gear lever and handbrake animation from the body. The fix applies to existing presets.
+
+All 12 car engines and three stock motorcycle profiles blend the original Northline loops with field recordings. The original sound leads at idle and on deceleration. The mix also restores part of the original sound to 24 aircraft and specialty vehicle tracks. The Workshop package keeps the recordings in 48 kHz, 16-bit PCM. See [LICENSE](LICENSE) for credits. Existing presets and vehicle projects pick up the changes automatically.
 
 All 12 engines have new meshes and illustrated previews. Each of the five superchargers uses the mounting plate and belt drive for the selected engine. The two turbochargers share a new material with the engines. Existing saves and vehicle projects need no changes.
 
@@ -177,13 +179,14 @@ Service uses no in-game currency. The server verifies the driver and the occupie
 - **Paint → Window Tint** lets you choose a shade. Selecting a color while tint is off turns it on at 50%. **A/D** adjusts tint from 0% to 100% in 5% steps. At 0% the glass looks stock. The Window Tint tool accepts custom colors and 1% steps.
 - **Sunstrips and visors** are optional. The windshield extends to the roof with either option on or off. If the windshield shatters, its sunstrip disappears until you repair the glass. A roof-mounted visor stays in place.
 - **Vinyl** offers 23 patterns under **Wrap 1** and **Wrap 2**. Select **Base** or **Pattern** above the palette, then pick a color. Each wrap keeps its own colors, size, angle and opacity.
-- **Entire body** offers 11 sets for the sides and hood. Adjust opacity with **−/+**. **Remove** clears only the set. You can remove a factory livery saved in an older preset separately.
+- **Entire body** offers 11 sets for the sides and hood. Whole-body designs follow the doors, hood and trunk lid as they open. The artwork faces the front of the vehicle even when the imported model uses reversed axes. Adjust opacity with **−/+**. **Remove** clears only the set. You can remove a factory livery saved in an older preset separately.
 - **Decal layers A–J** offer 11 decals under **General**, four under **Ponies**, 14 under **Furry** and eight under **GMod**. Click a thumbnail. For full-color art, choose both sides, a single side, the hood, roof, trunk lid or rear panel. Drag with the left mouse button and rotate the camera with the right. **Reset view** reframes the part. Select **Left** or **Right**, then **Mirror**, to reflect the artwork onto the opposite side. **Other side** turns the camera around. Mirroring reverses text. Choose **Sides** without mirroring to keep text readable on both sides. Stripes support custom colors.
 
 ### Body, cabin and lighting
 
 - **Body** lets you select a part and click a variant card. You can also use **W/S** and **A/D**. The parts list at the top and the variants below it scroll independently. **Z/X** moves the selection between rows of parts. Available parts vary by model.
 - **Body and interior → Wheels and levers** includes 52 factory and 10 aftermarket steering wheels under **Steering wheels**. Click a card to install. Click the selected wheel again to cycle through available finishes. Choose **Stock wheel** to restore the original. Motorcycles and ATVs retain their handlebars.
+- On supported cars, choose a gear lever or handbrake under **Body and interior → Wheels and levers**. Choose the stock option to undo a swap. Factory handles animate only when the model has a separate movable part. Shifting, pulling the handbrake and swapping controls leave the body panels in place.
 - **Body and interior → Gear indicator** lets you choose a dashboard mounting point. The center shows the gear, the ring shows RPM and the gauge below shows remaining fuel. The red light flashes above 90% of maximum RPM when a higher gear is available. Choose **No indicator** to remove it.
 - **Body → Dashboard plush toys** offers 13 toys. Choose one with the mouse or **A/D**. Usual the pony has a black mane with a pink streak. Focus the owl holds a camera, Sprout the dragon grows a succulent and Sundae the penguin fishes. Select **Nod head** to preview movement or **No plush** to remove the toy.
 - **Plush toys → Position and size** offers left, center and right placement. Left-drag to move the toy and right-drag to rotate the camera. Use **−/+** to adjust position, height, rotation and size. Size ranges from 50% to 300% in 5% steps. The 100%, 200% and 300% buttons change only the size. **Reset all** restores the toy's defaults.

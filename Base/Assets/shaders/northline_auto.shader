@@ -46,8 +46,8 @@ struct PixelInput
 	PixelInput o = ProcessVertex( i );
 	o.NorthlineCut = NorthlineOpening( o.vPositionWs );
 	o.RestPosition = wheelRest;
-	float3 localPoint = NorthlineLocalPosition( i, o.vPositionWs, o.FrameMetric );
-	o.BodyPosition = BodyBindPosition( i, localPoint );
+	NorthlineLocalPosition( i, o.vPositionWs, o.FrameMetric );
+	o.BodyPosition = BodyBindPosition( i );
 	return FinalizeVertex( o );
 }
 
@@ -825,6 +825,7 @@ void SharpenChromeReflection( inout Material m, float coverage )
 		// x selects the finish. Pearl shifts towards the accent at grazing angles.
 		float3 local = float3( i.BodyPosition.y, -i.BodyPosition.x, i.BodyPosition.z );
 		float3 q = (local - WeatherOrigin) / max( WeatherBounds.xyz, 1.0 ) - float3( 0.5, 0.5, 0.0 );
+		if ( NLWWrap.w < -0.5 ) q.xy = -q.xy;
 		float3 fw = abs( ddx(q) ) + abs( ddy(q) );
 		if (NLWFinish.x > 0.5)
 		{

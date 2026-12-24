@@ -80,19 +80,82 @@ public sealed class NLWSpawnRules : Component, Global.ISpawnEvents
     }
 }
 
+internal sealed class NLWMenuList
+{
+    public string Id;
+    public string Title;
+    public string Icon;
+    public Texture Image;
+    public Func<ScriptedEntity, bool> Filter;
+    private bool _failed;
+
+    public Panel BuildPanel() => new Sandbox.EntityListLocal
+    {
+        Category = "Vehicle/Northline Workshop", Where = Accepts
+    };
+
+    private bool Accepts( ScriptedEntity e )
+    {
+        if ( _failed || !SpawnMenuCategory.Matches( e.Category, "Vehicle/Northline Workshop", true )
+            || SpawnMenuCategory.Matches( e.Category, "Vehicle/Northline Workshop/Service", true ) ) return false;
+        try { return Filter( e ); }
+        catch ( Exception ex )
+        {
+            _failed = true;
+            Log.Warning( $"Northline list '{Id}': filter failed. {ex.Message}" );
+            return false;
+        }
+    }
+}
+
+public static class NLWMenu
+{
+    private static readonly List<NLWMenuList> Entries = new();
+    private static readonly int[] Changes = new int[1];
+    internal static int Revision() => Changes[0];
+
+    public static void AddList( string id, string title, Func<ScriptedEntity, bool> filter,
+        string icon = "directions_car", Texture image = null )
+    {
+        if ( string.IsNullOrWhiteSpace( id ) || string.IsNullOrWhiteSpace( title ) || filter == null )
+        {
+            Log.Warning( "Northline lists require an id, a title and a filter." );
+            return;
+        }
+        var list = new NLWMenuList { Id = id, Title = title, Filter = filter, Icon = icon, Image = image };
+        var index = Entries.FindIndex( x => x.Id == id );
+        if ( index < 0 ) Entries.Add( list );
+        else Entries[index] = list;
+        Changes[0]++;
+    }
+
+    internal static void AddOptions( NLWVehiclePage page )
+    {
+        foreach ( var list in Entries )
+        {
+            var option = page.AddOption( list.Icon, list.Title, list.BuildPanel );
+            option.Key = "list:" + list.Id;
+            option.IconTexture = list.Image;
+        }
+    }
+}
+
 [Title( "Northline" ), Order( 2110 ), Icon( "directions_car" )]
 public sealed class NLWVehiclePage : Sandbox.BaseSpawnMenu
 {
     private NLWRevision _menuRevision;
+    private int _listRevision;
     public override void Tick()
     {
-        if(IsVisible && _menuRevision!=NLWRevision.Current())RebuildOptions();
+        if ( IsVisible && (_menuRevision != NLWRevision.Current() || _listRevision != NLWMenu.Revision()) )
+            RebuildOptions();
         base.Tick();
     }
 
     protected override void Rebuild()
     {
         _menuRevision=NLWRevision.Current();
+        _listRevision = NLWMenu.Revision();
         AddOption( "apps", NLWText.Get("nlw.ui.449d32ac5ced"), BuildGroup0 );
         AddOption( "directions_car", NLWText.Get("nlw.ui.35a09fc3a340"), BuildGroup1 );
         AddOption( "local_police", NLWText.Get("nlw.ui.c2a0e570f67d"), BuildGroup2 );
@@ -118,6 +181,7 @@ public sealed class NLWVehiclePage : Sandbox.BaseSpawnMenu
         AddOption( "waves", NLWText.Get("nlw.ui.96ef91a8f312"), BuildGroup22 );
         AddOption( "rv_hookup", NLWText.Get("nlw.ui.0ed9082ecb17"), BuildGroup23 );
         AddOption( "air", NLWText.Get("nlw.ui.5e9b935349ec"), BuildGroup24 );
+        NLWMenu.AddOptions( this );
         AddOption( "keyboard", "Keymap", BuildGroup25 );
         AddOption( "settings", NLWText.Get("nlw.ui.985b5e0f2ccf"), BuildGroup26 );
         AddOption( "videocam", NLWText.Get("nlw.ui.6ead404d34b4"), BuildGroup27 );
@@ -264,6 +328,22 @@ public sealed class NLWVehiclePage : Sandbox.BaseSpawnMenu
                 return;
             }
         }
+    }
+}
+
+/// <summary>
+/// The driver's flashlight key works the headlights, also in vehicles without NorthlineService. Added by NLWLamps.
+/// </summary>
+[Hide]
+public sealed class NLWLampKey : Component, Global.IPlayerEvents
+{
+    public void OnPlayerFlashlight( PlayerFlashlightEvent e )
+    {
+        if ( !e.Player.IsValid() ) return;
+        var lamps=GetComponent<NLWLamps>();
+        if ( !lamps.IsValid() || !lamps.Car.IsValid() || !lamps.Car.DriverSeat.IsValid() ) return;
+        var driver=lamps.Car.DriverSeat.GetOccupant();
+        if ( driver.IsValid() && driver==e.Player.GetComponent<PlayerController>() ) e.Cancelled=true;
     }
 }
 

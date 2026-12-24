@@ -121,6 +121,33 @@ protected override void OnDestroy()
 
 A failing handler logs a warning. The other subscribers still receive the update.
 
+## Your own list in the Northline tab
+
+Subscribe to [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766) and add it to **Required Items**. Custom lists require the release of 2026-12-24 (Steam manifest `736220585098042267`) or later. A list appears after the stock categories and before **Keymap**. Vehicles keep their original categories. Each player sees matching vehicles available in their session, including when searching. Service equipment stays in **Service**.
+
+For the [Car example](../Controllers/Car/), add `Assets/scripts/studio_lists.csx` to your own project and include `scripts/studio_lists.csx` in **Resource Files**. Match the registration path of the [spawn card](../Controllers/Car/Assets/registrations/nlw_addons/studio/aster64.sent). Replace `studio` with your own author prefix in the class name, id, path and filename.
+
+```csharp
+public sealed class StudioVehicleLists : GameObjectSystem
+{
+    public StudioVehicleLists(Scene scene) : base(scene)
+    {
+        try { AddLists(); }
+        catch (Exception ex) { Log.Warning($"Studio lists unavailable: {ex.Message}"); }
+    }
+
+    private void AddLists()
+    {
+        NLWMenu.AddList("studio.cars", "Studio cars",
+            e => e.ResourcePath.StartsWith("registrations/nlw_addons/studio/"), "directions_car");
+    }
+}
+```
+
+Keep the call in a separate method. On older releases without `NLWMenu`, the constructor catches the missing call and the standard categories still work. You can omit this script if you only need the standard categories.
+
+Use a unique, stable id. Registering it again replaces that list in place, including its filter and title. Pass a lambda for the filter and a Material icon name for the optional fourth argument. A fifth `Texture` argument replaces the icon. Keep filters fast and free of side effects. If a filter throws, Northline logs one warning and stops calling it until the list is registered again. Other lists continue working.
+
 ## Troubleshooting
 
 - **No card in Q.** Check the registration, category, unique key, icon and both enabled subscriptions. Start in **All vehicles**. Some specialized filters depend on stock vehicle IDs.

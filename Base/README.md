@@ -6,9 +6,21 @@ Northline adds 170 vehicles, a fuel pump and two service lifts to Sandbox in s&b
 
 ## Source snapshot
 
-**Workshop release 2026-12-23** · Steam manifest `3473397784279999613` · Tested with s&box 26.12.18
+**Workshop release 2026-12-25** (UTC+03:00) · Steam manifest `7919435720718760592` · Tested with s&box 26.12.18
 
-This editable project matches the [Northline Vehicles release on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766). The [first-person camera](../docs/Players.md#settings-and-service) follows the direction of travel during slides, eases back under acceleration and leans forward under braking. Existing vehicles pick up the changes without prefab edits.
+This editable project matches the [Northline Vehicles release on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766). Heavy vehicles retain suspension support when tires sink deep into [soft ground](../docs/Other-Vehicles.md#trucks-utility-vehicles-buses-and-service-vehicles). A driver in a plain `BaseChair` can turn their head without pulling their hands off the wheel. The flashlight key controls the headlights in vehicles without `NorthlineService`.
+
+For a quieter custom engine, [configure `NLWAudio.RideMix`](../docs/Vehicle-Setup.md). Existing vehicles keep their previous sound balance. Thanks to [Blackterio](https://github.com/Blackterio) for [#8](https://github.com/dispersivia-oss/northline-devkit/pull/8), [#10](https://github.com/dispersivia-oss/northline-devkit/pull/10), [#11](https://github.com/dispersivia-oss/northline-devkit/pull/11) and [#12](https://github.com/dispersivia-oss/northline-devkit/pull/12).
+
+Existing presets retain the previous fixes for vinyl on moving panels, gear lever animation and handbrake animation.
+
+All 12 car engines and three stock motorcycle profiles blend the original Northline loops with field recordings. The original sound leads at idle and on deceleration. The mix also restores part of the original sound to 24 aircraft and specialty vehicle tracks. The Workshop package keeps the recordings in 48 kHz, 16-bit PCM. See [LICENSE](LICENSE) for credits. Existing presets and vehicle projects pick up the changes automatically.
+
+All 12 engines have new meshes and illustrated previews. Each of the five superchargers uses the mounting plate and belt drive for the selected engine. The two turbochargers share a new material with the engines. Existing saves and vehicle projects need no changes.
+
+The [first-person camera](../docs/Players.md#settings-and-service) follows the direction of travel during slides, eases back under acceleration and leans forward under braking. Existing vehicles pick up the changes without prefab edits.
+
+Authors can add [custom vehicle lists](../docs/NLWDrive.md#your-own-list-in-the-northline-tab) above **Keymap**. Searches stay within the list, and a broken filter stops after one warning. Thanks to [Blackterio](https://github.com/Blackterio) for [PR #7](https://github.com/dispersivia-oss/northline-devkit/pull/7). In road cars the driver reaches for the lever before a shift. The gear display and first-person click now coincide with engagement.
 
 Players can remap 49 vehicle controls in **Q → Northline → Keymap**. Parked vehicles spend less time updating damage and exhaust effects. The Sandbox Color tool can tint a body on the vehicle root. A static steering wheel can turn with the driver's hands, and braking works without a separate brake light array. Road vehicles without a service component can use the built-in horn binding. Thanks to [Blackterio](https://github.com/Blackterio) for contributions #1, #2, #3 and #5.
 
@@ -24,7 +36,7 @@ Open [northline_workshop.sbproj](northline_workshop.sbproj) directly in the s&bo
 | [Assets/scripts](Assets/scripts/) | Vehicle controller, spawn menu and service tools |
 | [Assets/models](Assets/models/) | Model definitions, DMX meshes, levels of detail, OBJ collision hulls, materials and textures |
 | [Assets/registrations](Assets/registrations/) and [Assets/vehicles](Assets/vehicles/) | Spawn entries, vehicle and service prefabs, artwork and in-game localization |
-| [Assets/sounds](Assets/sounds/) | 188 WAV source clips |
+| [Assets/sounds](Assets/sounds/) | 189 WAV source clips |
 | [Assets/shaders](Assets/shaders/), [Assets/surface](Assets/surface/) and [Assets/ui](Assets/ui/) | Shaders and includes, surface properties, styles, icons and the radio page |
 | [Tools](Tools/) | Optional host utility for importing public Steam badges |
 
@@ -157,7 +169,7 @@ Place **Northline • Fuel pump** and **Northline • Vehicle lift** on level gr
 5. Select a row and use **−/+** or the color swatches. To adjust the second pattern color, select **Second color** and choose a swatch.
 6. The camera frames the selected section and part. **Reset view** restores this angle. Hold the left mouse button outside the menu and move the mouse to inspect the vehicle. Scroll over the car to zoom. Use the controls for going back, lowering the car or stopping refueling to leave the current mode.
 7. **W/S** select a row, **Enter** opens a section and **A/D** changes a value. **Z/X** cycle through sections and **Backspace** goes back. Hover over **−/+** to compare options. The gauges on the right show current values and the change for the selected option. Power and torque assume a healthy engine at full throttle. Peak power with nitro is shown separately.
-8. **Engine and gearbox → Swap engine** sorts engines by power and hides the one currently installed. Preview engines with the mouse or **W/S**. Select the install button or press **Enter** to swap. **Backspace** restores the original view without installing. After a swap, the factory engine appears in the catalog.
+8. **Engine and gearbox → Swap engine** lists the other engines by power. Click an illustrated entry or use **W/S** to see it in the engine bay. Select the install button or press **Enter** to swap. **Backspace** restores the original view without installing. After a swap, the factory engine appears in the catalog. With a supercharger fitted, the preview shows the mounting plate and belt drive for the selected engine. Removing the supercharger restores the stock intake.
 9. **Repair** restores the mechanical parts and removes dents. **Wash** removes road dirt. Adjust corrosion separately. Start at 30% for moderate wear.
 10. Press **R** to lower the lift and wait for the platform to stop. If the driver gets out, the current operation ends.
 
@@ -169,14 +181,16 @@ Service uses no in-game currency. The server verifies the driver and the occupie
 
 - **Paint** includes 64 color swatches, three RGB channels and gloss, satin, matte, metallic and pearlescent finishes. Reset restores the factory color and finish.
 - **Paint → Window Tint** lets you choose a shade. Selecting a color while tint is off turns it on at 50%. **A/D** adjusts tint from 0% to 100% in 5% steps. At 0% the glass looks stock. The Window Tint tool accepts custom colors and 1% steps.
+- **Sunstrips and visors** are optional. The windshield extends to the roof with either option on or off. If the windshield shatters, its sunstrip disappears until you repair the glass. A roof-mounted visor stays in place.
 - **Vinyl** offers 23 patterns under **Wrap 1** and **Wrap 2**. Select **Base** or **Pattern** above the palette, then pick a color. Each wrap keeps its own colors, size, angle and opacity.
-- **Entire body** offers 11 sets for the sides and hood. Adjust opacity with **−/+**. **Remove** clears only the set. You can remove a factory livery saved in an older preset separately.
+- **Entire body** offers 11 sets for the sides and hood. Whole-body designs follow the doors, hood and trunk lid as they open. The artwork faces the front of the vehicle even when the imported model uses reversed axes. Adjust opacity with **−/+**. **Remove** clears only the set. You can remove a factory livery saved in an older preset separately.
 - **Decal layers A–J** offer 11 decals under **General**, four under **Ponies**, 14 under **Furry** and eight under **GMod**. Click a thumbnail. For full-color art, choose both sides, a single side, the hood, roof, trunk lid or rear panel. Drag with the left mouse button and rotate the camera with the right. **Reset view** reframes the part. Select **Left** or **Right**, then **Mirror**, to reflect the artwork onto the opposite side. **Other side** turns the camera around. Mirroring reverses text. Choose **Sides** without mirroring to keep text readable on both sides. Stripes support custom colors.
 
 ### Body, cabin and lighting
 
 - **Body** lets you select a part and click a variant card. You can also use **W/S** and **A/D**. The parts list at the top and the variants below it scroll independently. **Z/X** moves the selection between rows of parts. Available parts vary by model.
 - **Body and interior → Wheels and levers** includes 52 factory and 10 aftermarket steering wheels under **Steering wheels**. Click a card to install. Click the selected wheel again to cycle through available finishes. Choose **Stock wheel** to restore the original. Motorcycles and ATVs retain their handlebars.
+- On supported cars, choose a gear lever or handbrake under **Body and interior → Wheels and levers**. Choose the stock option to undo a swap. Factory handles animate only when the model has a separate movable part. Shifting, pulling the handbrake and swapping controls leave the body panels in place.
 - **Body and interior → Gear indicator** lets you choose a dashboard mounting point. The center shows the gear, the ring shows RPM and the gauge below shows remaining fuel. The red light flashes above 90% of maximum RPM when a higher gear is available. Choose **No indicator** to remove it.
 - **Body → Dashboard plush toys** offers 13 toys. Choose one with the mouse or **A/D**. Usual the pony has a black mane with a pink streak. Focus the owl holds a camera, Sprout the dragon grows a succulent and Sundae the penguin fishes. Select **Nod head** to preview movement or **No plush** to remove the toy.
 - **Plush toys → Position and size** offers left, center and right placement. Left-drag to move the toy and right-drag to rotate the camera. Use **−/+** to adjust position, height, rotation and size. Size ranges from 50% to 300% in 5% steps. The 100%, 200% and 300% buttons change only the size. **Reset all** restores the toy's defaults.
@@ -192,6 +206,8 @@ Service uses no in-game currency. The server verifies the driver and the occupie
 
 ### Engine, transmission and handling
 
+- **Engine sound.** Use **Listen to engine** on the lift to preview a swap. The 12 car engines and three stock motorcycle profiles blend the original Northline loops with field recordings. The original tone leads at idle and on deceleration. The field recordings come forward as the engine revs higher. Each profile has six rev ranges, two deceleration layers, intake and mechanical detail. Engine swaps carry the same mix onto the road. The sound credits are in LICENSE.
+- **Gear changes.** The driver reaches for the lever as a shift approaches. Power pauses while the lever crosses neutral. The gear display changes when the new gear engages. The driver and passengers hear the click in first person. The installed gearbox sets the duration of the throw, and the engine volume control also adjusts the click.
 - **Revving.** While stationary, hold **Space** and repeatedly press and release the throttle. The body rocks on the suspension, especially with a powerful engine. The rocking settles at steady RPM. The engine and accessories also rock around the crankshaft axis. Increasing power above stock raises engine pitch, especially at high RPM. You can hear this under **Listen to engine**.
 - **Drag launch.** Use rear-wheel drive, at least 820 hp without nitro and a Stage 3 supercharger. Under **Wheels and suspension → Tires → Tread**, select **Drag slick** on the rear. Set **Tire size** to 100% at the front and at least 112% at the rear. For other sizes, use a rear percentage at least 12% larger than the front. At rest, hold **Space** and apply full throttle, normally **Shift + W**. At 90–100% of the rev limit, release only **Space**. More RPM and power lift the front higher. More power sustains the wheelie longer. Easing off the throttle brings the front down sooner.
 - **Engine and gearbox.** Adjust torque and fit a supercharger, a single turbo or twin turbos. An engine swap changes the torque curve, rev limit and sound. **Listen to engine** plays a short rev. Enable sport backfires and choose a flame color. **Test backfire** previews it while parked. On the road, it triggers at high RPM on throttle lift, upshifts and the limiter. Sport, racing and long-ratio gearboxes change ratios and shift speed. For nitro, install the kit and hold **Alt** while accelerating forward.

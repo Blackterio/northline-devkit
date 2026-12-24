@@ -8,11 +8,15 @@ Subscribe to Northline Vehicles on Steam. For another author's vehicle, subscrib
 
 Open **Q → Northline → All vehicles** and spawn the vehicle in a clear area. You can also use **Q → Entities → Vehicles**. If the card is missing, check the host's enabled items. A missing model or unresponsive vehicle can indicate a missing base subscription, incompatible versions or an incomplete package.
 
+An add-on can group its vehicles in a [custom list](NLWDrive.md#your-own-list-in-the-northline-tab) above **Keymap**. Those vehicles also remain in their normal categories.
+
 ## Controls
 
 Open **Q → Northline → Keymap** to change a shortcut. Select an action and click a key on the diagram. Teal keys are assigned. The selected key lights up in amber. If another action uses that key, confirm the swap or pick a different key. Use **Restore key** for one action or **Reset all** for the whole layout. Each player’s choices are saved locally. Sandbox handles reserved keys and vehicle entry. The controls below show the defaults.
 
 Press **E** at a door, saddle or hull to enter. **B** or **V** switches cameras. Hold the middle mouse button, point at a radial menu option and release. Right-click to cancel. Available actions depend on the vehicle.
+
+In road cars the driver reaches for the lever before the gear changes. Power briefly cuts out during the shift. The gear display changes when the new gear engages, and occupants hear a click in first person. The **Engine** volume slider also controls the click.
 
 | Vehicle | Controls |
 |---|---|
@@ -33,5 +37,13 @@ Press **E** at a door, saddle or hull to enter. **B** or **V** switches cameras.
 In the driver's seat, the view widens at speed and follows the direction of travel during a slide. Look around with the mouse to take over. Under **Q → Northline → Settings → Chase camera**, adjust **Cockpit inertia and impacts** for movement under acceleration and braking, or **Cockpit turn and drift look ahead** for automatic turning. Set both to zero for a fixed view relative to the vehicle.
 
 Use **Q → Northline → Settings** to choose speed units, audio, steering and camera response. Host settings include spawn restrictions and damage. For compatible road vehicles, place a fuel pump or lift from **Service** on level ground. Stop beside a pump and press **R**. Press **R** again to stop refueling. Repair a leaking tank first. Raise the vehicle on the workshop lift to customize it.
+
+Whole-body designs follow the doors, hood and trunk lid as they open. The artwork faces the front of the vehicle even when the imported model uses reversed axes.
+
+On supported cars, choose a gear lever or handbrake under **Body and interior → Wheels and levers**. Choose the stock option to undo a swap. Factory handles animate only when the model has a separate movable part. Shifting, pulling the handbrake and swapping controls leave the body panels in place.
+
+On the lift, open **Engine and gearbox → Swap engine**. Click an engine or use **W/S** to preview it under the hood. Press **Enter** to install it or **Backspace** to leave the current engine in place. If you have a supercharger fitted, the preview includes the matching manifold and belt drive. Removing the supercharger restores the stock intake.
+
+Use **Listen to engine** on the lift to preview a swap. The 12 car engines and three stock motorcycle profiles blend the original Northline loops with field recordings. The original tone leads at idle and on deceleration. The field recordings come forward as the engine revs higher. Each profile has six rev ranges, two deceleration layers, intake and mechanical detail. Engine swaps carry the same mix onto the road. The sound credits are in LICENSE.
 
 If the problem persists with updated subscriptions, [report it](https://github.com/dispersivia-oss/northline-devkit/issues/new/choose). Include the vehicle, version, enabled add-ons and steps to reproduce it.

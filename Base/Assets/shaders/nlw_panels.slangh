@@ -6,6 +6,7 @@ float4 WeatherPivot4 < Attribute( "WeatherPivot4" ); Default4( 0, 0, 0, 0 ); >;
 float4 WeatherPivot5 < Attribute( "WeatherPivot5" ); Default4( 0, 0, 0, 0 ); >;
 float4 WeatherPivot6 < Attribute( "WeatherPivot6" ); Default4( 0, 0, 0, 0 ); >;
 float4 WeatherPivot7 < Attribute( "WeatherPivot7" ); Default4( 0, 0, 0, 0 ); >;
+Texture2D NLWPanelFrame < Attribute( "NLWPanelFrame" ); SrgbRead( false ); >;
 // Coordinates from the first (chassis) transform of the same instance the
 // engine just drew. Vertices of a swinging panel use their own bone in
 // ProcessVertex, but the dirt/sticker projection uses the assembled frame.
@@ -23,26 +24,30 @@ float3 NorthlineLocalPosition( VertexInput i, float3 world, out float3 metric )
 	return metric * inv;
 }
 
-
 // Mesh-local bone indices can differ on separately drawn bumpers and hoods.
 // Match the hinge in the assembled frame. Use world coordinates only to select
 // a rigid offset, never to generate UVs, so motion cannot crawl across paint.
-float3 BodyBindPosition( VertexInput i, float3 localPoint )
+float3 BodyBindPosition( VertexInput i )
 {
 	float4 pivots[8] = { WeatherPivot0, WeatherPivot1, WeatherPivot2, WeatherPivot3,
 		WeatherPivot4, WeatherPivot5, WeatherPivot6, WeatherPivot7 };
 	float3 p = i.vPositionOs;
 	if ( WeatherPivot0.w < 0.5 ) return p;
-	float3 offset = float3( -localPoint.xy, localPoint.z ) - p;
+	// The first palette bone on a separate draw can itself be the hood.
+	// Match the origin of the rigid bone, independent of swing and damage.
+	float3x4 joint = GetTransformMatrix( i.nInstanceTransformID, i.nBoneIndex & 255u );
+	float3 cell = NLWPanelFrame.Load( int3(0,0,0) ).xyz;
+	float4 x = NLWPanelFrame.Load( int3(1,0,0) );
+	float4 y = NLWPanelFrame.Load( int3(2,0,0) );
+	float4 z = NLWPanelFrame.Load( int3(3,0,0) );
+	float3 d = mul( joint, float4(0,0,0,1) ) - cell * 256.0 - float3(x.w,y.w,z.w);
+	float3 offset = float3( dot(d,x.xyz), dot(d,y.xyz), dot(d,z.xyz) );
 	float best = dot( offset, offset );
 	float3 hinge = 0.0;
 	[unroll] for ( int j = 0; j < 8; ++j )
 	{
 		float3 diff = offset - pivots[j].xyz;
 		float dist = dot( diff, diff );
-		bool match = pivots[j].w == float( (i.nBoneIndex & 255u) + 1u );
-		// Prefer the actual bone on hinged doors after they swing open.
-		if ( match && best > 64.0 ) dist *= 0.02;
 		if ( pivots[j].w > 0.5 && dist < best )
 		{
 			hinge = pivots[j].xyz;

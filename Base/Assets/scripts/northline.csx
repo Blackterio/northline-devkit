@@ -7862,6 +7862,11 @@ public sealed class NLWAudio : Component
 	[Property] public SoundFile HornSound { get; set; }
 	[Property] public SoundFile StarterSound { get; set; }
 	[Property, Range( 1200, 9000 )] public float EngineRange { get; set; } = 5600f;
+	/// <summary>
+	/// Play tire, suspension and gear sounds at full level for the people inside. Turn it off when the add-on brings
+	/// its own quieter engine sound.
+	/// </summary>
+	[Property] public bool RideMix { get; set; } = true;
 
 	[Sync( SyncFlags.FromHost )] private bool HornDown { get; set; }
 
@@ -8597,7 +8602,7 @@ public sealed class NLWAudio : Component
 
 	private void UpdateRideListener( bool seated, bool inside )
 	{
-		_riding = seated && Scene.Camera.IsValid() && Scene.Camera.WorldPosition.DistanceSquared( WorldPosition ) < 1000f * 1000f;
+		_riding = RideMix && seated && Scene.Camera.IsValid() && Scene.Camera.WorldPosition.DistanceSquared( WorldPosition ) < 1000f * 1000f;
 		ChaseMix = ChaseMix.LerpTo( _riding && !inside ? 1f : 0f, Fade( 14f, _mixStep ) );
 	}
 

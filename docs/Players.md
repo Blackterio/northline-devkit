@@ -38,4 +38,6 @@ In the driver's seat, the view widens at speed and follows the direction of trav
 
 Use **Q → Northline → Settings** to choose speed units, audio, steering and camera response. Host settings include spawn restrictions and damage. For compatible road vehicles, place a fuel pump or lift from **Service** on level ground. Stop beside a pump and press **R**. Press **R** again to stop refueling. Repair a leaking tank first. Raise the vehicle on the workshop lift to customize it.
 
+On the lift, open **Engine and gearbox → Swap engine**. Click an engine or use **W/S** to preview it under the hood. Press **Enter** to install it or **Backspace** to leave the current engine in place. If you have a supercharger fitted, the preview includes the matching manifold and belt drive. Removing the supercharger restores the stock intake.
+
 If the problem persists with updated subscriptions, [report it](https://github.com/dispersivia-oss/northline-devkit/issues/new/choose). Include the vehicle, version, enabled add-ons and steps to reproduce it.

@@ -6,9 +6,11 @@ Northline adds 170 vehicles, a fuel pump and two service lifts to Sandbox in s&b
 
 ## Source snapshot
 
-**Workshop release 2026-12-24** · Steam manifest `2617492008417593514` · Tested with s&box 26.12.18
+**Workshop release 2026-12-24** · Steam manifest `4954272535295572095` · Tested with s&box 26.12.18
 
-This editable project matches the [Northline Vehicles release on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766). The [first-person camera](../docs/Players.md#settings-and-service) follows the direction of travel during slides, eases back under acceleration and leans forward under braking. Existing vehicles pick up the changes without prefab edits.
+This editable project matches the [Northline Vehicles release on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766). All 12 engines have new meshes and illustrated previews. Each of the five superchargers uses the mounting plate and belt drive for the selected engine. The two turbochargers share a new material with the engines. Existing saves and vehicle projects need no changes.
+
+The [first-person camera](../docs/Players.md#settings-and-service) follows the direction of travel during slides, eases back under acceleration and leans forward under braking. Existing vehicles pick up the changes without prefab edits.
 
 Authors can add [custom vehicle lists](../docs/NLWDrive.md#your-own-list-in-the-northline-tab) above **Keymap**. Searches stay within the list, and a broken filter stops after one warning. Thanks to [Blackterio](https://github.com/Blackterio) for [PR #7](https://github.com/dispersivia-oss/northline-devkit/pull/7). In road cars the driver reaches for the lever before a shift. The gear display and first-person click now coincide with engagement.
 
@@ -159,7 +161,7 @@ Place **Northline • Fuel pump** and **Northline • Vehicle lift** on level gr
 5. Select a row and use **−/+** or the color swatches. To adjust the second pattern color, select **Second color** and choose a swatch.
 6. The camera frames the selected section and part. **Reset view** restores this angle. Hold the left mouse button outside the menu and move the mouse to inspect the vehicle. Scroll over the car to zoom. Use the controls for going back, lowering the car or stopping refueling to leave the current mode.
 7. **W/S** select a row, **Enter** opens a section and **A/D** changes a value. **Z/X** cycle through sections and **Backspace** goes back. Hover over **−/+** to compare options. The gauges on the right show current values and the change for the selected option. Power and torque assume a healthy engine at full throttle. Peak power with nitro is shown separately.
-8. **Engine and gearbox → Swap engine** sorts engines by power and hides the one currently installed. Preview engines with the mouse or **W/S**. Select the install button or press **Enter** to swap. **Backspace** restores the original view without installing. After a swap, the factory engine appears in the catalog.
+8. **Engine and gearbox → Swap engine** lists the other engines by power. Click an illustrated entry or use **W/S** to see it in the engine bay. Select the install button or press **Enter** to swap. **Backspace** restores the original view without installing. After a swap, the factory engine appears in the catalog. With a supercharger fitted, the preview shows the mounting plate and belt drive for the selected engine. Removing the supercharger restores the stock intake.
 9. **Repair** restores the mechanical parts and removes dents. **Wash** removes road dirt. Adjust corrosion separately. Start at 30% for moderate wear.
 10. Press **R** to lower the lift and wait for the platform to stop. If the driver gets out, the current operation ends.
 

@@ -14311,7 +14311,11 @@ private SkinnedModelRenderer _driver;
 				NLWSeatedHead.Prepare(seat,person,person.Renderer);
 			seat.PoseRider(person);
 		}
+		// A plain BaseChair has no rider pose of its own: keep the torso on the wheel and turn only the head
+		bool plainChair=!current.IsValid() && driver.IsValid();
+		if(plainChair && driver.Animation.Graph==null)NLWSeatedHead.Prepare(Car.DriverSeat,rider,driver);
 		if(!driver.IsValid() || !driver.Animation.IsValid || !driver.SceneModel.IsValid())return;
+		if(plainChair)NLWSeatedHead.Apply(Car.DriverSeat,rider,driver);
 		if(current.IsValid() && current.IsAnimatingRider(rider))
 		{
 			if(_driver.IsValid())ReleaseDriver();
@@ -25990,7 +25994,8 @@ public sealed class NLWSeatedHead : Component
 		SetAimWeights( renderer, 0f, 0f );
 		var strength = Math.Clamp( rider.AimStrengthHead, 0f, 1f );
 		var seatRotation = chair.WorldRotation;
-		var look = Rotation.From( eye.pitch * strength, eye.yaw * strength, 0f );
+		// Chairs can allow a wider view than a neck can turn
+		var look = Rotation.From( Math.Clamp( eye.pitch, -35f, 38f ) * strength, Math.Clamp( eye.yaw, -65f, 65f ) * strength, 0f );
 		var eyes = renderer.Model.GetAttachment( "eyes" );
 		var neutral = eyes.HasValue ? eyes.Value.Rotation.Inverse : bone.LocalTransform.Rotation;
 		var localLook = _head.Parent.WorldRotation.Inverse * seatRotation * look * neutral;

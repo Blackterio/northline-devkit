@@ -12882,6 +12882,16 @@ public sealed class NLWLamps : Component
 		BlinkOn=Signals!=0;
 	}
 
+	protected override void OnStart()
+	{
+		// NorthlineService brings its own view adapter, which already keeps the flashlight off
+		if ( GetComponent<NorthlineService>().IsValid() ) return;
+		var adapter = Game.TypeLibrary.GetType( "NLWLampKey" );
+		if ( adapter == null ) return;
+		var key = Components.Create( adapter );
+		key.Flags |= ComponentFlags.NotSaved | ComponentFlags.NotNetworked | ComponentFlags.NotCloned;
+	}
+
 	protected override void OnFixedUpdate()
 	{
 		if ( !Networking.IsHost || !Car.IsValid() ) return;

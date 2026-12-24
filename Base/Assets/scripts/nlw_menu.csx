@@ -331,6 +331,22 @@ public sealed class NLWVehiclePage : Sandbox.BaseSpawnMenu
     }
 }
 
+/// <summary>
+/// The driver's flashlight key works the headlights, also in vehicles without NorthlineService. Added by NLWLamps.
+/// </summary>
+[Hide]
+public sealed class NLWLampKey : Component, Global.IPlayerEvents
+{
+    public void OnPlayerFlashlight( PlayerFlashlightEvent e )
+    {
+        if ( !e.Player.IsValid() ) return;
+        var lamps=GetComponent<NLWLamps>();
+        if ( !lamps.IsValid() || !lamps.Car.IsValid() || !lamps.Car.DriverSeat.IsValid() ) return;
+        var driver=lamps.Car.DriverSeat.GetOccupant();
+        if ( driver.IsValid() && driver==e.Player.GetComponent<PlayerController>() ) e.Cancelled=true;
+    }
+}
+
 public sealed class NLWFlightCamera : Component, Local.IPlayerEvents, Global.IPlayerEvents
 {
     private NLWDrive _craft;

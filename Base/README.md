@@ -6,9 +6,11 @@ Northline adds 170 vehicles, a fuel pump and two service lifts to Sandbox in s&b
 
 ## Source snapshot
 
-**Workshop release 2026-12-25** (UTC+03:00) · Steam manifest `7919435720718760592` · Tested with s&box 26.12.18
+**Workshop release 2026-12-25** (UTC+03:00) · Steam manifest `3552405317086889377` · Tested with s&box 26.12.18
 
-This editable project matches the [Northline Vehicles release on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766). Heavy vehicles retain suspension support when tires sink deep into [soft ground](../docs/Other-Vehicles.md#trucks-utility-vehicles-buses-and-service-vehicles). A driver in a plain `BaseChair` can turn their head without pulling their hands off the wheel. The flashlight key controls the headlights in vehicles without `NorthlineService`.
+This editable project matches the [Northline Vehicles release on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766). Open **Q → Northline → Settings → General → Interface** and turn off **Show vehicle HUD** to hide gauges, prompts and weapon sights. The setting is saved per player. **Keymap**, **Camera** and **Audio** now have their own tabs under **Settings**. Hosts also have a **Server** tab.
+
+Heavy vehicles retain suspension support when tires sink deep into [soft ground](../docs/Other-Vehicles.md#trucks-utility-vehicles-buses-and-service-vehicles). A driver in a plain `BaseChair` can turn their head without pulling their hands off the wheel. The flashlight key controls the headlights in vehicles without `NorthlineService`.
 
 For a quieter custom engine, [configure `NLWAudio.RideMix`](../docs/Vehicle-Setup.md). Existing vehicles keep their previous sound balance. Thanks to [Blackterio](https://github.com/Blackterio) for [#8](https://github.com/dispersivia-oss/northline-devkit/pull/8), [#10](https://github.com/dispersivia-oss/northline-devkit/pull/10), [#11](https://github.com/dispersivia-oss/northline-devkit/pull/11) and [#12](https://github.com/dispersivia-oss/northline-devkit/pull/12).
 
@@ -20,9 +22,9 @@ All 12 engines have new meshes and illustrated previews. Each of the five superc
 
 The [first-person camera](../docs/Players.md#settings-and-service) follows the direction of travel during slides, eases back under acceleration and leans forward under braking. Existing vehicles pick up the changes without prefab edits.
 
-Authors can add [custom vehicle lists](../docs/NLWDrive.md#your-own-list-in-the-northline-tab) above **Keymap**. Searches stay within the list, and a broken filter stops after one warning. Thanks to [Blackterio](https://github.com/Blackterio) for [PR #7](https://github.com/dispersivia-oss/northline-devkit/pull/7). In road cars the driver reaches for the lever before a shift. The gear display and first-person click now coincide with engagement.
+Authors can add [custom vehicle lists](../docs/NLWDrive.md#your-own-list-in-the-northline-tab) above **Settings**. Searches stay within the list, and a broken filter stops after one warning. Thanks to [Blackterio](https://github.com/Blackterio) for [PR #7](https://github.com/dispersivia-oss/northline-devkit/pull/7). In road cars the driver reaches for the lever before a shift. The gear display and first-person click now coincide with engagement.
 
-Players can remap 49 vehicle controls in **Q → Northline → Keymap**. Parked vehicles spend less time updating damage and exhaust effects. The Sandbox Color tool can tint a body on the vehicle root. A static steering wheel can turn with the driver's hands, and braking works without a separate brake light array. Road vehicles without a service component can use the built-in horn binding. Thanks to [Blackterio](https://github.com/Blackterio) for contributions #1, #2, #3 and #5.
+Players can remap 49 vehicle controls in **Q → Northline → Settings → Keymap**. Parked vehicles spend less time updating damage and exhaust effects. The Sandbox Color tool can tint a body on the vehicle root. A static steering wheel can turn with the driver's hands, and braking works without a separate brake light array. Road vehicles without a service component can use the built-in horn binding. Thanks to [Blackterio](https://github.com/Blackterio) for contributions #1, #2, #3 and #5.
 
 Vehicle authors can use [host controls and change notifications](../docs/NLWDrive.md#vehicle-controls-from-another-add-on) and configure [up to 64 breakable glass panes](../docs/Vehicle-Setup.md#7-fit-the-fuel-system-damage-zones-and-windows) per vehicle. Thanks to [Blackterio](https://github.com/Blackterio) for contributions #4 and #6.
 
@@ -62,7 +64,7 @@ See [LICENSE](LICENSE) and the [vehicle credits](#additional-model-credits) for 
 
 ## Player guide
 
-Open **Q → Northline → Keymap**, select an action and click a key on the diagram. Teal keys have assignments. The selected key lights up in amber. For an occupied key, confirm the swap or pick another key. **Restore key** restores one default and **Reset all** restores the whole layout. Changes are saved locally for each player. Sandbox still handles reserved keys and vehicle entry with **E**. This guide lists the default shortcuts.
+Open **Q → Northline → Settings → Keymap**, select an action and click a key on the diagram. Teal keys have assignments. The selected key lights up in amber. For an occupied key, confirm the swap or pick another key. **Restore key** restores one default and **Reset all** restores the whole layout. Changes are saved locally for each player. Sandbox still handles reserved keys and vehicle entry with **E**. This guide lists the default shortcuts.
 
 [Vehicle controls](#vehicle-controls) · [Military workshop](#military-workshop) · [Driving](#driving) · [Settings](#settings-and-tuning) · [Service](#fuel-and-service) · [Customization](#workshop-customization) · [Steam badges](#steam-badges)
 
@@ -74,9 +76,9 @@ Bodywork and stock wheels automatically switch detail levels at approximately 25
 - **Sports cars** and **Other aircraft** both include the Northline Deluxo Time Machine. It has twin headlights, illuminated arcs, date displays and a distinct stock V6 sound. Hold **H** with the engine running to switch flight modes.
 - **Special vehicles** includes the Albany Esperanto Taxi. Motorcycles, planes and helicopters have their own categories. The 147 road vehicles share instruments, radial menus, fuel and service systems. Motorcycles use their own wheel and balance settings and support servicing, presets, paint, vinyl, lights and engine tuning.
 
-Hosts can enable **Q → Northline → Settings → Vehicle spawning → Prevent players from spawning the Aggressor**. By default everyone can spawn it. With the restriction enabled, only the host and administrators can create one. Existing bikes stay in play. The game saves the host's choice.
+Hosts can enable **Q → Northline → Settings → Server → Vehicle spawning → Prevent players from spawning the Aggressor**. By default everyone can spawn it. With the restriction enabled, only the host and administrators can create one. Existing bikes stay in play. The game saves the host's choice.
 
-Use **Q → Northline → Settings → Preload textures** to disable background loading of vehicle materials and textures if memory is tight. This option starts enabled and is saved per player.
+Use **Q → Northline → Settings → General → Performance → Preload textures** to disable background loading of vehicle materials and textures if memory is tight. This option starts enabled and is saved per player.
 
 ## Vehicle controls
 
@@ -135,9 +137,9 @@ Tap **E** by a door to enter. Hold **E** to open or close it. Drive with **WASD*
 
 Hold the **middle mouse button**, point at a sector and release. Left-click a submenu action or right-click to close. The driver can control ignition, headlights, indicators, horn, seats and cameras. Neon, hydraulics and the receiver appear after installation. Extra lamps and beacons depend on the parts fitted under **Body**. On equipped vehicles, open **Emergency signals** to switch on the beacons, choose a long or short siren tone or mute it. Passengers can select a seat and a camera.
 
-In the driver's seat, the camera eases back under acceleration and leans forward under braking. The view widens at speed. During a slide, your gaze follows the direction of travel even as you countersteer. Automatic steering of the view fades as you look around with the mouse. Under **Q → Northline → Settings → Chase camera**, adjust **Cockpit inertia and impacts** and **Cockpit turn and drift look ahead** separately. Set both to zero to disable these effects.
+In the driver's seat, the camera eases back under acceleration and leans forward under braking. The view widens at speed. During a slide, your gaze follows the direction of travel even as you countersteer. Automatic steering of the view fades as you look around with the mouse. Under **Q → Northline → Settings → Camera → Cockpit view**, adjust **Cockpit inertia and impacts** and **Cockpit turn and drift look ahead** separately. Set both to zero to disable these effects.
 
-Rotate the chase camera through 360° with the mouse. It holds its angle while parked and eases back behind the vehicle after a delay when moving. At speed the camera lowers, widens its field of view and looks into corners. During a slide it follows the direction of travel and moves slightly farther back. Adjust the strength under **Chase camera → Dynamic effects**.
+Rotate the chase camera through 360° with the mouse. It holds its angle while parked and eases back behind the vehicle after a delay when moving. At speed the camera lowers, widens its field of view and looks into corners. During a slide it follows the direction of travel and moves slightly farther back. Adjust the strength under **Camera → Camera movement → Dynamic effects**.
 
 A new car starts with a full tank. The center of the round speedometer shows speed and gear. The left side shows engine and fuel indicators, RPM and seat prompts. A nitro gauge appears when equipped. Tires leave marks on the road. Loose ground and mud change traction and dirty the body. Collisions can dent panels, break glass and lights, move wheel mounts or cause a fuel leak.
 
@@ -145,9 +147,10 @@ Install nitro at the workshop. Hold **Alt** while accelerating forward. The came
 
 ## Settings and tuning
 
-- **Q → Northline → Settings → Show speed in mph** switches the HUD scale, speed readout and digital cabin displays from km/h to mph. Printed analog gauge markings stay the same. Each player keeps their own preference.
-- **Vehicle audio** controls master volume and individual sounds. Lower **Tire rolling noise** to reduce continuous road rumble. Tire slip, cobblestones and gravel have separate controls. At 0% a sound is muted. The default is 100% and the maximum is 150%. These settings are local to each player.
-- **Settings** also covers steering response, throttle response and drift assistance. The host can control body and wheel deformation and visible dents. Under **Chase camera**, adjust distance, height, movement, return delay and interior camera effects. The game saves these preferences.
+- Open **Q → Northline → Settings → General → Interface** and turn off **Show vehicle HUD** to hide gauges, prompts, tank sights, flight markers and missile lock indicators across all Northline vehicles. Cabin instruments and the radial menu stay available. The HUD is on by default. Changes apply immediately and are saved per player.
+- **Show speed in mph** in the same section switches the HUD scale, speed readout and digital cabin displays from km/h to mph. Printed analog gauge markings stay the same. Each player keeps their own preference.
+- **Audio** controls master volume and individual sounds. Lower **Tire rolling noise** to reduce continuous road rumble. Tire slip, cobblestones and gravel have separate controls. At 0% a sound is muted. The default is 100% and the maximum is 150%. These settings are local to each player.
+- **General → Driving controls** covers steering response, throttle response and drift assistance. Only the host sees **Server**, with spawning and damage controls. Under **Camera**, adjust distance, height, movement, return delay and interior camera effects. The game saves these preferences.
 - **Q → Tools → Northline Vehicles · Workshop** contains 12 tuning tools. Right-click a vehicle to read a setting. To apply it with the left mouse button or reset it with **R**, the car must be on a fully raised workshop lift.
 
 ## Fuel and service

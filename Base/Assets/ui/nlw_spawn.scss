@@ -1,11 +1,59 @@
-.nlw-spawn-rule.sheet .toggle > .label {
-    color: #ff484e;
+.nlw-settings-tabs {
+    width: 100%; height: 100%; flex-direction: column;
+    background-color: #141d27;
+    > .tabbar {
+        height: 48px; align-items: center; padding: 0 16px; gap: 6px; flex-shrink: 0;
+        background-color: #1c2836; border-bottom: 1px solid #304052;
+        > .tab {
+            align-items: center; justify-content: center; gap: 7px; height: 32px;
+            padding: 0 12px; border-radius: 5px; cursor: pointer; pointer-events: all;
+            font-family: Inter; font-size: 14px; font-weight: 600; color: #bccedf;
+            > .tab-icon { font-size: 17px; }
+            &:hover { color: white; background-color: #304357; }
+            &.selected { color: #11272a; background-color: #67e6ce; }
+        }
+    }
+    > .tab-body { flex-grow: 1; min-height: 0; overflow: hidden; }
+}
+.nlw-settings {
+    width: 100%; height: 100%; flex-direction: column; padding: 16px 20px 24px;
+    overflow-y: scroll; background-color: #141d27; color: #e8f1fa; font-family: Inter;
+    > * { flex-shrink: 0; }
+    .nlw-heading { font-size: 22px; font-weight: 800; }
+    .nlw-note { font-size: 13px; color: #b7c8da; margin-top: 4px; }
+    .sheet .sheet-group {
+        margin-top: 14px; padding: 12px 16px; border-radius: 7px;
+        background-color: #1e2b39; border: 1px solid #2c3c4d;
+        > .header, &:not(:first-child) > .header {
+            margin: 0 0 6px 0; padding: 0; border-top: 0; height: 22px;
+            > .title { color: #71e6d2; font-family: Inter; font-size: 14px; font-weight: 700; }
+        }
+        > .rows { gap: 2px; }
+        .sheet-row {
+            min-height: 38px;
+            > .label { width: 42%; color: #e1ebf5; font-size: 14px; white-space: normal; padding-right: 12px; }
+            &.toggle > .control { justify-content: flex-end; }
+            .switchcontrol.active > .switch-frame { background-color: #278f82; border-color: #5cd5c1; }
+            > .control > .slidercontrol.property {
+                background-color: #16222e; border-color: #394b5e;
+                > .inner > .track {
+                    background-color: #456078;
+                    > .track-active, > .thumb { background-color: #4bc6b1; }
+                }
+                > .entry > numberentry > .content-label { color: #e1ebf5; }
+            }
+            &:hover > .label { color: white; }
+        }
+    }
+}
+
+.nlw-settings .nlw-spawn-rule.sheet .sheet-group .sheet-row.toggle > .label {
+    color: #ff777c;
     font-weight: 800;
-    width: 32%;
     white-space: normal;
     padding: 6px 8px 6px 0;
 }
-.nlw-spawn-rule.sheet .toggle .switchcontrol.active > .switch-frame {
+.nlw-settings .nlw-spawn-rule.sheet .sheet-group .sheet-row.toggle .switchcontrol.active > .switch-frame {
     background-color: #db2939;
     border-color: #ff4851;
 }

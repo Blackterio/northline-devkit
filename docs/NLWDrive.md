@@ -123,7 +123,7 @@ A failing handler logs a warning. The other subscribers still receive the update
 
 ## Your own list in the Northline tab
 
-Subscribe to [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766) and add it to **Required Items**. Custom lists require the release of 2026-12-24 (Steam manifest `736220585098042267`) or later. A list appears after the stock categories and before **Keymap**. Vehicles keep their original categories. Each player sees matching vehicles available in their session, including when searching. Service equipment stays in **Service**.
+Subscribe to [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766) and add it to **Required Items**. Custom lists require the release of 2026-12-24 (Steam manifest `736220585098042267`) or later. A list appears after the stock categories and before **Settings**. Vehicles keep their original categories. Each player sees matching vehicles available in their session, including when searching. Service equipment stays in **Service**.
 
 For the [Car example](../Controllers/Car/), add `Assets/scripts/studio_lists.csx` to your own project and include `scripts/studio_lists.csx` in **Resource Files**. Match the registration path of the [spawn card](../Controllers/Car/Assets/registrations/nlw_addons/studio/aster64.sent). Replace `studio` with your own author prefix in the class name, id, path and filename.
 

@@ -40,6 +40,6 @@ Use **Q → Northline → Settings** to choose speed units, audio, steering and 
 
 On the lift, open **Engine and gearbox → Swap engine**. Click an engine or use **W/S** to preview it under the hood. Press **Enter** to install it or **Backspace** to leave the current engine in place. If you have a supercharger fitted, the preview includes the matching manifold and belt drive. Removing the supercharger restores the stock intake.
 
-Use **Listen to engine** on the lift to compare the deep 6.4, the midrange growl of the 5.0 and the higher note of the 4.2 GT. Each V8 blends six RPM ranges, two deceleration recordings, intake and mechanical detail. Both the road and lift use the same recordings, and the sound follows the engine when you swap it into another vehicle.
+Use **Listen to engine** on the lift to preview a swap. The 12 car engines and three stock motorcycle profiles use six rev ranges, two deceleration layers, intake and mechanical detail. The layers follow the firing rhythm of the engine, including the uneven beat of the V-twin and the two-rotor exhaust note. Engine swaps carry the same recordings onto the road. The sound credits are in LICENSE.
 
 If the problem persists with updated subscriptions, [report it](https://github.com/dispersivia-oss/northline-devkit/issues/new/choose). Include the vehicle, version, enabled add-ons and steps to reproduce it.

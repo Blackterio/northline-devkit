@@ -7715,10 +7715,10 @@ internal sealed class NLWTrafficAudio
 	private float _score;
 
 	internal const int Roll = 5;
-	internal const int V8Stock = 6;
-	private static readonly Sandbox.Audio.Mixer[] Parents = new Sandbox.Audio.Mixer[V8Stock + 1];
-	private static readonly Sandbox.Audio.Mixer[] Buses = new Sandbox.Audio.Mixer[V8Stock + 1];
-	private static readonly int[] Users = new int[V8Stock + 1];
+	internal const int RoadStock = 6;
+	private static readonly Sandbox.Audio.Mixer[] Parents = new Sandbox.Audio.Mixer[RoadStock + 1];
+	private static readonly Sandbox.Audio.Mixer[] Buses = new Sandbox.Audio.Mixer[RoadStock + 1];
+	private static readonly int[] Users = new int[RoadStock + 1];
 
 	internal static Sandbox.Audio.Mixer Acquire( Sandbox.Audio.Mixer parent, int group )
 	{
@@ -8088,20 +8088,20 @@ public sealed class NLWAudio : Component
 	private float _bankPitch = 1f;
 		private SoundEvent _growlEvent, _powerEvent, _redlineEvent, _burbleEvent;
 	private SoundHandle _growl, _power, _redline, _burble;
-	private bool _v8Bank;
+	private bool _layerBank;
 
-	private void BindV8(NorthlineService shop,float range)
+	private void BindLayers(NorthlineService shop,float range)
 	{
-		_v8Bank=shop.IsValid() && shop.HasV8;
+		_layerBank=shop.IsValid() && shop.HasLayers;
 		_growlEvent=_powerEvent=_redlineEvent=_burbleEvent=null;
-		if(!_v8Bank)return;
+		if(!_layerBank)return;
 		_growlEvent=CreateSoundEvent(shop.EngineClip("growl",null),range,true);
 		_powerEvent=CreateSoundEvent(shop.EngineClip("power",null),range,true);
 		_redlineEvent=CreateSoundEvent(shop.EngineClip("redline",null),range,true);
 		_burbleEvent=CreateSoundEvent(shop.EngineClip("burble",null),range,true);
 	}
 
-	private void StopV8()
+	private void StopLayers()
 	{
 		Stop(ref _growl);
 		Stop(ref _power);
@@ -8109,24 +8109,24 @@ public sealed class NLWAudio : Component
 		Stop(ref _burble);
 	}
 
-	private void MixV8(NorthlineService bank,float gain,float modulation)
+	private void MixLayers(NorthlineService bank,float gain,float modulation)
 	{
-		var levels=bank.V8Levels(_rev,_load,_coastMix);
+		var levels=bank.LayerLevels(_rev,_load,_coastMix);
 		if(gain>.001f)gain*=bank.PipeGain(_rev,_load)*bank.BandGain(0);
-		UpdateLoop(ref _idle,_idleEvent,gain*levels[0],bank.V8BandPitch(0,_rev)*modulation,true);
-		UpdateLoop(ref _growl,_growlEvent,gain*levels[8],bank.V8BandPitch(8,_rev)*modulation,true);
-		UpdateLoop(ref _low,_lowEvent,gain*levels[1],bank.V8BandPitch(1,_rev)*modulation,true);
-		UpdateLoop(ref _power,_powerEvent,gain*levels[9],bank.V8BandPitch(9,_rev)*modulation,true);
-		UpdateLoop(ref _high,_highEvent,gain*levels[2],bank.V8BandPitch(2,_rev)*modulation,true);
-		UpdateLoop(ref _redline,_redlineEvent,gain*levels[10],bank.V8BandPitch(10,_rev)*modulation,true);
-		UpdateLoop(ref _burble,_burbleEvent,gain*levels[11],bank.V8BandPitch(11,_rev)*modulation,true);
-		UpdateLoop(ref _coast,_coastEvent,gain*levels[3],bank.V8BandPitch(3,_rev)*modulation,true);
+		UpdateLoop(ref _idle,_idleEvent,gain*levels[0],bank.LayerBandPitch(0,_rev)*modulation,true);
+		UpdateLoop(ref _growl,_growlEvent,gain*levels[8],bank.LayerBandPitch(8,_rev)*modulation,true);
+		UpdateLoop(ref _low,_lowEvent,gain*levels[1],bank.LayerBandPitch(1,_rev)*modulation,true);
+		UpdateLoop(ref _power,_powerEvent,gain*levels[9],bank.LayerBandPitch(9,_rev)*modulation,true);
+		UpdateLoop(ref _high,_highEvent,gain*levels[2],bank.LayerBandPitch(2,_rev)*modulation,true);
+		UpdateLoop(ref _redline,_redlineEvent,gain*levels[10],bank.LayerBandPitch(10,_rev)*modulation,true);
+		UpdateLoop(ref _burble,_burbleEvent,gain*levels[11],bank.LayerBandPitch(11,_rev)*modulation,true);
+		UpdateLoop(ref _coast,_coastEvent,gain*levels[3],bank.LayerBandPitch(3,_rev)*modulation,true);
 	}
 
 	private void UpdateEngineBank()
 	{
 		var shop = Car.Service;
-		var bank = shop.IsValid() ? shop.EngineIndex + 1 : 0;
+		var bank = shop.IsValid() ? shop.LayerProfile + 1 : 0;
 		var timeBank = shop.IsValid() && shop.TimeMotor;
 		if ( bank == _engineBank && _timeBank == timeBank ) return;
 		_timeBank = timeBank;
@@ -8136,11 +8136,11 @@ public sealed class NLWAudio : Component
 		Stop( ref _low );
 		Stop( ref _high );
 		Stop( ref _coast );
-		StopV8();
+		StopLayers();
 		var range = Math.Clamp( EngineRange, 1200f, 9000f );
 		var idle = bank == 0 ? IdleSound : shop.EngineClip( "idle", IdleSound );
 		BindMotorDetails( idle );
-		BindV8(shop,range);
+		BindLayers(shop,range);
 		_idleEvent = CreateSoundEvent( idle, range, true );
 		_lowEvent = CreateSoundEvent( bank == 0 ? LowSound : shop.EngineClip( "low", LowSound ), range, true );
 		_highEvent = CreateSoundEvent( bank == 0 ? HighSound : shop.EngineClip( "high", HighSound ), range, true );
@@ -8205,9 +8205,9 @@ public sealed class NLWAudio : Component
 		_bankPitch = Car.Service.IsValid() ? Car.Service.EnginePitch( _rev ) : 1f;
 		var damage = MixMotorDetails( gain, _bankPitch, Car.EngineHealth );
 		gain *= damage.x * (1f - 0.10f * ChaseMix * _boostMix);
-		if ( _v8Bank )
+		if ( _layerBank )
 		{
-			MixV8( Car.Service, gain, damage.y );
+			MixLayers( Car.Service, gain, damage.y );
 			return;
 		}
 
@@ -8279,7 +8279,7 @@ public sealed class NLWAudio : Component
 		}
 
 		if ( !handle.IsValid() ) return;
-		handle.Volume = handle.Volume.LerpTo( volume, Fade( engine && _v8Bank ? 36f : 15f, _mixStep ) );
+		handle.Volume = handle.Volume.LerpTo( volume, Fade( engine && _layerBank ? 36f : 15f, _mixStep ) );
 		handle.Pitch = engine ? pitch * _bankPitch : pitch;
 		if ( engine )
 		{
@@ -8328,7 +8328,7 @@ public sealed class NLWAudio : Component
 		Stop( ref _low );
 		Stop( ref _high );
 		Stop( ref _coast );
-		StopV8();
+		StopLayers();
 		_distantMix = false;
 		_silent = false;
 		_rev = _load = _engineEnvelope = _boostMix = _coastMix = _shiftCut = 0f;
@@ -8623,13 +8623,13 @@ public sealed class NLWAudio : Component
 		var local = Scene.Camera.IsValid() ? Scene.Camera.WorldPosition.Distance( WorldPosition ) : 0f;
 		var level = gain * (1f - SmoothBand( local, 1200f, 2300f ));
 		var rate = pitch * modulation;
-		if ( _v8Bank )
+		if ( _layerBank )
 		{
 			var motor = Car.Service;
-			UpdateLoop( ref _mechanism, _mechanismEvent, level * (motor.V8DetailGain(4,_rev,_breath) + .06f*wear),
-				rate * motor.V8BandPitch(4,_rev), false, block );
-			UpdateLoop( ref _intake, _intakeEvent, level * motor.V8DetailGain(5,_rev,_breath) * (1f - _miss * .35f),
-				rate * motor.V8BandPitch(5,_rev), false, block );
+			UpdateLoop( ref _mechanism, _mechanismEvent, level * (motor.LayerDetailGain(4,_rev,_breath) + .06f*wear),
+				rate * motor.LayerBandPitch(4,_rev), false, block );
+			UpdateLoop( ref _intake, _intakeEvent, level * motor.LayerDetailGain(5,_rev,_breath) * (1f - _miss * .35f),
+				rate * motor.LayerBandPitch(5,_rev), false, block );
 		}
 		else
 		{
@@ -11753,7 +11753,7 @@ public sealed class NLWExhaust : Component
 		_lastPop = Time.Now;
 		var shop = Car.Service;
 		var level = audio.IsValid() ? audio.TrafficGain : 1f;
-		if ( shop.IsValid() && shop.HasV8 ) gain *= performance ? .61f : .78f;
+		if ( shop.IsValid() && shop.HasLayers ) gain *= performance ? .61f : .78f;
 		voice.Volume = (performance ? 1f : .71f) * (shop.IsValid() ? shop.PopGain : .86f) * gain * level * NLWAudioLevels.Motor();
 		voice.Pitch = Game.Random.Float( .91f, 1.04f );
 	}
@@ -18029,7 +18029,7 @@ public sealed class NorthlineService : Component
 	}
 	private void ConfigurePipe(int mode)
 	{
-		if(mode==NLWTrafficAudio.V8Stock)
+		if(mode==NLWTrafficAudio.RoadStock)
 			_pipeBus.AddProcessor(new Sandbox.Audio.LowPassProcessor{Frequency=3400f,Mix=.42f});
 		if(mode==0)
 			_pipeBus.AddProcessor(new Sandbox.Audio.LowPassProcessor{Frequency=930f,Mix=.91f});
@@ -18047,7 +18047,7 @@ public sealed class NorthlineService : Component
 	{
 		if(!channel.IsValid())return;
 		int mode=ToneIndex;
-		if(mode==0 && HasV8)mode=NLWTrafficAudio.V8Stock;
+		if(mode==0 && HasLayers)mode=NLWTrafficAudio.RoadStock;
 		var parent=_pipeParent!=null && _lastTone==Time.Now?_pipeParent:Sandbox.Audio.Mixer.FindMixerByName("Game");
 		if(parent==null)return;
 		if(_pipeParent!=parent || _busTone!=mode)
@@ -18320,7 +18320,8 @@ public sealed class NorthlineService : Component
 	}
 	internal float EnginePitch(float rev)
 	{
-		var original=_pitch[EngineIndex]*(OpenDukes && EngineIndex==2 ? .84f : 1f);
+		int profile=LayerProfile;
+		var original=profile>=12?1f:_pitch[profile]*(OpenDukes && EngineIndex==2 ? .84f : 1f);
 		if(!_car.IsValid() || _car.Handling==null || (Cylinders==0 && Induction==0 && _car.EngineTorqueScale<=1f))return original;
 		if(_stockHp<=0f)_stockHp=MathF.Max(1f,Rating(0,1f,0,1).x);
 		var gain=1f-_stockHp/MathF.Max(_stockHp,TunedHorsepower());
@@ -18329,78 +18330,91 @@ public sealed class NorthlineService : Component
 	internal bool TimeMotor => PresetModel=="nlw_deluxo_time" && EngineIndex==_factory;
 	internal SoundFile EngineClip(string band,SoundFile factory)
 	{
-		int i=EngineIndex;
+		int i=LayerProfile;
 		if(band=="dynamo" || band=="turbine")
 			return TimeMotor ? SoundFile.Load(band=="dynamo"?"sounds/nlw/craft/nlw_dynamo.vsnd":"sounds/nlw/craft/nlw_turbine.vsnd") : null;
-		if(band=="throttle_low")band=_coastClips[i];
-		var file=SoundFile.Load("sounds/nlw/"+_clips[i]+"/"+band+".vsnd");
+		if(i<12 && band=="throttle_low")band=_coastClips[i];
+		string folder=i==12?"bikes/twin":i==13?"bikes/four":i==14?"bikes/single":_clips[i];
+		var file=SoundFile.Load("sounds/nlw/"+folder+"/"+band+".vsnd");
 		return file.IsValid()?file:factory;
 	}
-	internal bool HasV8 => EngineIndex==2 || EngineIndex==5 || EngineIndex==10;
-	private float V8Rpm(float rev)
+	internal bool HasLayers => LayerProfile>=0 && LayerProfile<15;
+
+	private float LayerGrid(float rev)
 	{
-		int i=EngineIndex;
-		return 750f+(_limit[i]/_pitch[i]-750f)*rev;
+		int i=LayerProfile;
+		float top=i==2 || i==5 || i==10 ? _limit[i]/_pitch[i] : 7100f;
+		return 750f+(top-750f)*Math.Clamp(rev,0f,1f);
 	}
 
-	internal float V8BandPitch(int band,float rev)
+	private static readonly float[] _soundIdle=new float[]{
+		800f,760f,750f,890f,750f,750f,930f,775f,720f,675f,750f,930f,1350f,1350f,1350f};
+	private float LayerSpeed(float grid)
+	{
+		int i=LayerProfile;
+		if(i==2 || i==5 || i==10)return grid;
+		float idle=_soundIdle[i];
+		float limit=i==12?7000f:i==13?13200f:i==14?10300f:_limit[i];
+		return (idle+(limit-idle)*((grid-750f)/6350f))/(i>=12?1f:_pitch[i]);
+	}
+
+	internal float LayerReference(int band)
+	{
+		float reference=band==0?750f:band==1?2700f:band==2?5475f:band==3?3650f:
+			band==8?1450f:band==9?4050f:band==10?7100f:1750f;
+		return LayerSpeed(reference);
+	}
+	internal float LayerBandPitch(int band,float rev)
 	{
 		if(band==4)return .87f+.43f*rev;
 		if(band==5)return .81f+.38f*rev;
-		float reference=band==0?750f:band==1?2700f:band==2?5475f:band==3?3650f:
-			band==8?1450f:band==9?4050f:band==10?7100f:1750f;
-		return Math.Clamp(V8Rpm(rev)/reference,.32f,2.4f);
+		return Math.Clamp(LayerSpeed(LayerGrid(rev))/LayerReference(band),.32f,2.4f);
 	}
 
-	internal float V8DetailGain(int band,float rev,float breath)
+	internal float LayerDetailGain(int band,float rev,float breath)
 	{
-		return band==4?.095f+.045f*rev:breath*(.118f+.164f*rev);
+		int p=LayerProfile;
+		if(band==4)return (p==9 || p==14?.122f:.095f)+.045f*rev;
+		float intake=p==0 || p==6 || p==13?.198f:p==9 || p==12?.132f:.164f;
+		return breath*(.118f+intake*rev);
 	}
 
-	private static float V8Fade(float value,float start,float end)
+	private static float LayerFade(float value,float start,float end)
 	{
 		float t=Math.Clamp((value-start)/(end-start),0f,1f);
 		return t*t*(3f-2f*t);
 	}
 
-	private float[] _v8Levels;
-	internal float[] V8Levels(float rev,float load,float coast)
+	private float[] _layerLevels;
+	internal float[] LayerLevels(float rev,float load,float coast)
 	{
-		if(_v8Levels==null)_v8Levels=new float[12];
-		float rpm=V8Rpm(rev);
-		float growl=V8Fade(rpm,810f,1340f);
-		float low=V8Fade(rpm,1540f,2510f);
-		float power=V8Fade(rpm,2780f,3930f);
-		float high=V8Fade(rpm,4120f,5310f);
-		float redline=V8Fade(rpm,5550f,6900f);
+		if(_layerLevels==null)_layerLevels=new float[12];
+		float rpm=LayerGrid(rev);
+		float growl=LayerFade(rpm,810f,1340f);
+		float low=LayerFade(rpm,1540f,2510f);
+		float power=LayerFade(rpm,2780f,3930f);
+		float high=LayerFade(rpm,4120f,5310f);
+		float redline=LayerFade(rpm,5550f,6900f);
 
 		float closed=1f-load;
-		float overrun=V8Fade(rpm,950f,1510f)*(1f-V8Fade(rpm,4650f,6210f))*
+		float overrun=LayerFade(rpm,950f,1510f)*(1f-LayerFade(rpm,4650f,6210f))*
 			closed*(.60f*closed+.31f*coast);
-		float roll=V8Fade(rpm,1940f,3180f);
+		float roll=LayerFade(rpm,1940f,3180f);
 		float drive=(.54f+.46f*load)*MathF.Sqrt(1f-overrun);
-		_v8Levels[0]=.59f*MathF.Sqrt(1f-growl);
-		_v8Levels[8]=.68f*drive*MathF.Sqrt(growl-low);
-		_v8Levels[1]=.705f*drive*MathF.Sqrt(low-power);
-		_v8Levels[9]=.71f*drive*MathF.Sqrt(power-high);
-		_v8Levels[2]=.715f*drive*MathF.Sqrt(high-redline);
-		_v8Levels[10]=.695f*drive*MathF.Sqrt(redline);
-		_v8Levels[11]=.49f*MathF.Sqrt(overrun*(1f-roll));
-		_v8Levels[3]=.47f*MathF.Sqrt(overrun*roll);
-		return _v8Levels;
+		_layerLevels[0]=.59f*MathF.Sqrt(1f-growl);
+		_layerLevels[8]=.68f*drive*MathF.Sqrt(growl-low);
+		_layerLevels[1]=.705f*drive*MathF.Sqrt(low-power);
+		_layerLevels[9]=.71f*drive*MathF.Sqrt(power-high);
+		_layerLevels[2]=.715f*drive*MathF.Sqrt(high-redline);
+		_layerLevels[10]=.695f*drive*MathF.Sqrt(redline);
+		_layerLevels[11]=.49f*MathF.Sqrt(overrun*(1f-roll));
+		_layerLevels[3]=.47f*MathF.Sqrt(overrun*roll);
+		return _layerLevels;
 	}
-
 
 	internal float BandGain(int band)
 	{
-		int i=EngineIndex;
-		if(i==0)return .72f;
-		if(i==1 || i==4)return band==0?.72f:.88f;
-		if(i==3 && band==1)return 1.36f;
-		if(i==7)return 1.48f;
-		if((i==6 || i==9) && band==0)return 1.55f;
-		if(HasV8)return ToneIndex==2?.71f:ToneIndex==3 || ToneIndex==4?.88f:1f;
-		return 1f;
+		return ToneIndex==2?.71f:ToneIndex==3 || ToneIndex==4?.88f:1f;
 	}
 	private SoundHandle[] _audition;
 	private SoundHandle _auditionDrive;
@@ -18435,8 +18449,8 @@ public sealed class NorthlineService : Component
 			AuditionLoop("high",audio.HighSound),AuditionLoop("throttle_low",audio.CoastSound),
 			AuditionLoop("mechanism",null),AuditionLoop("intake",null),
 			AuditionLoop("dynamo",null),AuditionLoop("turbine",null),
-			HasV8?AuditionLoop("growl",null):null,HasV8?AuditionLoop("power",null):null,
-			HasV8?AuditionLoop("redline",null):null,HasV8?AuditionLoop("burble",null):null};
+			HasLayers?AuditionLoop("growl",null):null,HasLayers?AuditionLoop("power",null):null,
+			HasLayers?AuditionLoop("redline",null):null,HasLayers?AuditionLoop("burble",null):null};
 		_auditionMode=Induction;
 		_auditionLift=false;
 		if(Induction>0)
@@ -18445,24 +18459,24 @@ public sealed class NorthlineService : Component
 			if(drive!=null)_auditionDrive=GameObject.PlaySound(drive,DisplayPoint);
 		}
 		_auditionStart=Time.Now;
-		_auditionBank=EngineIndex;
+		_auditionBank=LayerProfile;
 		UpdateAudition();
 	}
 	private void UpdateAudition()
 	{
 		if(_audition==null)return;
 		float t=Time.Now-_auditionStart;
-		if(t>3.1f || _auditionMode!=Induction || Section!=6 || _auditionBank!=EngineIndex || !Dock.IsValid() || Lowering){StopAudition();return;}
+		if(t>3.1f || _auditionMode!=Induction || Section!=6 || _auditionBank!=LayerProfile || !Dock.IsValid() || Lowering){StopAudition();return;}
 		float rev=Math.Clamp(MathF.Min((t-.35f)/1.32f,(2.86f-t)/1.05f),.001f,1f);
 		_previewRev=rev;
 		float idle=1f-Math.Clamp((rev-.025f)*5f,0f,1f);
 		float high=Math.Clamp((rev-.34f)*2.5f,0f,1f);
 		float coast=Math.Clamp((t-1.76f)*8f,0f,1f)*(1f-idle);
 		float drive=MathF.Max(0f,1f-idle-coast);
-		if(HasV8)
+		if(HasLayers)
 		{
-			coast=V8Fade(t,1.76f,1.93f);
-			drive=V8Fade(t,.29f,.45f)*(1f-coast);
+			coast=LayerFade(t,1.76f,1.93f);
+			drive=LayerFade(t,.29f,.45f)*(1f-coast);
 		}
 		if(_auditionDrive.IsValid())
 		{
@@ -18478,7 +18492,7 @@ public sealed class NorthlineService : Component
 		}
 		float previewLevel=NLWAudioLevels.Motor()*Math.Clamp(MathF.Min(t,3.1f-t)*8f,0f,1f);
 		float gain=previewLevel*PipeGain(rev,drive);
-		var levels=HasV8?V8Levels(rev,drive,coast):null;
+		var levels=HasLayers?LayerLevels(rev,drive,coast):null;
 		float pitch=EnginePitch(rev);
 		for(int i=0;i<_audition.Length;i++)
 		{
@@ -18486,8 +18500,8 @@ public sealed class NorthlineService : Component
 			if(!h.IsValid())continue;
 			if(levels!=null && i!=6 && i!=7)
 			{
-				h.Pitch=pitch*V8BandPitch(i,rev);
-				if(i==4 || i==5)h.Volume=.68f*previewLevel*V8DetailGain(i,rev,drive);
+				h.Pitch=pitch*LayerBandPitch(i,rev);
+				if(i==4 || i==5)h.Volume=.68f*previewLevel*LayerDetailGain(i,rev,drive);
 				else
 				{
 					RouteMotor(h);
@@ -18513,7 +18527,7 @@ public sealed class NorthlineService : Component
 			private static readonly string[] _blocks=new string[] { "i4", "i6", "classic", "v10", "v6", "sport", "rotary", "flat", "v12", "diesel", "gt", "r" };
 	private static readonly string[] _banks=new string[] { "I4 2.0", "I6 3.0", "V8 6.4", "V10 5.2", "V6 3.5", "V8 5.0", NLWText.Get("nlw.ui.f50338c0b1c7"), "B4 2.5", "V12 6.0", "I6 6.7 D", "V8 4.2 GT", "V12 6.5 R" };
 	private static readonly string[] _clips=new string[] { "sedans/warrener", "sedans/tailgater", "streams/dukes", "sports/infernus", "sedans/granger", "streams/gauntlet_classic", "sports/rotary", "sports/monstrociti", "streams/marshall", "streams/hauler", "streams/impaler_lx", "streams/stallion" };
-	private static readonly string[] _coastClips=new string[] { "throttle_low", "throttle_low", "throttle_low", "throttle_low", "throttle_low", "throttle_low", "low", "low", "throttle_low", "mid", "throttle_low", "throttle_low" };
+	private static readonly string[] _coastClips=new string[] { "throttle_low", "throttle_low", "throttle_low", "throttle_low", "throttle_low", "throttle_low", "throttle_low", "throttle_low", "throttle_low", "mid", "throttle_low", "throttle_low" };
 	private static readonly float[] _pitch=new float[] { 1.06f, 0.96f, 0.96f, 1.08f, 1.09f, 1.03f, 1f, 0.89f, 1.17f, 0.98f, 1.19f, 1.29f };
 	private static readonly float[] _lowTorque=new float[] { 0.88f, 1.02f, 1.21f, 1.18f, 1f, 1.11f, 0.75f, 0.94f, 1.24f, 1.37f, 1.08f, 1.26f };
 	private static readonly float[] _topTorque=new float[] { 1f, 1.085f, 1.155f, 1.285f, 0.98f, 1.24f, 1.16f, 1.04f, 1.34f, 0.85f, 1.36f, 1.46f };
@@ -18566,10 +18580,21 @@ public sealed class NorthlineService : Component
 		foreach(var panel in GetComponentsInChildren<NLWPanel>(true))
 			if(panel.GameObject.Name==name)panel.OpenAngles=angles;
 	}
+	private int _stockSoundProfile=-1;
+	internal int LayerProfile => Cylinders==0 && _fit<=0f && _stockSoundProfile>=0 ? _stockSoundProfile : EngineIndex;
+
 	private void ConfigureBay()
 	{
 		if(!_rig.IsValid() || !_rig.Model.IsValid())return;
 		string path=_rig.Model.ResourcePath;
+		if(path=="models/nlw_catalog/craft/nlw_cruiser_81_shell.vmdl" ||
+			path=="models/nlw_catalog/craft/nlw_patrol_m_8_shell.vmdl")_stockSoundProfile=12;
+		else if(path=="models/nlw_catalog/craft/nlw_r_9_shell.vmdl")_stockSoundProfile=13;
+		else if(path=="models/nlw_catalog/craft/nlw_trail_450_shell.vmdl")_stockSoundProfile=14;
+		else if(path=="models/nlw_catalog/craft/nlw_terminal_shell.vmdl" ||
+			path=="models/nlw_catalog/craft/nlw_rescue_12_shell.vmdl")_stockSoundProfile=9;
+		else if(path=="models/nlw_catalog/craft/nlw_esperanto_taxi_shell.vmdl")_stockSoundProfile=4;
+		else _stockSoundProfile=-1;
 				if(path=="models/nlw_catalog/catalog_03/models/northline/gtav/albany_cavalcade/albany_cavalcade.vmdl"){ _deckPoint=new Vector3(25.89f,0f,11f); _doorPoint=new Vector3(30f,38.01f,-5f); _shelfPoint=Vector3.Zero; _dashMount=new Vector3(31f,-9f,23.887f); _dashLeft=new Vector3(31f,12f,23.888f); _dashCenter=new Vector3(31f,0f,25.638f); _dashRight=new Vector3(31f,-12f,23.888f); SetHinge("Trunk",new Angles(80,0,0)); _shiftBase=new Vector3(16.881f,-0.25f,-2.229f); _brakeBase=new Vector3(2.881f,2.85f,-1.839f); _stockShift=new Vector3(19.881f,-0.25f,-2.229f); _stockBrake=new Vector3(2.881f,2.85f,-1.839f); _dashScale=0.94f; FitEngine(6,76f,18f,1.03f,1,20f,19.6f,2f,4.02f,5.14f,-1.99f); return; }
 		if(path=="models/nlw_catalog/catalog_04/models/northline/gtav/albany_cavalcade_2/albany_cavalcade_2.vmdl"){ _deckPoint=new Vector3(25.96f,0f,11f); _doorPoint=new Vector3(30f,38.01f,-5f); _shelfPoint=Vector3.Zero; _dashMount=new Vector3(31f,-9f,23.888f); _dashLeft=new Vector3(31.5f,12f,23.881f); _dashCenter=new Vector3(31f,0f,25.653f); _dashRight=new Vector3(31.5f,-12f,23.881f); SetHinge("Trunk",new Angles(80,0,0)); _shiftBase=new Vector3(16.881f,-0.25f,-2.229f); _brakeBase=new Vector3(2.881f,2.85f,-1.839f); _stockShift=new Vector3(19.881f,-0.25f,-2.229f); _stockBrake=new Vector3(2.881f,2.85f,-1.839f); _dashScale=0.94f; FitEngine(6,77f,18f,1.06f,1,20f,18.9f,2f,4.34f,5.25f,-3.32f); return; }
 		if(path=="models/nlw_catalog/sedans/models/northline/gtav/albany_emperor/albany_emperor.vmdl"){ _deckPoint=new Vector3(21.05f,1f,8f); _doorPoint=new Vector3(21f,37.86f,0f); _shelfPoint=new Vector3(-69f,14f,17.79f); _dashMount=new Vector3(26f,-9f,16.7f); _dashLeft=new Vector3(26f,12f,16.703f); _dashCenter=new Vector3(26f,0f,16.701f); _dashRight=new Vector3(26f,-12f,16.7f); _shiftBase=new Vector3(8.625f,0f,-4.482f); _brakeBase=new Vector3(-4.375f,2.85f,-4.482f); _stockShift=new Vector3(8.625f,0f,-4.482f); _stockBrake=new Vector3(-4.375f,2.85f,-4.482f); _dashScale=0.94f; FitEngine(3,68f,12f,1.06f,1,14.6f,18.9f,3f,2.66f,5f,-1.23f); return; }
@@ -27320,3 +27345,161 @@ public sealed class NLWGunSmoke : Component
         if(Time.Now>_expires)GameObject.Destroy();
     }
 }
+
+/*
+Northline Workshop V8 field recordings
+
+The V8 loops combine edited excerpts of the following recordings from
+Freesound under CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/).
+Northline trimmed and converted the HQ previews to mono, adjusted the speed
+of each take to match the crank, equalized and layered the takes, and
+crossfaded the loop boundaries. The profiles are creative mixes.
+
+Ford 460 big block rev by Henaway
+https://freesound.org/people/Henaway/sounds/127981/
+
+LS6 Corvette at 3000 RPM by cr4sht3st
+https://freesound.org/people/cr4sht3st/sounds/157144/
+
+Mustang GT500, take 2 by VacekH
+https://freesound.org/people/VacekH/sounds/205501/
+
+Mustang GT500, take 6 by VacekH
+https://freesound.org/people/VacekH/sounds/205505/
+
+Mustang GT500, take 5 by VacekH
+https://freesound.org/people/VacekH/sounds/205506/
+
+Mustang GT500, take 3 by VacekH
+https://freesound.org/people/VacekH/sounds/205508/
+
+Mustang GT500, take 9 by VacekH
+https://freesound.org/people/VacekH/sounds/205511/
+
+454 V8 dynamometer pulls by Ears68
+https://freesound.org/people/Ears68/sounds/213665/
+
+Supercharged V8 idle and acceleration by Ears68
+https://freesound.org/people/Ears68/sounds/213976/
+
+GranTurismo sport mode launch by myeclecticself
+https://freesound.org/people/myeclecticself/sounds/585215/
+
+Corvette exterior and launch by kyles
+https://freesound.org/people/kyles/sounds/637181/
+
+Corvette engine detail by kyles
+https://freesound.org/people/kyles/sounds/637184/
+
+Northline engine recordings
+
+These sound effects are edited composites. Northline selected excerpts,
+converted them to mono, adjusted the speed along the recorded engine orders,
+equalized the exhaust, intake and mechanical detail, and mixed loop transitions.
+Recordings represent engine families. They are not measurements of each vehicle.
+
+Wikimedia Commons recordings, licensed by their authors under CC BY 3.0
+https://creativecommons.org/licenses/by/3.0/
+
+BMW M4 Competition by LA VLOGS (YouTube)
+https://commons.wikimedia.org/wiki/File:BMW_M4_Competition_-_engine_and_exhaust_sound_%28YouTube_cURoZmhp53c%29.opus
+
+BMW M5 E60 by asTUBE (YouTube)
+https://commons.wikimedia.org/wiki/File:BMW_M5_E60_-_engine_and_exhaust_sound_%28YouTube_lFomO9-3vdM%29.opus
+
+Dodge Durango by DrivingTheNation (YouTube)
+https://commons.wikimedia.org/wiki/File:Dodge_Durango_-_engine_and_exhaust_sound_%28YouTube_9rL59MNOHIg%29.opus
+
+Ferrari 458 Speciale by TvdL Films (YouTube)
+https://commons.wikimedia.org/wiki/File:Ferrari_458_Speciale_-_engine_and_exhaust_sound_%28YouTube_nltPXKAN6BI%29.opus
+
+Ferrari 812 Superfast by Hungarian Supercar Spotters (YouTube)
+https://commons.wikimedia.org/wiki/File:Ferrari_812_Superfast_-_engine_and_exhaust_sound_%28YouTube_UbQ5e4z5WXc%29.opus
+
+Ferrari F12 by Supercars1989 (YouTube)
+https://commons.wikimedia.org/wiki/File:Ferrari_F12_-_engine_and_exhaust_sound_%28YouTube_JNvonF5LGYQ%29.opus
+
+Ford Mustang GT (S550) by Cestni dirkač (YouTube)
+https://commons.wikimedia.org/wiki/File:Ford_Mustang_GT_%28S550%29_-_engine_and_exhaust_sound_%28YouTube_2ceiDjGgpI8%29.opus
+
+Honda Civic Type R (FL5) by JAHSIN TIME (YouTube)
+https://commons.wikimedia.org/wiki/File:Honda_Civic_Type_R_%28FL5%29_-_engine_and_exhaust_sound_%28YouTube_EVKAlCyqUkU%29.opus
+
+Honda Civic Type R by Vigor (YouTube)
+https://commons.wikimedia.org/wiki/File:Honda_Civic_Type_R_-_engine_and_exhaust_sound_%28YouTube_qxhgUfPQ4Cc%29.opus
+
+Honda Civic Type R FL5 with Tomei exhaust by Wishlist Project (YouTube)
+https://commons.wikimedia.org/wiki/File:Honda_Civic_Type_R_FL5_with_Tomei_exhaust_-_engine_and_exhaust_sound_%28YouTube_c_Hkf8Z6LYM%29.opus
+
+Lamborghini Aventador SV by Chester Ng (YouTube)
+https://commons.wikimedia.org/wiki/File:Lamborghini_Aventador_SV_-_engine_and_exhaust_sound_%28YouTube_rhVwG9PpGgQ%29.opus
+
+Lamborghini Gallardo LP560-4 with Armytrix exhaust by ARMYTRIX OFFICIAL SECOND CHANNEL (YouTube)
+https://commons.wikimedia.org/wiki/File:Lamborghini_Gallardo_LP560-4_with_Armytrix_exhaust_-_engine_and_exhaust_sound_%28YouTube_MfFuN_yACDQ%29.opus
+
+Aston Martin DB9 by SontaJohn (YouTube)
+https://commons.wikimedia.org/wiki/File:Aston_Martin_DB9_-_engine_and_exhaust_sound_%28YouTube_44j4UgnbULU%29.opus
+
+Aston Martin DB9 by A Common Thread (YouTube)
+https://commons.wikimedia.org/wiki/File:Aston_Martin_DB9_-_engine_and_exhaust_sound_%28YouTube_ARn8MZJGGow%29.opus
+
+Mazda RX-7 by Taz Ringer (YouTube)
+https://commons.wikimedia.org/wiki/File:Mazda_RX-7_-_engine_and_exhaust_sound_%28YouTube_4z0y1H2REvE%29.opus
+
+Nissan 350Z by KG's Garage (YouTube)
+https://commons.wikimedia.org/wiki/File:Nissan_350Z_-_engine_and_exhaust_sound_%28YouTube_zNpHriHrNl0%29.opus
+
+Nissan 370Z Nismo by ARMYTRIX OFFICIAL SECOND CHANNEL (YouTube)
+https://commons.wikimedia.org/wiki/File:Nissan_370Z_Nismo_-_engine_and_exhaust_sound_%28YouTube_0gz5JlCra1c%29.opus
+
+Nissan 370Z Nismo by ARMYTRIX OFFICIAL SECOND CHANNEL (YouTube)
+https://commons.wikimedia.org/wiki/File:Nissan_370Z_Nismo_-_engine_and_exhaust_sound_%28YouTube_FqyiaCpcPFM%29.opus
+
+Nissan Skyline GT-R R34 by Matteo Torrisi Officina Del Pilota (YouTube)
+https://commons.wikimedia.org/wiki/File:Nissan_Skyline_GT-R_R34_-_engine_and_exhaust_sound_%28YouTube_GWgYGT9IM4E%29.opus
+
+Subaru Impreza STI with modified exhaust by Great Explorer (YouTube)
+https://commons.wikimedia.org/wiki/File:Subaru_Impreza_STI_with_modified_exhaust_-_engine_and_exhaust_sound_%28YouTube_7c4BSSRq3bo%29.opus
+
+Audi R8 42 with Ragazzon exhaust by Ragazzon Official (YouTube)
+https://commons.wikimedia.org/wiki/File:Audi_R8_42_with_Ragazzon_exhaust_-_engine_and_exhaust_sound_%28YouTube_W8Ii1a8dSNw%29.opus
+
+BMW 335i by 때먕TV (YouTube)
+https://commons.wikimedia.org/wiki/File:BMW_335i_-_engine_and_exhaust_sound_%28YouTube_dsUE2KJEpqQ%29.opus
+
+BMW 335i with Fi Exhaust by FiExhaust (YouTube)
+https://commons.wikimedia.org/wiki/File:BMW_335i_with_Fi_Exhaust_-_engine_and_exhaust_sound_%28YouTube_jDmU48PvOlg%29.opus
+
+Lextek XP13C Exhaust Sound- Kawasaki ZX-6R 2014 by Lextek Products
+https://commons.wikimedia.org/wiki/File:Lextek_XP13C_Exhaust_Sound-_Kawasaki_ZX-6R_2014.ogg
+
+Freesound HQ previews dedicated to the public domain under CC0 1.0
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Ram 5.9 Cummins startup and idle by Therancher01
+https://freesound.org/people/Therancher01/sounds/610771/
+
+Mack diesel, idle and acceleration by kyles
+https://freesound.org/people/kyles/sounds/451935/
+
+Mack diesel, engine detail by kyles
+https://freesound.org/people/kyles/sounds/453631/
+
+WRX exhaust by ulose2piranha
+https://freesound.org/people/ulose2piranha/sounds/273334/
+
+Harley Davidson Sportster idle and revs by demodave
+https://freesound.org/people/demodave/sounds/502690/
+
+Kawasaki Ninja burnout by Hurry_Joe33
+https://freesound.org/people/Hurry_Joe33/sounds/428191/
+
+Honda CRF250M exhaust contact microphone by richwise
+https://freesound.org/people/richwise/sounds/517605/
+
+Motocross start, idle and drive-off by kyles
+https://freesound.org/people/kyles/sounds/450034/
+
+Onboard motocross exhaust by kyles
+https://freesound.org/people/kyles/sounds/450028/
+*/

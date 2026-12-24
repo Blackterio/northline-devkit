@@ -6165,6 +6165,7 @@ protected override void OnDestroy()
         bool raised=!lift.Equals(Vector4.Zero);
         bool worn=_wheelDamagePresent;
 		var lastDrop = WheelDrops;
+		var lastSink = TireSinkFraction;
 		var hasDepot = Service.IsValid();
 		var tandem = !tracked && HasTandem;
         bool roadSprings=!tracked && !bike && !quad && !tandem && Deployment<=0f && CurbMass<=5500f;
@@ -6294,18 +6295,20 @@ protected override void OnDestroy()
             if(raised)mount+=Vector3.Down*lift[i];
             var anchor=transform.PointToWorld(mount);
 			var width=tracked?MathF.Max(1f,BeltWidth(i))*scale:front?widthF:widthR;
+			// A sunken tire sits below the surface, so the sweep has to reach that much higher to keep supporting it.
+			float sunk=tracked?0f:lastSink[i]*2f*radius;
 			var contact = tracked
                 ? BeltSupport(i,wheelTrace,anchor,forward,down,radius,travel,tuning.BumpTravel*scale,scale,Service.Tracks==1)
                 : NLWGround.SweepFiltered( wheelTrace,
-				anchor, down, axle, radius, width, reach, bump, radius + lastDrop[i] * travel, _sweepResult );
-			if ( allowRecovery && (!contact.Hit || contact.Distance <= radius - tuning.BumpTravel * scale + .01f) )
+				anchor, down, axle, radius, width, reach, bump + sunk, radius + lastDrop[i] * travel, _sweepResult );
+			if ( allowRecovery && (!contact.Hit || contact.Distance <= radius - tuning.BumpTravel * scale - sunk + .01f) )
 			{
 				float rise = MathF.Max(0f,(transform.Position-anchor).Dot(up));
 				var recovery=wheelTrace.Ray(anchor+up*rise,anchor+down*(radius+travel)).Run();
 				if(recovery.Hit && !recovery.StartedSolid && recovery.Normal.Dot(up)>=NLWGround.MinimumGroundDot)
 				{
 					float offset=recovery.Distance-rise;
-					if(offset<radius-tuning.BumpTravel*scale)
+					if(offset<radius-tuning.BumpTravel*scale-sunk)
 					{
 						contact.Hit=true;
 						contact.Distance=offset;
@@ -6321,7 +6324,7 @@ protected override void OnDestroy()
 				if ( _trailingContact == null ) _trailingContact = new NLWWheelContact();
 				var trailing = NLWGround.SweepFiltered( wheelTrace,
 					anchor - forward * (TandemSpacing * scale), down, axle, radius, width, travel,
-					tuning.BumpTravel * scale, radius + lastDrop[i] * travel, _trailingContact );
+					tuning.BumpTravel * scale + sunk, radius + lastDrop[i] * travel, _trailingContact );
 				var leadDistance = contact.Hit ? contact.Distance : radius + travel;
 				var trailDistance = trailing.Hit ? trailing.Distance : radius + travel;
 				var tilt = (trailDistance - leadDistance) * 0.5f;

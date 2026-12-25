@@ -23208,8 +23208,9 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 				_nextRideAction=Time.Now+0.25f;
 				var from=seat as NLWSeat;
 				var to=destination as NLWSeat;
-				if(!from.IsValid() || !to.IsValid() || from.IsExiting || (from.Door.IsValid() && from.Door.Boarding))return;
-				if(NLWSeat.CanAnimatePlayer(rider))to.AcceptTransfer(rider);
+				if(from.IsValid() && (from.IsExiting || (from.Door.IsValid() && from.Door.Boarding)))return;
+				if(!to.IsValid())NLWDrive.Board(destination,rider);
+				else if(NLWSeat.CanAnimatePlayer(rider))to.AcceptTransfer(rider);
 				return;
 			}
 			return;

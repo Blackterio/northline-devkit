@@ -2452,18 +2452,15 @@ private bool HasExtraAxles => ExtraAxles!=null && ExtraAxles.Length>0;
 [Sync(SyncFlags.FromHost)] private Vector4 AxleRise {get;set;}
 private NLWWheelContact _extraContact;
 
-/// <summary>Adds the extra axles that share wheel i's spring. The body rests on the average height of the group.</summary>
+/// <summary>Adds the extra axles that share wheel i's spring. The body rests on the average height of the group.
+/// count is how many wheels contact.Distance already averages; points and touching are the sum and number of those that really touch.</summary>
 private float AddExtraAxles(int i,SceneTrace trace,NLWWheelContact contact,Vector3 anchor,Vector3 forward,Vector3 down,Vector3 axle,
-    float radius,float width,float reach,float bump,float previous,float scale,bool trailing,out Vector3 loadPoint)
+    float radius,float width,float reach,float bump,float previous,float scale,int count,Vector3 points,int touching,out Vector3 loadPoint)
 {
     float mount=_fittedAnchors[i].x;
     float middle=WheelAnchorOffset.x;
-    int count=trailing?2:1;
     float full=radius+reach;
     float total=(contact.Hit?contact.Distance:full)*count;
-    var points=contact.Point*count;
-    int touching=contact.Hit?count:0;
-    if(touching==0)points=Vector3.Zero;
     for(int k=0;k<ExtraAxles.Length;k++)
     {
         if((ExtraAxles[k]>middle)!=(i<2))continue;
@@ -6367,12 +6364,21 @@ protected override void OnDestroy()
 					}
 				}
 			}
+			int wheelsOnSpring=1;
+			int touchingWheels=contact.Hit?1:0;
+			var touchingPoints=contact.Hit?contact.Point:Vector3.Zero;
 			if ( tandem && !front )
 			{
 				if ( _trailingContact == null ) _trailingContact = new NLWWheelContact();
 				var trailing = NLWGround.SweepFiltered( wheelTrace,
 					anchor - forward * (TandemSpacing * scale), down, axle, radius, width, travel,
 					tuning.BumpTravel * scale + sunk, radius + lastDrop[i] * travel, _trailingContact );
+				wheelsOnSpring=2;
+				if(trailing.Hit)
+				{
+					touchingWheels++;
+					touchingPoints+=trailing.Point;
+				}
 				var leadDistance = contact.Hit ? contact.Distance : radius + travel;
 				var trailDistance = trailing.Hit ? trailing.Distance : radius + travel;
 				var tilt = (trailDistance - leadDistance) * 0.5f;
@@ -6392,7 +6398,7 @@ protected override void OnDestroy()
 			{
 				float own=contact.Hit?contact.Distance:radius+reach;
 				float shared=AddExtraAxles(i,wheelTrace,contact,anchor,forward,down,axle,radius,width,reach,bump+sunk,
-					radius-bump-sunk,scale,tandem && !front,out loadPoint);
+					radius-bump-sunk,scale,wheelsOnSpring,touchingPoints,touchingWheels,out loadPoint);
 				// With a trailing axle, own is already the average of the pair.
 				if(tandem && !front)
 				{

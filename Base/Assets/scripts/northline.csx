@@ -12979,6 +12979,7 @@ public sealed class NLWLamps : Component
 	[Property] public float HoldTime {get;set;}=.35f;
 	[Property] public Color BeamTint {get;set;}=new Color(1f,.94f,.84f);
 	private Color TailColor=new Color(1f,.045f,.025f);
+	internal Color RearTint=>TailColor;
 	private Color ReverseColor=>new Color(1f,.95f,.85f);
 	private Color IndicatorColor=>new Color(1f,.42f,.035f);
 	[Sync(SyncFlags.FromHost)] public int BrokenSides {get;set;}

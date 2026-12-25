@@ -58,7 +58,7 @@ See [Sky Six](Sky-Six.md) for all three options in one project.
 
 1. Set the body scale to 1. Check the origin and orientation. Change the renderer model and `Sandbox.ModelCollider`. Rebuild the convex hulls and the `FramePoints` and `FrameCounts` arrays. The counts must sum to the number of points.
 2. Position all four main wheel centers. Match `Wheelbase`, `TrackWidth`, `RearTrackWidth`, `WheelRadius` and `RearWheelRadius`. Check suspension travel and the center of mass. Set the fuel tank, gearbox, final drive and power distribution in `Handling`.
-3. Fit each `NLWSeat`, eye point, entry zone and exit. Check the doors, steering wheel, pedals, instruments and both cameras. Match `NLWLamps` and the bodygroups to the lights. Adjust `NLWAudio` and its sound paths. Move the engine, tank and glass damage zones in `NLWDamage`.
+3. Fit each `NLWSeat`, eye point, entry zone and exit. Check the doors, steering wheel, pedals, instruments and both cameras. Match `NLWLamps` and the bodygroups to the lights. Add [light sprites](Vehicle-Setup.md#add-light-sprites) for glows with their own size, color and intensity. Adjust `NLWAudio` and its sound paths. Move the engine, tank and glass damage zones in `NLWDamage`.
 4. Configure `NLWAppearance` for paint and decals. Stock bodies use `AtlasKey` from the base subscription. For your own body, supply a 1024 × 1024 PNG and set up the projections. The [vehicle setup guide](Vehicle-Setup.md) covers the atlas, materials and service tests.
 5. Check refueling, washing, repairs, wheel customization and preset saving and loading. For flight, check that wheel contact stops in the air and returns on landing. Test engine shutdown and driver exit.
 

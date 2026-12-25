@@ -123,6 +123,44 @@ For switched lens meshes, create off/on bodygroup choices 0 and 1. Keep the indi
 
 For materials using `shaders/nlw_lamp_lens.shader`, pair `LensKeys` and `LensZones` by index. The stock `FrontLensForward` value `100,106,1,0` selects a forward range of 100 to 106. `FrontLensSection0` is `22.35,-0.35,28.55,5.85`, a rectangle in absolute lateral distance and height (min, then max). Fit these to your lenses using the material's forward, left and up axes.
 
+### Add light sprites
+
+Add `NLWLightSprites` to the vehicle root for a glow on any lamp. It follows `NLWLamps`, so headlights, high beams, brakes, reverse, signals, broken lamps and workshop colors need no extra setup. Existing prefabs work without changes. This component needs a Northline Vehicles release that includes `scripts/nlw_light_sprites.csx`.
+
+Each entry in `Points` is one sprite, in units from the object that holds the component. The other lists pair with it by index. Leave a list empty or short to use its defaults.
+
+| List | Value | Default |
+|---|---|---|
+| `Kinds` | 0 headlight in both modes, 1 low beam only, 2 high beam only, 3 running, 4 brake, 5 reverse, 6 left signal, 7 right signal, 8 running with high beam only | 0 |
+| `SignalSides` | 1 left, 2 right. The sprite blinks with that signal while it is on, whatever its kind | 0, no signal |
+| `Directions` | Where the lamp shines | Forward for headlights, backward for running, brake and reverse lamps, the nearer end for signals |
+| `Sizes` | Width in units, seen from the front of the lamp | 30 |
+| `Tints` | Color. Zero alpha uses the lamp color | The lamp color |
+| `Levels` | Intensity. 0 hides the sprite | 1 |
+| `Groups` | `bodygroup=choice`, such as `Bumper Front=1`. The sprite shows with that choice only | Always shown |
+
+This component gives the Aster larger brake lights and a wide signal at each corner. Paste it into the `Components` list of the root object in the prefab:
+
+```json
+{
+  "__type": "NLWLightSprites",
+  "__guid": "6f0b7c1e-2f0f-4c53-9a57-0c7d1f5f9b21",
+  "__enabled": true,
+  "Points": ["-109,27.5,5.55", "-109,-27.5,5.55", "-107,34,5.55", "-107,-34,5.55", "106,27.35,-8.61", "-110,27.35,-5.63", "106,-27.35,-8.61", "-110,-27.35,-5.63"],
+  "Kinds": [3, 3, 4, 4, 6, 6, 7, 7],
+  "Sizes": [20, 20, 40, 40, 24, 24, 24, 24],
+  "Levels": [0.5, 0.5, 1, 1, 1, 1, 1, 1]
+}
+```
+
+When running and brake lights share a lens, use one sprite of each kind at the same point. They add up while braking. If the same red lamp is also the turn signal, set `SignalSides` on its brake and running sprites. It blinks on the signaling side and keeps working as a brake light on the other.
+
+A sprite is largest from straight ahead and disappears 60 degrees to the side. It also fades out when something covers the lamp. Place each point on the lens or slightly in front of it: a panel more than 8 units in front of the point starts to hide it. For headlights, use either `HeadlightGlows` or kinds 0 to 2, so the glows do not add up.
+
+For a lamp on a trunk lid or a pop-up headlight, add a second `NLWLightSprites` to the moving object and give its points in that object's space. Call `Refresh()` after changing the lists from code. `SetState(int)` lights kinds without `NLWLamps`, one bit per kind (`1 << 4` for the brakes). A sprite with a signal side also lights with that signal. `SetState(-1)` returns to the lamps. The call affects only the client that calls it.
+
+### Fit the sounds and exhaust
+
 Keep the shared sounds while fitting the car. For custom sounds, import your own WAVs with their own metadata and appropriate loop settings. Assign the corresponding `.vsnd` resources to `NLWAudio.IdleSound`, `LowSound`, `HighSound`, `CoastSound`, `HornSound`, `StarterSound` and `SkidSound` as needed. `EngineRange` is `5600` on Aster. A service engine selection can supply a different sound bank. Test both the default and a swapped engine.
 
 When the active idle clip ends in `/idle.vsnd`, the controller also looks in that directory for `mechanism.vsnd`, `intake.vsnd` and `wear.vsnd`. Include these compiled sounds in the package if using this convention. Move the particle effects linked by `NLWExhaust.Outlets` to the tailpipe tips (Aster `-112,±20,-10.4`). Aim them away from the car.

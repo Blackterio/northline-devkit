@@ -365,6 +365,13 @@ public sealed class NLWFlightCamera : Component, Local.IPlayerEvents, Global.IPl
                 _hud.IsValid()?_hud.CurrentTint:Sandbox.HudLayer.DefaultTint,
                 _hud.IsValid()?new Vector4(_hud.DigitGain,_hud.ScanlinePeriod,_hud.ScanlineThickness,_hud.ScanlineIntensity):
                     new Vector4(1.68f,3.7f,.55f,.46f));
+            if(_craft.FlightView || _craft.Kind==NLWVehicleKind.Tank)
+            {
+                var canvas=_hud.IsValid()?_hud.Canvas:null;
+                var vitals=canvas.IsValid()?canvas.Section<Sandbox.VitalsSection>(false):null;
+                _craft.SetVitalsEdge(vitals!=null && vitals.BoxTop>0f && canvas.PixelSize.y>0f?
+                    vitals.BoxTop/canvas.PixelSize.y:0f);
+            }
         }
         _craft.CameraSetup(camera);
     }
@@ -673,10 +680,14 @@ public sealed class NLWHudMenu : Panel
     {
         for(int i=0;i<_groups.Length;i++)_groups[i].SetClass("selected",i==_group);
         int mode=NLWHudProfiles.Mode(_group);
-        _modes[NLWHudProfiles.Tactical].SetClass("hm-hidden",_group!=1 && _group!=2);
+        _modes[NLWHudProfiles.Tactical].SetClass("hm-hidden",_group!=2);
+        _modes[NLWHudProfiles.Mesa].SetClass("hm-hidden",_group==1);
+        ((NLWHudButton)_modes[0]).Caption.Text=_group==1?NLWText.Get("nlw.ui.40db90d72266"):"Northline";
+        _modes[0].Tooltip=_group==3?NLWText.Get("nlw.ui.882384bce7c2"):"";
+        _modes[2].Tooltip=_modes[0].Tooltip;
         for(int i=0;i<_modes.Length;i++)_modes[i].SetClass("selected",i==mode);
 
-        var height=Length.Pixels(mode==NLWHudProfiles.Tactical?344f:mode==NLWHudProfiles.Mesa?(_group==0?212f:242f):202f);
+        var height=Length.Pixels(mode==NLWHudProfiles.Tactical?344f:mode==NLWHudProfiles.Mesa?(_group==2?242f:212f):202f);
         var width=Length.Pixels(mode==NLWHudProfiles.Tactical?454f:304f);
         _cluster.Parent.Style.Width=width;
         _cluster.Style.Width=width;
@@ -802,9 +813,9 @@ public sealed class NLWKeymap : Panel
         ActionRow(NLWKeys.Left,NLWText.Get("nlw.ui.a0f2c412d4bd"));
         ActionRow(NLWKeys.Right,NLWText.Get("nlw.ui.e10591bae7d3"));
         ActionRow(NLWKeys.Brake,NLWText.Get("nlw.ui.0c67e022f834"));
-        ActionRow(NLWKeys.Throttle,NLWText.Get("nlw.ui.adbd514a71b2"));
-        ActionRow(NLWKeys.Boost,NLWText.Get("nlw.ui.f66557c5a670"));
-        ActionRow(NLWKeys.Lower,NLWText.Get("nlw.ui.61ca504282d6"));
+        ActionRow(NLWKeys.Throttle,NLWText.Get("nlw.ui.5b1b628cd58a"));
+        ActionRow(NLWKeys.Boost,NLWText.Get("nlw.ui.5c5212660465"));
+        ActionRow(NLWKeys.Lower,NLWText.Get("nlw.ui.0af30eaf5aa3"));
         ActionRow(NLWKeys.Horn,NLWText.Get("nlw.ui.16ab78e90b7d"));
         ActionRow(NLWKeys.View,NLWText.Get("nlw.ui.3c48e1b456be"));
         ActionRow(NLWKeys.OtherView,NLWText.Get("nlw.ui.b6c248a813f6"));
@@ -1287,6 +1298,11 @@ public sealed class NLWRoadKit : BaseSandboxWeapon
 			return new NLWJobTarget { Job=4, Part=car, Wheel=-1 };
 		}
 		if ( !wrench ) return null;
+        if(car.ModuleDamage && !car.TankExploded && !car.OnFire && !car.IntakeUnderwater)
+        {
+            _hint=NLWText.Get("nlw.ui.25a1581fae83");
+            return new NLWJobTarget { Job=1, Part=car, Wheel=-1 };
+        }
 		if ( wheel < 0 ) wheel = car.AimAtWheel( eye.Position, eye.Forward, MathF.Min( Reach, trace.Distance + 18f ) );
 		if ( wheel >= 0 )
 		{
@@ -1334,6 +1350,7 @@ public sealed class NLWRoadKit : BaseSandboxWeapon
 		{
 			case 1:
 				car.RepairHydrolock();
+				if(car.ModuleDamage){car.RepairModules();break;}
 				car.EngineHealth = Kind == 1 ? 100f : Game.Random.Int( 10, 25 );
 				break;
 			case 2:

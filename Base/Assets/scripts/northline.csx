@@ -545,6 +545,7 @@ public sealed class NLWDrive : Component
     private float _nextSend;
     private Vector4 _axes;
     private Vector3 _commands;
+    private bool _boostCommand;
     private Vector3 _sight;
     private bool _local;
     private float _yaw;
@@ -573,6 +574,7 @@ public sealed class NLWDrive : Component
     private static float Axis(int positive,int negative) =>
         (NLWKeys.Down(positive)?1f:0f)-(NLWKeys.Down(negative)?1f:0f);
     private bool Plane => Kind==NLWVehicleKind.Plane;
+    private bool PilotedAircraft => Plane || Kind==NLWVehicleKind.Heli;
     internal bool AirborneType => Plane || Rotorcraft;
     public bool Hoverbike => Kind==NLWVehicleKind.Hoverbike;
     private bool Rotorcraft => Hoverbike || Kind==NLWVehicleKind.Heli || Kind==NLWVehicleKind.Pack || Kind==NLWVehicleKind.Airship;
@@ -590,15 +592,226 @@ public sealed class NLWDrive : Component
     [Property] public Vector3[] Jets {get;set;}
     [Sync(SyncFlags.FromHost)] public int LostRotor {get;set;}
     [Sync(SyncFlags.FromHost)] public bool DisabledInFlight {get;set;}
-    private float _scrapeMain,_scrapeTail,_bladeSweep,_nextBlade,_fallTime,_alarmTime,_stressTime;
+    private float _scrapeMain,_scrapeTail,_bladeSweep,_nextBlade,_alarmTime,_stressTime;
     private int _hiddenRotors;
     private GameObject[] _plumes;
     private ParticleEffect[] _flames;
     private PointLight[] _glows;
+    [Sync(SyncFlags.FromHost)] public Vector4 WingCondition {get;private set;} = new Vector4(1f,1f,1f,1f);
+    [Sync(SyncFlags.FromHost)] public Vector4 EquipmentCondition {get;private set;} = new Vector4(1f,1f,1f,1f);
+    [Sync(SyncFlags.FromHost)] public Vector4 ArmorCondition {get;private set;} = new Vector4(1f,1f,1f,1f);
+    [Sync(SyncFlags.FromHost)] public float AirRoll {get;private set;} = 1f;
+    [Sync(SyncFlags.FromHost)] public float AmmoHealth {get;private set;} = 1f;
+    public float AirWingLeft => WingCondition.x;
+    public float AirWingRight => WingCondition.y;
+    public float AirPitch => WingCondition.z;
+    public float AirYaw => WingCondition.w;
+    public float AirMainRotor => EquipmentCondition.x;
+    public float AirTailRotor => EquipmentCondition.y;
+    public float LandingGearHealth => EquipmentCondition.z;
+    public float GunHealth => EquipmentCondition.w;
+    public float TrackLeftHealth => ArmorCondition.x;
+    public float TrackRightHealth => ArmorCondition.y;
+    public float TurretHealth => ArmorCondition.z;
+    public float TransmissionHealth => ArmorCondition.w;
+    public float AirEngine => Limit(EngineHealth*.01f);
+    public float FuelHealth => Limit(TankIntegrity*.01f);
+    public bool LeftTrackBroken => TrackLeftHealth<=.05f;
+    public bool RightTrackBroken => TrackRightHealth<=.05f;
+    public bool TurretBroken => TurretHealth<=.05f;
+    public bool GunBroken => GunHealth<=.05f;
+    public bool LandingGearBroken => LandingGearHealth<=.05f;
+    public bool EngineBroken => EngineFailed;
+    public bool LeftWingBroken => AirWingLeft<=.05f;
+    public bool RightWingBroken => AirWingRight<=.05f;
+    public bool TailBroken => AirPitch<=.05f || AirYaw<=.05f;
+    public bool ModuleFire => UsesModules && OnFire;
+    internal bool UsesModules => Plane || Kind==NLWVehicleKind.Heli || Kind==NLWVehicleKind.Tank;
+    public bool ModuleDamage => UsesModules && !TankExploded &&
+        (Integrity<1f || EngineHealth<100f || TankIntegrity<100f || DisabledInFlight || OnFire ||
+        WingCondition.LengthSquared<4f || EquipmentCondition.LengthSquared<4f ||
+        ArmorCondition.LengthSquared<4f || AirRoll<1f || AmmoHealth<1f);
+    public string ModuleStatus => !UsesModules?"":ModuleFire?"FIRE":EngineBroken?"ENG":
+        LeftTrackBroken?"TRK L":RightTrackBroken?"TRK R":TurretBroken?"TUR":
+        TransmissionHealth<=.05f?"TRANS":LeftWingBroken?"WING L":RightWingBroken?"WING R":
+        TailBroken?"TAIL":LostRotor==1?"ROTOR":LostRotor==2?"TAIL ROTOR":
+        AirRoll<=.05f?"AIL":LandingGearBroken?"GEAR":FuelLeaking?"FUEL":GunBroken?"GUN":"";
+
+    private float _loadDose;
+    private float _burnTick;
+    internal void RepairModules()
+    {
+        if(!Networking.IsHost || !UsesModules || TankExploded)return;
+        WingCondition=EquipmentCondition=ArmorCondition=new Vector4(1f,1f,1f,1f);
+        AirRoll=AmmoHealth=Integrity=1f;
+        EngineHealth=TankIntegrity=100f;
+        LostRotor=0;
+        ArmorOutcome=0;
+        ArmorNoticeUntil=0f;
+        DisabledInFlight=false;
+        _scrapeMain=_scrapeTail=_loadDose=_burnTick=_leakTime=0f;
+        if(Damage.IsValid())Damage.EndModuleFire();
+    }
+
+    private void StepModules(float dt)
+    {
+        if(!UsesModules || TankExploded || !ModuleFire)return;
+        _burnTick+=dt;
+        if(_burnTick<.25f)return;
+        var burn=_burnTick;
+        _burnTick=0f;
+        Integrity=MathF.Max(.01f,Integrity-.019f*burn);
+        TankIntegrity=MathF.Max(0f,TankIntegrity-6f*burn);
+        if(Kind==NLWVehicleKind.Tank)
+        {
+            AmmoHealth=Limit(AmmoHealth-.072f*burn);
+            if(AmmoHealth<=.05f)Damage.DetonateModule(null);
+        }
+    }
+    private static Vector4 DamageSection(Vector4 health,int index,float amount)
+    {
+        float left=Limit(health[index]-amount);
+        health[index]=left<=.05f?0f:left;
+        return health;
+    }
+    private void AirframeOverload(float excess,float dt)
+    {
+        if(!Networking.IsHost || !Plane || TankExploded)return;
+        if(excess<=0f){_loadDose=MathF.Max(0f,_loadDose-dt*.42f);return;}
+        _loadDose+=MathF.Min(excess,10f)*dt;
+        if(_loadDose<.35f)return;
+        float loss=_loadDose*.098f;
+        _loadDose=0f;
+        bool left=AirWingLeft<AirWingRight || (AirWingLeft==AirWingRight && Body.AngularVelocity.Dot(WorldRotation.Forward)>=0f);
+        WingCondition=DamageSection(DamageSection(WingCondition,left?0:1,loss),left?1:0,loss*.58f);
+        AirRoll=Limit(AirRoll-loss*.35f);
+        Integrity=MathF.Max(.01f,Integrity-loss*.17f);
+    }
+    internal void HitRotor(bool tail,float loss)
+    {
+        if(!Networking.IsHost || Kind!=NLWVehicleKind.Heli || TankExploded || (tail?AirTailRotor:AirMainRotor)<=0f)return;
+        EquipmentCondition=DamageSection(EquipmentCondition,tail?1:0,loss);
+        if((tail?AirTailRotor:AirMainRotor)>0f)return;
+        LostRotor=AirMainRotor<=0f?1:2;
+        var hub=tail?Tail:Rotor;
+        if(hub.IsValid())BladeSound(hub.WorldPosition,true);
+        if(!tail || Tandem)
+        {
+            DisabledInFlight=true;
+            SetIgnition(false);
+        }
+    }
+    private void StructuralHit(float fraction,GameObject attacker)
+    {
+        Integrity=Limit(Integrity-fraction);
+        if(Integrity<=0f && Damage.IsValid())Damage.DetonateModule(attacker);
+    }
+    private void HitFuel(Vector3 point,float damage,bool hot,GameObject attacker)
+    {
+        if(TankIntegrity<=0f && FuelFraction<=0f)return;
+        bool leaking=FuelLeaking;
+        DamageTank(point,damage,attacker,false);
+        if(FuelLeaking)LeakOutlet=point;
+        if(FuelLeaking && ((hot && damage>=46f) || (leaking && damage>=13f)) && Damage.IsValid())
+            Damage.StartModuleFire(attacker);
+    }
+    private void HitMotor(float damage,bool hot,GameObject attacker)
+    {
+        bool stopped=EngineBroken;
+        EngineHealth=MathF.Max(0f,EngineHealth-damage);
+        if(!EngineBroken)return;
+        if(FlightView)FailFlight();
+        else DisableMotor();
+        if((stopped || (hot && FuelLeaking)) && damage>=14f && Damage.IsValid())
+            Damage.StartModuleFire(attacker);
+    }
+    private bool AtWeapon(Vector3 point)
+    {
+        if(Armament==0)return false;
+        if(point.Distance(Mount)<23f)return true;
+        if(Guns!=null)foreach(var gun in Guns)if(point.Distance(gun)<19f)return true;
+        if(Rails!=null)foreach(var rail in Rails)if(point.Distance(rail)<16f)return true;
+        return false;
+    }
+    private bool AtRotor(Vector3 point,GameObject hub,float radius,bool tail)
+    {
+        if(!hub.IsValid() || radius<5f)return false;
+        var delta=point-hub.LocalPosition;
+        var depth=tail && !Tandem?delta.y:delta.z;
+        return MathF.Abs(depth)<8f && delta.LengthSquared<radius*radius;
+    }
+    internal void HitModule(Vector3 point,Vector3 direction,Vector3 normal,float damage,
+        bool projectile,bool splash,bool collision,string part,GameObject attacker)
+    {
+        if(!Networking.IsHost || !UsesModules || TankExploded || !float.IsFinite(damage+point.LengthSquared+
+            direction.LengthSquared+normal.LengthSquared) || damage<=0f)return;
+        damage=MathF.Min(damage,1200f);
+        if(Kind==NLWVehicleKind.Tank)
+        {
+            HitArmor(point,direction,normal,damage,projectile,splash,collision,part,attacker);
+            return;
+        }
+        bool heli=Kind==NLWVehicleKind.Heli;
+        bool tailRotor=heli && (part=="tail" || AtRotor(point,Tail,TailRadius,true));
+        bool rotor=heli && (part=="rotor" || AtRotor(point,Rotor,DiscRadius,false));
+        float amount=damage*(splash?.54f:1f);
+        bool hot=!collision && (projectile || splash);
+        var shell=Housing.IsValid()?Housing.GetComponent<ModelRenderer>():null;
+        Vector3 size=shell.IsValid() && shell.Model.IsValid()?shell.Model.Bounds.Size:new Vector3(460f,350f,100f);
+        float x=MathF.Max(75f,size.x);
+        float y=MathF.Max(50f,size.y);
+        float mid=Housing.IsValid()?Housing.LocalPosition.z:45f;
+        bool gear=part=="gear" || (!heli && GearPoint(WorldTransform.PointToWorld(point))) ||
+            (point.z<13f && (heli || GearTravel<.08f));
+        if(rotor || tailRotor)
+        {
+            HitRotor(tailRotor,amount/(tailRotor && !Tandem?45f:78f));
+        }
+        else if(gear)EquipmentCondition=DamageSection(EquipmentCondition,2,amount/58f);
+        else if(part=="gun" || AtWeapon(point))EquipmentCondition=DamageSection(EquipmentCondition,3,amount/61f);
+        else if(heli)
+        {
+            if(!Tandem && point.x<-.27f*x)
+            {
+                WingCondition=DamageSection(WingCondition,3,amount/65f);
+                HitRotor(true,amount/92f);
+            }
+            else if(point.z>mid+12f)HitMotor(amount*.91f,hot,attacker);
+            else if(point.x<0f && point.z<=mid+12f)HitFuel(point,amount*.79f,hot,attacker);
+            else if(MathF.Abs(point.y)>y*.24f)AirRoll=Limit(AirRoll-amount/92f);
+            else WingCondition=DamageSection(WingCondition,2,amount/98f);
+        }
+        else
+        {
+            bool motor=Rotor.IsValid() && point.x>.20f*x;
+            if(Jets!=null)foreach(var jet in Jets)
+            {
+                var delta=point-jet;
+                if(MathF.Abs(delta.x)<x*.17f && MathF.Abs(delta.y)<28f && MathF.Abs(delta.z)<26f)motor=true;
+            }
+            if(motor)HitMotor(amount*.95f,hot,attacker);
+            else if(point.x<-.235f*x)
+            {
+                int control=point.z>mid+24f && MathF.Abs(point.y)<y*.13f?3:2;
+                WingCondition=DamageSection(WingCondition,control,amount/70f);
+            }
+            else if(MathF.Abs(point.y)>y*.107f)
+            {
+                WingCondition=DamageSection(WingCondition,point.y>0f?0:1,amount/112f);
+                if(MathF.Abs(point.y)>y*.29f)AirRoll=Limit(AirRoll-amount/153f);
+                else if(point.x<0f)HitFuel(point,amount*.28f,hot,attacker);
+            }
+            else if(point.x<-.085f*x)HitMotor(amount*.85f,hot,attacker);
+            else if(point.x<.12f*x)HitFuel(point,amount*.81f,hot,attacker);
+            else if(Armament!=0)EquipmentCondition=DamageSection(EquipmentCondition,3,amount/104f);
+            else WingCondition=DamageSection(WingCondition,2,amount/122f);
+        }
+        StructuralHit(amount/(gear || rotor || tailRotor?740f:390f),attacker);
+    }
     internal void DamageCraft(float damage)
     {
         if(!Networking.IsHost || TankExploded || !float.IsFinite(damage) || damage<=0f)return;
-        var hp=Kind==NLWVehicleKind.Tank?1750f:FlightView?225f:280f;
+        var hp=FlightView?225f:280f;
         Integrity=Limit(Integrity-damage/hp);
         EngineHealth=Integrity*100f;
         if(EngineHealth>5f)return;
@@ -619,7 +832,6 @@ public sealed class NLWDrive : Component
         DisabledInFlight=true;
         EngineHealth=0f;
         SetIgnition(false);
-        _fallTime=0f;
     }
     private float DiscContact(GameObject hub,float radius,bool tail,float elapsed,float contact)
     {
@@ -652,32 +864,11 @@ public sealed class NLWDrive : Component
         _nextBlade+=dt;
         if(_nextBlade<.048f)return;
         _bladeSweep=(_bladeSweep+Power*.167f)%.62831853f;
-        _scrapeMain=DiscContact(Rotor,DiscRadius,false,_nextBlade,_scrapeMain);
-        _scrapeTail=DiscContact(Tail,TailRadius,true,_nextBlade,_scrapeTail);
+        if(AirMainRotor>0f)_scrapeMain=DiscContact(Rotor,DiscRadius,false,_nextBlade,_scrapeMain);
+        if(AirTailRotor>0f)_scrapeTail=DiscContact(Tail,TailRadius,true,_nextBlade,_scrapeTail);
         _nextBlade=0f;
-        if(MathF.Max(_scrapeMain,_scrapeTail)<2.2f)return;
-        LostRotor=_scrapeMain>=2.2f?1:2;
-        BladeSound(LostRotor==1?Rotor.WorldPosition:Tail.WorldPosition,true);
-        FailFlight();
-    }
-    private void Autorotate(float dt,Vector3 velocity,float g)
-    {
-        if(Touch(Vector3.Up*9f,18f) && MathF.Abs(velocity.z)<50f)return;
-        _fallTime+=dt;
-        var entry=SmoothFlight(_fallTime/1.1f);
-        var f=WorldRotation.Forward;
-        var side=WorldRotation.Left;
-        var up=WorldRotation.Up;
-        var spin=WorldRotation.Inverse*Body.AngularVelocity;
-        var bank=MathF.Atan2(side.z,up.z);
-        var pitch=MathF.Asin(Unit(-f.z));
-        var bias=LostRotor==2?-1f:1f;
-        var roll=Unit((bias*(.77f+.21f*MathF.Sin(_fallTime*2.9f))-bank)*1.8f);
-        var tip=Unit((.35f+.14f*MathF.Sin(_fallTime*2f)-pitch)*1.5f);
-        var yaw=bias*(.55f+entry*(LostRotor==2?2.45f:1.75f));
-        FlightMoment((new Vector3(roll,tip,0f)+WorldRotation.Inverse*(Vector3.Up*yaw)-spin)*3.2f,dt);
-        var residual=LostRotor==1?0f:Power*Power*.49f;
-        Accelerate(up*(residual*g)-velocity.WithZ(0f)*.13f-Vector3.Up*velocity.z*.09f);
+        if(_scrapeMain>=2.2f*MathF.Max(.3f,AirMainRotor))HitRotor(false,1f);
+        if(_scrapeTail>=2.2f*MathF.Max(.3f,AirTailRotor))HitRotor(true,1f);
     }
     private void LoseBlade(GameObject hub)
     {
@@ -735,11 +926,22 @@ public sealed class NLWDrive : Component
     private void AirEffects()
     {
         if(!FlightView || Networking.IsDedicatedServer)return;
-        if(LostRotor!=_hiddenRotors)
+        int missing=(AirMainRotor<=0f?1:0)|(AirTailRotor<=0f?2:0);
+        if(missing!=_hiddenRotors)
         {
-            if(LostRotor==1)LoseBlade(Rotor);
-            if(LostRotor==2)LoseBlade(Tail);
-            _hiddenRotors=LostRotor;
+            foreach(var hub in new[]{Rotor,Tail})
+            {
+                if(!hub.IsValid())continue;
+                int bit=hub==Rotor?1:2;
+                if(((_hiddenRotors^missing)&bit)==0)continue;
+                if((missing&bit)!=0)LoseBlade(hub);
+                else
+                {
+                    var model=hub.GetComponent<ModelRenderer>(true);
+                    if(model.IsValid())model.Enabled=true;
+                }
+            }
+            _hiddenRotors=missing;
         }
         if(TankExploded){ClearAirEffects();return;}
         if(DisabledInFlight && LocalSeat.IsValid() && Body.Velocity.z < -70f && Time.Now>_alarmTime)
@@ -793,6 +995,83 @@ public sealed class NLWDrive : Component
     [Sync(SyncFlags.FromHost)] public Vector4 BogieL {get;set;}
     [Sync(SyncFlags.FromHost)] public Vector4 BogieR {get;set;}
     [Sync(SyncFlags.FromHost)] public Vector4 Belt {get;set;}
+    [Sync(SyncFlags.FromHost)] public int ArmorOutcome {get;private set;}
+    [Sync(SyncFlags.FromHost)] public float ArmorNoticeUntil {get;private set;}
+    private void ArmorFeedback(int result)
+    {
+        ArmorOutcome=result;
+        ArmorNoticeUntil=Time.Now+1.35f;
+    }
+
+    private void HitArmor(Vector3 point,Vector3 direction,Vector3 normal,float damage,
+        bool projectile,bool splash,bool collision,string part,GameObject attacker)
+    {
+        var turret=Rotation.FromYaw(Gun.y);
+        var joint=turret.Inverse*(point-Mount);
+        var cannon=Cannon.IsValid()?Cannon.LocalPosition:new Vector3(64f,0f,12f);
+        var bore=Rotation.FromPitch(-Gun.x)*(joint-cannon);
+        bool barrel=part=="gun" || (bore.x>1f && bore.x<Barrel+4f && MathF.Abs(bore.y)<7f && MathF.Abs(bore.z)<7f);
+        bool tread=part=="track" || (MathF.Abs(point.y)>36f && point.z<34f && MathF.Abs(point.x)<122f);
+        bool head=part=="turret" || (joint.z>-4f && MathF.Abs(joint.y)<61f && MathF.Abs(joint.x)<78f);
+        if(tread || barrel)
+        {
+            float loss=damage*(projectile?1f:splash?.54f:collision?.66f:.21f);
+            if(tread)ArmorCondition=DamageSection(ArmorCondition,point.y>0f?0:1,loss/108f);
+            else EquipmentCondition=DamageSection(EquipmentCondition,3,loss/104f);
+            ArmorFeedback(4);
+            return;
+        }
+        if(collision)
+        {
+            if(point.x>85f && damage>45f)ArmorCondition=DamageSection(ArmorCondition,3,(damage-45f)/240f);
+            return;
+        }
+        var p=head?joint:point;
+        var n=head?turret.Inverse*normal:normal;
+        var d=head?turret.Inverse*direction:direction;
+        if(n.IsNearZeroLength)
+        {
+            bool roof=head?p.z>21f:p.z>59f;
+            n=roof?Vector3.Up:MathF.Abs(p.x)>(head?1.18f:2.12f)*MathF.Abs(p.y)?
+                (p.x>=0f?Vector3.Forward:Vector3.Backward):(p.y>=0f?Vector3.Left:Vector3.Right);
+        }
+        float cosine=d.IsNearZeroLength?1f:MathF.Abs(n.Normal.Dot(d));
+        bool top=MathF.Abs(n.z)>.72f;
+        bool side=!top && MathF.Abs(n.y)>MathF.Abs(n.x);
+        float plate=top?37f:side?(head?91f:75f):n.x>0f?(head?188f:162f):(head?67f:49f);
+        if(!splash && cosine<.31f)
+        {
+            ArmorFeedback(2);
+            return;
+        }
+        float penetration=damage*(projectile?1f:splash?.32f:.48f)*MathF.Max(.18f,cosine);
+        if(penetration<=plate)
+        {
+            ArmorFeedback(1);
+            return;
+        }
+        ArmorFeedback(3);
+        float wound=MathF.Min(250f,.33f*damage+.8f*(penetration-plate));
+        float depth=15f+MathF.Min(126f,penetration-plate);
+        if(head)
+        {
+            bool breech=ShotCrossesZone(p,d,new Vector3(28f,0f,10f),new Vector3(37f,15f,13f),3f,depth);
+            if(breech)EquipmentCondition=DamageSection(EquipmentCondition,3,wound/97f);
+            else if(p.x<-30f && !splash)AmmoHealth=Limit(AmmoHealth-wound/128f);
+            else ArmorCondition=DamageSection(ArmorCondition,2,wound/106f);
+        }
+        else if(point.x<-58f)
+        {
+            if(MathF.Abs(point.y)>36f)HitFuel(point,wound*.82f,projectile,attacker);
+            else HitMotor(wound*.84f,projectile,attacker);
+        }
+        else if(point.x>52f)ArmorCondition=DamageSection(ArmorCondition,3,wound/112f);
+        else if(!splash && ShotCrossesZone(point,direction,new Vector3(-15f,0f,35f),
+            new Vector3(31f,35f,17f),3f,depth))AmmoHealth=Limit(AmmoHealth-wound/135f);
+        else ArmorCondition=DamageSection(ArmorCondition,2,wound/118f);
+        StructuralHit(wound/820f,attacker);
+        if(AmmoHealth<=.05f && Damage.IsValid())Damage.DetonateModule(attacker);
+    }
     private float[] _travel;
     private void Tracks(float dt,bool live,Vector3 velocity,float g)
     {
@@ -802,11 +1081,13 @@ public sealed class NLWDrive : Component
         var f=WorldRotation.Forward;
         var left=WorldRotation.Left;
         var load=Body.PhysicsBody.Mass*.1f;
-        var stop=!live || _commands.z>0f;
+        var running=live && EngineRunning && !EngineBroken;
+        var stop=!running || _commands.z>0f || TransmissionHealth<=.05f || (LeftTrackBroken && RightTrackBroken);
+        float drive=AirEngine*TransmissionHealth;
         Steering=Steering.Approach(stop?0f:_axes.y,dt*1.32f);
-        var yaw=Steering*Response*(1f-.31f*Limit(MathF.Abs(ForwardSpeed)/Speed));
-        var target=stop?0f:_axes.x*Speed*(_axes.x<0f?.38f:1f);
-        Power=Power.Approach(live?.21f+.56f*MathF.Abs(_axes.x)+.23f*Limit(MathF.Abs(ForwardSpeed)/Speed+MathF.Abs(Steering)):0f,dt*.81f);
+        var yaw=stop?0f:Steering*Response*drive*(1f-.31f*Limit(MathF.Abs(ForwardSpeed)/Speed));
+        var target=stop?0f:_axes.x*Speed*(_axes.x<0f?.38f:1f)*MathF.Sqrt(drive);
+        Power=Power.Approach(running?.21f+.56f*MathF.Abs(_axes.x)+.23f*Limit(MathF.Abs(ForwardSpeed)/Speed+MathF.Abs(Steering)):0f,dt*.81f);
         int supports=0;
         for(int i=0;i<10;i++)
         {
@@ -828,21 +1109,24 @@ public sealed class NLWDrive : Component
             var thrust=(target-Hubs[i].y*yaw-longSpeed)*(stop?4.5f:1.75f);
             if(!stop && target==0f && MathF.Abs(yaw)<.02f)thrust=-longSpeed*.46f;
             var drag=-speed.Dot(side)*(stop?6.5f:4.7f);
-            var torque=stop?323f:158f;
+            float condition=i<5?TrackLeftHealth:TrackRightHealth;
+            if(condition<=.05f)thrust=-longSpeed*5.2f;
+            var torque=stop || condition<=.05f?323f:158f*drive*condition;
             var grip=(along*Math.Clamp(thrust,-torque,torque)+side*drag).ClampLength(.91f*spring);
             Body.ApplyForceAt(hit.HitPosition,(n*spring+grip)*load);
         }
         GroundedWheels=supports;
         _ground=supports>0;
-        if(supports>=3)
+        if(supports>=3 && !LeftTrackBroken && !RightTrackBroken)
         {
             var spin=Body.AngularVelocity.Dot(up);
-            Body.AngularVelocity+=up*(Math.Clamp((yaw-spin)*5f,-1.34f,1.34f)*dt*Limit(supports*.2f));
+            Body.AngularVelocity+=up*(Math.Clamp((yaw-spin)*5f,-1.34f,1.34f)*dt*Limit(supports*.2f)*MathF.Min(TrackLeftHealth,TrackRightHealth));
         }
         BogieL=new Vector4(_travel[0],_travel[1],_travel[2],_travel[3]);
         BogieR=new Vector4(_travel[5],_travel[6],_travel[7],_travel[8]);
         var delta=Body.AngularVelocity.Dot(up)*49.4f;
-        Belt=new Vector4(_travel[4],_travel[9],(Belt.z-(ForwardSpeed-delta)*dt/88f)%1f,(Belt.w-(ForwardSpeed+delta)*dt/88f)%1f);
+        Belt=new Vector4(_travel[4],_travel[9],LeftTrackBroken?Belt.z:(Belt.z-(ForwardSpeed-delta)*dt/88f)%1f,
+            RightTrackBroken?Belt.w:(Belt.w-(ForwardSpeed+delta)*dt/88f)%1f);
     }
     private float _rollL,_rollR;
     private void TrackPose()
@@ -850,8 +1134,8 @@ public sealed class NLWDrive : Component
         if(Hubs==null || Hubs.Length!=10 || Wheels==null || Wheels.Length!=10)return;
         var turn=Body.AngularVelocity.Dot(WorldRotation.Up)*49.4f;
         var speed=Body.Velocity.Dot(WorldRotation.Forward);
-        _rollL=(_rollL+Time.Delta*(speed-turn)*57.29578f/WheelRadius)%360f;
-        _rollR=(_rollR+Time.Delta*(speed+turn)*57.29578f/WheelRadius)%360f;
+        if(!LeftTrackBroken)_rollL=(_rollL+Time.Delta*(speed-turn)*57.29578f/WheelRadius)%360f;
+        if(!RightTrackBroken)_rollR=(_rollR+Time.Delta*(speed+turn)*57.29578f/WheelRadius)%360f;
         for(int i=0;i<10;i++)
         {
             var b=i<5?BogieL:BogieR;
@@ -926,6 +1210,45 @@ public sealed class NLWDrive : Component
     private const float ShellSpeed=8400f;
     internal const float ShellCycle=3.1f;
     internal float ShellProgress=>Limit(1f-Reload/ShellCycle);
+    private float _boreFlightTime;
+    private void MeasureTankBore()
+    {
+        var direction=AimRotation().Forward;
+        var pivot=GunPivot();
+        var muzzle=pivot+direction*Barrel;
+        var wall=Scene.Trace.Ray(pivot,muzzle).IgnoreGameObjectHierarchy(GameObject).WithoutTags("trigger").Run();
+        _boreFlightTime=-1f;
+        if(wall.Hit){_aimPoint=wall.HitPosition;return;}
+        var launch=direction*ShellSpeed+Body.Velocity;
+        var gravity=Scene.PhysicsWorld.Gravity;
+        var start=muzzle;
+        float from=0f;
+        for(int i=1;i<=16;i++)
+        {
+            float t=i*.25f;
+            var end=muzzle+launch*t+gravity*(.5f*t*t);
+            var trace=Scene.Trace.Ray(start,end).UseHitboxes().IgnoreGameObjectHierarchy(GameObject).WithoutTags("trigger").Run();
+            if(trace.Hit)
+            {
+                _boreFlightTime=from+(t-from)*trace.Fraction;
+                _aimPoint=trace.HitPosition;
+                return;
+            }
+            from=t;
+            start=end;
+        }
+        _boreFlightTime=0f;
+    }
+    private void ProjectTankBore(CameraComponent cam)
+    {
+        if(!_sightFrame.IsValid() || !_sightFrame.HasClass("compact"))return;
+        if(_wheelOpen){_sightFrame.Style.Opacity=0f;return;}
+        var direction=AimRotation().Forward;
+        var t=_boreFlightTime;
+        var point=t<0f?_aimPoint:t==0f?GunPivot()+direction*30000f:
+            GunPivot()+direction*(Barrel+ShellSpeed*t)+Body.Velocity*t+Scene.PhysicsWorld.Gravity*(.5f*t*t);
+        ProjectPilotCue(_sightFrame,cam,point);
+    }
     private void SightDisplay(Color ink)
     {
         if(!_sightFrame.IsValid())
@@ -935,14 +1258,20 @@ public sealed class NLWDrive : Component
             _sightInstruments=new NLWInstruments();
             _impactMark=Box(_craftHud,"impact");
         }
-        _sightFrame.Style.Opacity=_wheelOpen?0f:SightOpacity;
+        if(_wheelOpen)_sightFrame.Style.Opacity=0f;
+        else if(_cockpit)
+        {
+            _sightFrame.Style.Opacity=SightOpacity;
+            _sightFrame.Style.Left=Length.Percent(50f);
+            _sightFrame.Style.Top=Length.Percent(50f);
+        }
         _aim.Style.Opacity=0f;
-        _pipper.Style.Opacity=_cockpit || _wheelOpen?0f:SightOpacity;
-        _pipper.Style.FontColor=ink;
+        _pipper.Style.Opacity=0f;
         if(!_cockpit || _wheelOpen || SafeGun)_impactMark.Style.Opacity=0f;
         if(_wheelOpen)return;
         if(Time.Now<_readout && _sightFrame.Style.BackgroundImage.IsValid() && _sightFrame.HasClass("compact")==!_cockpit)return;
         if(_cockpit)MeasureSight();
+        else MeasureTankBore();
         var azimuth=_cockpit?(int)MathF.Round(360f-AimRotation().Angles().yaw)%360:0;
         _sightInstruments.ShowSight(_sightFrame,this,ink,_flightEffects,!_cockpit,_sightRange,azimuth);
     }
@@ -1327,6 +1656,7 @@ private void CloseWheel()
             _flightAim=Plane?WorldRotation:Rotation.From(_pitch,_yaw,0f);
             _ringOffset=Vector2.Zero;
             _chaseRoll=0f;
+            ResetAirView();
             _cockpit=false;
             if(Kind==NLWVehicleKind.Tank)ResetTankLook();
             _nextSend=0f;
@@ -1354,6 +1684,12 @@ private void CloseWheel()
         }
         var axes=new Vector4(Axis(NLWKeys.Forward,NLWKeys.Reverse),Axis(NLWKeys.Left,NLWKeys.Right),
             Axis(NLWKeys.PitchDown,NLWKeys.PitchUp),Axis(NLWKeys.YawLeft,NLWKeys.YawRight));
+        if(PilotedAircraft)
+        {
+            if(blocked)axes=Vector4.Zero;
+            _orbitHeld=!blocked && NLWKeys.Down(NLWKeys.Boost);
+            _zoomHeld=!blocked && NLWKeys.Down(NLWKeys.Lower);
+        }
         if(Hoverbike)
         {
             var up=NLWKeys.Held(NLWKeys.Brake,"Jump");
@@ -1374,8 +1710,9 @@ private void CloseWheel()
         bool lights=NLWKeys.Held(NLWKeys.Lights,"Flashlight");
         if(Hoverbike)buttons.z=0f;
         var sight=FlightView?_flightAim.Forward:Rotation.From(_pitch,_yaw,0f).Forward;
-        if(Networking.IsHost)Accept(rider,axes,buttons,sight,lights);
-        else Submit(rider,axes,buttons,sight,lights);
+        bool boost=Plane && !blocked && NLWKeys.Down(NLWKeys.Throttle);
+        if(Networking.IsHost)Accept(rider,axes,buttons,sight,lights,boost);
+        else Submit(rider,axes,buttons,sight,lights,boost);
     }
     private void SwitchCraftView()
     {
@@ -1404,17 +1741,18 @@ private void CloseWheel()
         _lightDown=down;
     }
     [Rpc.Host]
-    private void Submit(PlayerController rider,Vector4 axes,Vector3 buttons,Vector3 sight,bool lights)
+    private void Submit(PlayerController rider,Vector4 axes,Vector3 buttons,Vector3 sight,bool lights,bool boost)
     {
         if(!Networking.IsHost || !NLWDrive.IsRiderCaller(rider))return;
-        Accept(rider,axes,buttons,sight,lights);
+        Accept(rider,axes,buttons,sight,lights,boost);
     }
-    private void Accept(PlayerController rider,Vector4 axes,Vector3 buttons,Vector3 sight,bool lights)
+    private void Accept(PlayerController rider,Vector4 axes,Vector3 buttons,Vector3 sight,bool lights,bool boost)
     {
         if(!DriverSeat.IsValid() || !rider.IsValid() || DriverSeat.GetOccupant()!=rider || Integrity<=0f)return;
         if(!float.IsFinite(axes.x+axes.y+axes.z+axes.w+buttons.x+buttons.y+buttons.z+sight.LengthSquared) ||
             sight.LengthSquared<0.5f || sight.LengthSquared>1.5f)return;
         _driver=rider;
+        _boostCommand=Plane && boost;
         _craftLights=lights;
         _axes=new Vector4(Unit(axes.x),Unit(axes.y),Unit(axes.z),Unit(axes.w));
         _commands=new Vector3(SafeGun?0f:buttons.x,SafeGun?0f:buttons.y,HoldAssist?1f:buttons.z);
@@ -1434,13 +1772,15 @@ private void CloseWheel()
         EngineRpm=Power*RedlineRpm;
         ReadPreferences(_driver);
         UpdatePowertrain(dt);
+        StepModules(dt);
         if(TankExploded)return;
         if(Kind==NLWVehicleKind.Heli)CheckBlades(dt);
         if(FlightView && EngineHealth<=5f && !DisabledInFlight)FailFlight();
-        live=live && EngineRunning;
+        live=live && (EngineRunning || PilotedAircraft || Kind==NLWVehicleKind.Tank);
         if(!live)
         {
             _driver=null;
+            _boostCommand=false;
             _commands=Vector3.Zero;
             _axes=Vector4.Zero;
             _sight=WorldRotation.Forward;
@@ -1448,15 +1788,14 @@ private void CloseWheel()
         }
         ReadLights(live,dt);
         Weapons(dt,live);
-        if(Kind==NLWVehicleKind.Heli)UpdateRotorSpeed(live,dt);
+        if(Kind==NLWVehicleKind.Heli)UpdateRotorSpeed(live && EngineRunning,dt);
         if(!Body.MotionEnabled)return;
         var v=Body.Velocity;
         Braking=live && (_commands.z>0f || ((!FlightView || Hoverbike) && ForwardSpeed*_axes.x < -24f));
         if(!live && Power==0f && Body.PhysicsBody.Sleeping && Kind!=NLWVehicleKind.Water)return;
         var gravity=MathF.Abs(Scene.PhysicsWorld.Gravity.z*Body.GravityScale);
-        if(DisabledInFlight && Kind==NLWVehicleKind.Heli)Autorotate(dt,v,gravity);
-        else if(Plane)Wing(dt,live,v,gravity);
-        else if(Kind==NLWVehicleKind.Tank)Tracks(dt,live,v,gravity);
+        if(Plane)Wing(dt,live,v,gravity);
+        else if(Kind==NLWVehicleKind.Tank)Tracks(dt,live && EngineRunning,v,gravity);
         else if(Kind==NLWVehicleKind.Heli)Helicopter(dt,live,v,gravity);
         else if(Hoverbike)HoverbikeStep(dt,live,v,gravity);
         else if(AssistedFlight)AssistedHover(dt,live,v,gravity);
@@ -1465,7 +1804,7 @@ private void CloseWheel()
     }
     private void Accelerate(Vector3 acceleration)
     {
-        Body.ApplyForce(acceleration.ClampLength(7200f)*Body.PhysicsBody.Mass);
+        Body.ApplyForce(acceleration.ClampLength(Plane?11000f:7200f)*Body.PhysicsBody.Mass);
     }
     private void Rates(float roll,float pitch,float yaw,float dt,float gain)
     {
@@ -1481,6 +1820,20 @@ private void CloseWheel()
     }
     [Sync(SyncFlags.FromHost)] public float FlightLoad {get;set;}
     [Sync(SyncFlags.FromHost)] public float AttackAngle {get;set;}
+    [Sync(SyncFlags.FromHost)] public float ThrottleDemand {get;private set;}
+    [Sync(SyncFlags.FromHost)] public bool Afterburner {get;private set;}
+    [Sync(SyncFlags.FromHost)] public float Airbrake {get;private set;}
+    [Sync(SyncFlags.FromHost)] public float Flaps {get;private set;}
+    [Sync(SyncFlags.FromHost)] public float Collective {get;private set;}
+    [Sync(SyncFlags.FromHost)] public bool HoldingAltitude {get;private set;}
+    [Sync(SyncFlags.FromHost)] public float PilotStress {get;private set;}
+    [Sync(SyncFlags.FromHost)] public bool NegativeStress {get;private set;}
+    [Property] public float WingSpanMeters {get;set;}
+    [Property] public float StallKmh {get;set;}
+    [Property] public float MaxNormalLoad {get;set;}
+    [Property] public float ThrustRatio {get;set;}
+    [Property] public float HighAltitudeKmh {get;set;}
+    [Property] public float RotorClimbRate {get;set;}
     [Property] public Vector3[] GearPins {get;set;}
     [Property] public Vector3[] GearHubs {get;set;}
     [Property] public BoxCollider[] GearBoxes {get;set;}
@@ -1493,7 +1846,7 @@ private void CloseWheel()
     [Rpc.Host]
     private void ToggleGear(PlayerController rider)
     {
-        if(!Networking.IsHost || !Retractable || !Active || !IsRiderCaller(rider) ||
+        if(!Networking.IsHost || !Retractable || !Active || LandingGearBroken || !IsRiderCaller(rider) ||
            !DriverSeat.IsValid() || DriverSeat.GetOccupant()!=rider || TankExploded || Time.Now<_gearSwitch)return;
         if(!GearUp && (_ground || OnRunway()))return;
         _gearSwitch=Time.Now+.32f;
@@ -1501,7 +1854,8 @@ private void CloseWheel()
     }
     private void StepGear(float dt)
     {
-        GearTravel=GearTravel.Approach(GearUp?1f:0f,dt*.63f);
+        if(LandingGearBroken)return;
+        GearTravel=GearTravel.Approach(GearUp?1f:0f,dt*.63f*LandingGearHealth);
         if(GearTravel==_lastGear || GearBoxes==null)return;
         _lastGear=GearTravel;
         for(int i=0;i<GearBoxes.Length;i++)
@@ -1543,10 +1897,43 @@ private void CloseWheel()
         }
     }
     private bool _inverted;
-    private float _flaps;
-    private float _airbrake;
     private float _stallBlend;
-    private float _turnAssist;
+    private float _burnerFlow;
+    private float _recoveryWait;
+    private bool _recoveringVision;
+    private PlayerController _loadedPilot;
+    private const float FlightKmhPerUnit=.09144f;
+    private const float FlightMetresPerUnit=.0254f;
+    private float PilotAuthority=>_recoveringVision?SmoothFlight((1f-PilotStress)/.62f):
+        1f-.15f*SmoothFlight((PilotStress-.55f)/.45f);
+    private void SampleFlightLoad(float load,bool live,float dt)
+    {
+        FlightLoad=Math.Clamp(load,-14f,14f);
+        if(!live || _loadedPilot!=_driver)
+        {
+            _loadedPilot=live?_driver:null;
+            PilotStress=0f;
+            NegativeStress=false;
+            _recoveryWait=0f;
+            _recoveringVision=false;
+        }
+        if(!live)return;
+        if(_recoveryWait>0f)
+        {
+            _recoveryWait=MathF.Max(0f,_recoveryWait-dt);
+            return;
+        }
+        float exposure=load<0f?(-load-2.5f)*.21f:(load-5.5f)*.086f;
+        if(exposure>0f)
+        {
+            NegativeStress=load<0f;
+            float previous=PilotStress;
+            PilotStress=Limit(PilotStress+dt*exposure);
+            if(previous<1f && PilotStress>=1f){_recoveryWait=1.1f;_recoveringVision=true;}
+        }
+        else PilotStress=MathF.Max(0f,PilotStress-dt*.32f);
+        if(PilotStress<=.38f)_recoveringVision=false;
+    }
     private static float SmoothFlight(float v)
     {
         v=Limit(v);
@@ -1587,99 +1974,129 @@ private void CloseWheel()
         var u=ForwardSpeed;
         var side=v.Dot(left);
         var vertical=v.Dot(up);
-        var ratio=air/Speed;
         var prop=Rotor.IsValid();
+        var reference=MathF.Max(1f,Speed);
+        var stallSpeed=StallKmh>0f?StallKmh/FlightKmhPerUnit:reference*(prop?.291f:.25f);
+        var limit=MaxNormalLoad>1f?MaxNormalLoad:prop?6f:8f;
+        var negativeLimit=limit*(prop?.74f:.49f);
+        var critical=prop?.34f:.293f;
         var attack=air>10f?MathF.Atan2(-vertical,MathF.Max(u,1f)):0f;
         var slip=air>10f?MathF.Asin(Unit(side/air)):0f;
-        var critical=prop?.34f:.293f;
-        var stallSpeed=Speed*(prop?.291f:Response>1.2f?.258f:.241f);
-        var dynamic=Limit(u/(stallSpeed*1.35f));
-        var q=MathF.Max(0f,u)/stallSpeed;
-        q=q*q;
+        var altitude=Math.Clamp(WorldPosition.z*FlightMetresPerUnit,0f,22000f);
+        var density=MathF.Exp(-altitude/9000f);
+        var indicated=MathF.Max(0f,u)*MathF.Sqrt(density);
+        var dynamic=Limit(indicated/(stallSpeed*1.3f));
+        var q=indicated/stallSpeed;
+        q*=q;
         _ground=up.z>.28f && OnRunway();
-        _throttle=Limit(_throttle+_axes.x*dt*.61f);
-        Power=Power.Approach(live?.09f+_throttle*.91f:0f,dt*(prop?1.32f:.76f));
-        _flaps=_flaps.Approach(live?SmoothFlight((.42f-ratio)/.14f):0f,dt*.94f);
-        _airbrake=_airbrake.Approach(live && _commands.z>0f?1f:0f,dt*2.7f);
-        var span=ViewDistance*(prop?.191f:.139f);
+        var powered=live && EngineRunning && AirEngine>0f;
+        var wheelBrake=_ground && _commands.z>0f;
+        _throttle=!powered?0f:wheelBrake?_throttle.Approach(0f,dt*2.7f):Limit(_throttle+_axes.x*dt*.61f*PilotAuthority);
+        ThrottleDemand=_throttle;
+        Power=Power.Approach(powered?.09f+_throttle*.91f:0f,dt*(prop?1.32f:.76f));
+        var wet=!prop && HighAltitudeKmh>reference*FlightKmhPerUnit;
+        Afterburner=powered && wet && _boostCommand && !wheelBrake && Power>.91f;
+        _burnerFlow=_burnerFlow.Approach(Afterburner?1f:0f,dt*2.7f);
+        Flaps=Flaps.Approach(live?SmoothFlight((1.56f-indicated/stallSpeed)/.43f):0f,dt*.94f);
+        Airbrake=Airbrake.Approach(live && _commands.z>0f?1f:0f,dt*2.7f);
+
+        var span=(WingSpanMeters>0f?WingSpanMeters:prop?8f:10f)*.30f/FlightMetresPerUnit;
         var lSpeed=MathF.Max(1f,u-spin.z*span);
         var rSpeed=MathF.Max(1f,u+spin.z*span);
-        var camber=.017f+.041f*_flaps;
+        var camber=.009f+.044f*Flaps;
         var l=SectionLift(MathF.Atan2(-vertical-spin.x*span,lSpeed),critical,camber);
         var r=SectionLift(MathF.Atan2(-vertical+spin.x*span,rSpeed),critical,camber);
         var split=Unit(spin.z*span/MathF.Max(air,100f));
-        l*=1f-split;
-        r*=1f+split;
-        var separation=SmoothFlight((MathF.Abs(attack)-critical)/.29f);
+        l*=(1f-split)*AirWingLeft;
+        r*=(1f+split)*AirWingRight;
+        var separation=SmoothFlight((MathF.Abs(attack)-critical)/.23f);
         _stallBlend=_stallBlend.Approach(separation,dt*(separation>_stallBlend?6.8f:3.1f));
         var cl=(l+r)*.5f;
-        var lift=q*cl*(1f+.22f*_flaps)*(1f-.34f*_stallBlend);
-        lift=Math.Clamp(lift,-5.7f,8.35f);
+        var available=q*(1f+.22f*Flaps)*(1f-.42f*_stallBlend);
+        var lift=Math.Clamp(cl*available,-negativeLimit*1.6f,limit*1.33f);
         var liftAxis=Vector3.Cross(v,left).Normal;
-        var maxThrust=Speed*(prop?.218f:.266f);
-        var throttle=Limit((Power-.09f)/.91f);
-        var thrust=maxThrust*throttle*(prop?1.23f-.23f*Limit(ratio):1f)*(.45f+.55f*Integrity);
-        var drag=ratio*ratio*maxThrust*(.95f+.24f*_flaps+1.65f*_airbrake);
-        drag+=g*q*cl*cl*.098f+air*(.012f+.47f*_stallBlend+.17f*MathF.Abs(slip));
-        drag+=MathF.Abs(vertical)*.22f+MathF.Max(0f,-u)*.5f;
-        var rolling=prop && _ground;
-        var rotateSpeed=Speed*.332f;
-        if(rolling)lift*=SmoothFlight((u/rotateSpeed-.91f)/.21f);
+        var rotateSpeed=stallSpeed*(prop?1.05f:1.04f);
+        if(_ground)lift*=SmoothFlight((u/rotateSpeed-.83f)/.22f);
+
+        var peak=g*(ThrustRatio>0f?ThrustRatio:prop?.43f:.82f);
+        var envelope=wet?HighAltitudeKmh/(reference*FlightKmhPerUnit):1f;
+        var heightFactor=1f+(envelope-1f)*SmoothFlight(altitude/11000f);
+        var shaft=Limit((Power-.09f)/.91f)*(wet?.70f+.30f*_burnerFlow:1f);
+        var ratio=air/reference;
+        var thrust=powered?peak*shaft*density*heightFactor*heightFactor*AirEngine:0f;
+        if(prop)thrust*=1.24f-.24f*Limit(ratio);
+        var gear=Retractable?1f-GearTravel:0f;
+        var parasitic=1f+.44f*Flaps+.57f*gear+1.86f*Airbrake;
+        parasitic+=.38f*(2f-AirWingLeft-AirWingRight)+.14f*(1f-AirPitch);
+        var trimCl=stallSpeed*stallSpeed/(reference*reference);
+        var trimAngle=trimCl*(critical+.009f)-.009f;
+        var trimDrag=g*.135f*trimCl+MathF.Abs(trimAngle)*reference*.071f;
+        var drag=MathF.Max(.7f*peak,peak-trimDrag)*density*ratio*ratio*parasitic;
+        drag+=g*q*cl*cl*.135f+air*density*(.42f*_stallBlend+.17f*MathF.Abs(slip));
+        drag+=MathF.Abs(vertical)*.071f+MathF.Max(0f,-u)*.5f;
         var force=forward*thrust+liftAxis*(lift*g)-v.Normal*drag;
-        force-=left*(side*(_ground?5.4f:.34f+1.45f*dynamic));
-        if(_ground)force-=forward*Math.Clamp(u*3f,-g*.67f,g*.67f)*_airbrake;
+        if(_ground)
+        {
+            var brakes=LandingGearBroken?.38f:.021f+.63f*Airbrake;
+            var grip=LandingGearBroken?.19f:.76f;
+            force-=forward*Math.Clamp(u*3f,-g*brakes,g*brakes);
+            force-=left*Math.Clamp(side*5.4f,-g*grip,g*grip);
+        }
+        else force-=left*(side*(.21f+1.47f*dynamic)*AirYaw);
         Accelerate(force);
-        FlightLoad=_ground?1f:Math.Clamp(force.Dot(up)/MathF.Max(g,1f),-8.5f,8.5f);
+        var gravity=MathF.Max(g,1f);
+        var normalLoad=_ground?1f:force.ClampLength(11000f).Dot(up)/gravity;
+        SampleFlightLoad(normalLoad,live,dt);
+        AirframeOverload(MathF.Max(0f,MathF.Max(normalLoad-limit,-normalLoad-negativeLimit)),dt);
         AttackAngle=attack*57.29578f;
-        Stall=live && !_ground && (_stallBlend>.22f || u<stallSpeed*.78f);
-        var authority=dynamic*(1f-.58f*_stallBlend)*(.44f+.56f*Integrity);
-        var pitchInput=_axes.z;
+        Stall=live && !_ground && (_stallBlend>.18f || indicated<stallSpeed*.79f);
+
         var bank=MathF.Atan2(left.z,up.z);
         var aim=WorldRotation.Inverse*_sight;
-        var pitchError=MathF.Atan2(-aim.z,MathF.Max(.08f,aim.x));
+        var pitchError=MathF.Atan2(-aim.z,MathF.Max(.08f,aim.x))-attack;
         var yawError=MathF.Atan2(aim.y,aim.x);
-        var yawWorld=Vector3.Cross(forward,_sight).z;
-        var headingError=MathF.Atan2(yawWorld,forward.WithZ(0f).Dot(_sight.WithZ(0f)));
+        var horizontal=forward.WithZ(0f);
+        var headingError=MathF.Atan2(forward.Cross(_sight).z,horizontal.Dot(_sight.WithZ(0f)));
         var manualRoll=_axes.y!=0f;
-        var manualPitch=pitchInput!=0f;
+        var manualPitch=_axes.z!=0f;
         if(_ground || !live)_inverted=false;
         else if(manualRoll || manualPitch)_inverted=up.z<0f;
         else if(aim.x<.88f)_inverted=false;
-        var bankGoal=-Unit(headingError*1.22f)*1.31f;
+        var turnCapacity=Math.Clamp(available*.89f,1f,MathF.Max(1f,limit*.95f));
+        var bankLimit=MathF.Acos(1f/turnCapacity);
+        var bankGoal=-Math.Clamp(MathF.Atan(headingError*air*2.1f/gravity),-bankLimit,bankLimit);
         if(_inverted)bankGoal+=MathF.PI;
         var bankError=MathF.Atan2(MathF.Sin(bankGoal-bank),MathF.Cos(bankGoal-bank));
-        var roll=manualRoll?-_axes.y*2.52f:manualPitch?0f:Unit(bankError*1.71f)*1.87f;
-        var pitch=manualPitch?pitchInput*1.11f:Unit(2.42f*pitchError)*1.04f;
-        var yaw=_axes.w!=0f?_axes.w*.83f:manualPitch || manualRoll?0f:Unit(yawError*2.1f)*.39f;
-        if(!manualPitch && !manualRoll && !_inverted)
-            pitch-=MathF.Abs(left.z)*Limit(MathF.Abs(headingError)*1.8f)*.34f;
+        var roll=manualRoll?-_axes.y*2.52f:manualPitch?0f:Unit(bankError*1.65f)*1.87f;
+        var yaw=_axes.w!=0f?_axes.w*.83f:manualPitch || manualRoll?0f:Unit(yawError*2.1f)*.28f;
+        var demand=Math.Clamp(liftAxis.z-pitchError*air*1.85f/gravity,-.9f*negativeLimit,.96f*limit);
+        if(manualPitch)demand=-_axes.z*(_axes.z<0f?limit*1.29f:negativeLimit*1.36f);
+        var control=live?PilotAuthority:0f;
+        demand*=control;
+        var clGoal=demand/MathF.Max(.5f,available);
+        var clLimit=manualPitch?1.64f:.93f;
+        var targetAngle=Math.Clamp(clGoal,-clLimit,clLimit)*(critical+camber)-camber;
+        var turnRate=(liftAxis.z-Math.Clamp(demand,-available,available))*gravity/MathF.Max(air,stallSpeed*.75f);
+        var pitch=Math.Clamp((attack-targetAngle)*6.7f+turnRate,-1.23f,1.23f);
         if(_ground)
         {
-            _turnAssist=0f;
             roll=-bank*2f;
-            if(prop){
-                var rotate=SmoothFlight((u/rotateSpeed-.95f)/.21f);
-                pitch=Math.Clamp(manualPitch?pitch:MathF.Min(pitch,-.19f),-.29f,.22f)*rotate;
-            }
-            else pitch=u<stallSpeed*.87f?0f:manualPitch?pitch:MathF.Min(pitch,-.26f);
-            yaw=Unit(yawError*2f+_axes.w+_axes.y)*Limit(u/180f);
+            var rotate=SmoothFlight((u/rotateSpeed-.86f)/.20f);
+            var takeoff=!wheelBrake && (_sight.z>.04f || (_axes.x>0f && _throttle>.8f));
+            pitch=Math.Clamp(manualPitch?pitch:takeoff?MathF.Min(pitch,-.26f):MathF.Max(pitch,0f),-.45f,.25f)*rotate;
+            var steer=manualRoll || _axes.w!=0f?Unit(_axes.w+_axes.y):Unit(yawError*2f);
+            yaw=steer*Limit(u/180f)*(LandingGearBroken?.14f:1f);
         }
-        else
-        {
-            var turn=Limit(-pitch)*Unit(-left.z)*.36f;
-            _turnAssist+=(turn-_turnAssist)*(1f-MathF.Exp(-dt*3.4f));
-            if(!manualPitch && !manualRoll && _axes.w==0f)yaw+=_turnAssist*up.z;
-        }
-        if(!live){roll=0f;pitch=0f;yaw=0f;}
-        var rate=Response*authority;
-        var restore=attack*(.48f+dynamic*.65f+_stallBlend*2.3f);
-        var rollMoment=(roll*rate-spin.x)*4.3f+(l-r)*dynamic*1.13f;
-        var pitchMoment=(pitch*rate-spin.y)*3.95f+restore*(air>80f?1f:0f);
-        var yawMoment=(yaw*(_ground?Response:rate)-spin.z)*3.4f+slip*(1.15f+dynamic*3.6f);
+        var authority=dynamic*(1f-.55f*_stallBlend)*control;
+        var rollMoment=(roll*Response*authority*AirRoll-spin.x)*4.3f;
+        rollMoment+=(l-r)*dynamic*1.13f+(AirWingLeft-AirWingRight)*dynamic*4.2f;
+        var pitchMoment=(pitch*authority*AirPitch-spin.y)*6.1f;
+        var yawMoment=(yaw*Response*(_ground?control:authority)*AirYaw-spin.z)*3.4f;
         if(!_ground && air>40f)
         {
+            pitchMoment+=attack*((1f-authority*AirPitch)*1.3f+_stallBlend*2.7f);
             pitchMoment+=_stallBlend*up.z*1.26f;
-            yawMoment+=_stallBlend*(l-r)*.32f;
+            yawMoment+=slip*(1.15f+dynamic*3.6f)*AirYaw+_stallBlend*(l-r)*.32f;
         }
         FlightMoment(new Vector3(rollMoment,pitchMoment,yawMoment),dt);
     }
@@ -1721,59 +2138,85 @@ private void CloseWheel()
         Rates(Unit((-strafe*lean-angles.roll)*response),Unit((surge*lean-angles.pitch)*response),spin,dt,ship?2.6f:9f);
     }
 
-    private float _collective;
     private float _leftCyclic;
     private float _foreCyclic;
+    private void Autorotate(float dt,Vector3 velocity,float rotor)
+    {
+        if(rotor<=0f){Power=_spool=0f;return;}
+        var flow=MathF.Max(0f,-velocity.Dot(WorldRotation.Up))*FlightMetresPerUnit;
+        var windmill=Limit(flow/13f)*.84f;
+        if(windmill<=_spool)return;
+        _spool=_spool.Approach(windmill,dt*.72f*rotor);
+        Power=SmoothFlight(_spool);
+    }
     private void Helicopter(float dt,bool live,Vector3 v,float g)
     {
-        var thrust=Power*Power;
-        if(!live || thrust<.5f)_holdAltitude=false;
-        if(Power<=.001f){_collective=0f;_leftCyclic=0f;_foreCyclic=0f;return;}
         var up=WorldRotation.Up;
         var f=WorldRotation.Forward;
         var left=WorldRotation.Left;
         var spin=WorldRotation.Inverse*Body.AngularVelocity;
         var horizontal=v.WithZ(0f);
-        var along=horizontal.Dot(f);
-        var across=horizontal.Dot(left);
-        var hover=_commands.z>0f;
-        var stick=live && !hover;
-        var climb=stick?_axes.x*Speed*.32f:0f;
-        if(live && thrust>.98f && up.z>.58f && MathF.Abs(climb)<1f)
+        var heading=f.WithZ(0f).Normal;
+        var sideways=Vector3.Up.Cross(heading);
+        var along=horizontal.Dot(heading);
+        var across=horizontal.Dot(sideways);
+        var speed=MathF.Max(1f,Speed);
+        var rotor=Tandem?(AirMainRotor+AirTailRotor)*.5f:AirMainRotor;
+        var powered=live && EngineRunning && AirEngine>0f && rotor>0f;
+        if(!powered && (live || _spool>0f))Autorotate(dt,v,rotor);
+        var rpm=Power*Power;
+        var hover=powered && _commands.z>0f;
+        var stick=powered && !hover;
+        var rate=RotorClimbRate>0f?RotorClimbRate/FlightMetresPerUnit:speed*.21f;
+        var climb=stick?_axes.x*rate:0f;
+        if(powered && rpm>.96f && up.z>.58f && MathF.Abs(climb)<1f)
         {
             if(!_holdAltitude){_altitude=WorldPosition.z+v.z*.28f;_holdAltitude=true;}
             climb=Math.Clamp((_altitude-WorldPosition.z)*1.3f,-160f,160f);
         }
         else _holdAltitude=false;
+        HoldingAltitude=_holdAltitude;
+
+        var translational=SmoothFlight(horizontal.Length*FlightMetresPerUnit/18f);
+        var settling=SmoothFlight((-v.z*FlightMetresPerUnit-5f)/7f)*(1f-translational);
+        var efficiency=1f+.12f*translational-(powered?.29f:0f)*settling;
         var assist=SmoothFlight((up.z-.23f)/.55f);
-        var desired=live?Math.Clamp((g+(climb-v.z)*2.65f)/MathF.Max(.63f,up.z),0f,1.98f*g):g*.5f;
-        var collective=desired*assist+(live?.6f:.26f)*g*(1f-assist);
-        var translational=Limit(horizontal.Length/Speed*3.2f);
-        _collective+=(collective-_collective)*(1f-MathF.Exp(-dt*9.5f));
-        var disk=_collective*thrust*(1f+.055f*translational)*(.68f+.32f*Integrity);
-        var drag=horizontal*(g/Speed*(.24f+.52f*Limit(horizontal.Length/Speed)))+Vector3.Up*v.z*.105f;
-        Accelerate(up*disk-drag);
-        if(!live || thrust<.19f)return;
-        var authority=SmoothFlight((thrust-.19f)/.69f);
-        var yawError=MathF.Atan2(Vector3.Cross(f,_sight).z,f.WithZ(0f).Dot(_sight.WithZ(0f)));
+        var verticalDrag=v.z*(.085f+MathF.Abs(v.z)*.00013f);
+        var desired=(g+verticalDrag+(climb-v.z)*2.65f)/MathF.Max(.63f,up.z);
+        var step=Limit(desired/MathF.Max(1f,2.06f*g*efficiency));
+        var target=powered?step*assist+.29f*(1f-assist):live?.60f+.13f*_axes.x:.33f;
+        var lag=1f-MathF.Exp(-dt*(5.6f+Response));
+        Collective+=(target-Collective)*lag;
+        if(rpm<.0001f)Collective=0f;
+        var disc=g*2.06f*Collective*rpm*efficiency*rotor*(powered?AirEngine:1f);
+        var drag=heading*(along*MathF.Abs(along)*.56f)+sideways*(across*MathF.Abs(across)*1.18f);
+        var force=up*disc-drag*(g/(speed*speed))-Vector3.Up*verticalDrag;
+        Accelerate(force);
+        SampleFlightLoad(force.ClampLength(7200f).Dot(up)/MathF.Max(1f,g),live,dt);
+        if(rpm<.02f){_leftCyclic=0f;_foreCyclic=0f;return;}
+        var authority=SmoothFlight((rpm-.14f)/.74f)*rotor;
+        var yawError=MathF.Atan2(Vector3.Cross(f,_sight).z,heading.Dot(_sight.WithZ(0f)));
         var turn=Unit(yawError*2.25f)*Response;
         var lookPitch=MathF.Asin(Unit(-_sight.z));
-        var tilt=hover?0f:Unit((lookPitch-Math.Clamp(lookPitch,-.035f,.035f))*1.76f)*.51f;
-        if(hover || MathF.Abs(tilt)<.01f)tilt=-Unit(along/580f)*(hover?.56f:.20f);
-        var lean=Unit(across/560f)*(hover?.53f:.22f)-(hover?0f:Unit(turn)*Unit(along/650f)*.29f);
-        var manualPitch=stick && _axes.z!=0f;
-        var manualBank=stick && _axes.y!=0f;
+        var tilt=Unit((lookPitch-Math.Clamp(lookPitch,-.035f,.035f))*1.76f)*.51f;
+        if(hover)tilt=-Unit(along/590f)*.56f;
+        var lean=hover?Unit(across/560f)*.53f:
+            Unit(across/720f)*.14f-Unit(turn)*Unit(along/650f)*.29f;
+        var manualPitch=live && !hover && _axes.z!=0f;
+        var manualBank=live && !hover && _axes.y!=0f;
         var free=manualPitch || manualBank;
         var roll=MathF.Atan2(left.z,up.z);
         var pitch=MathF.Asin(Unit(-f.z));
         var rollRate=manualBank?-_axes.y*1.52f:free?0f:Unit((lean-roll)*2.2f);
         var pitchRate=manualPitch?_axes.z*1.29f:free?0f:Unit((tilt-pitch)*2.32f);
-        var lag=1f-MathF.Exp(-dt*(5.6f+Response));
         _leftCyclic+=(rollRate-_leftCyclic)*lag;
         _foreCyclic+=(pitchRate-_foreCyclic)*lag;
         var yaw=(free && _axes.w==0f?0f:turn)*(free?up.z:1f);
-        var wanted=new Vector3(_leftCyclic,_foreCyclic,0f)*Response+WorldRotation.Inverse*(Vector3.Up*yaw);
-        var torque=(wanted*authority-spin)*(5.2f+Response*.65f);
+        var wanted=new Vector3(_leftCyclic*AirRoll,_foreCyclic*AirPitch,0f)*Response+
+            WorldRotation.Inverse*(Vector3.Up*(yaw*AirYaw*AirTailRotor));
+        var torque=(wanted*(live?authority:0f)-spin)*(5.2f+Response*.65f);
+        if(Tandem)torque.y+=(AirTailRotor-AirMainRotor)*rpm*11f;
+        else torque.z-=(1f-AirTailRotor)*rpm*Collective*23f;
         FlightMoment(torque,dt);
     }
 
@@ -1783,7 +2226,7 @@ private void CloseWheel()
     private float _rotorDisplay;
     private void UpdateRotorSpeed(bool live,float dt)
     {
-        var inertia=Limit((ViewDistance-300f)/900f);
+        var inertia=Limit((DiscRadius-130f)/360f);
         var duration=live?3.8f+1.4f*inertia:6.4f+2.6f*inertia;
         _spool=_spool.Approach(live?1f:0f,dt/duration);
         Power=_spool*_spool*(3f-2f*_spool);
@@ -2616,11 +3059,20 @@ private void RoadJets()
     }
     private readonly List<Shot> _rounds=new List<Shot>();
     private float _port=1f;
-    private int _gunIndex;
+    [Sync(SyncFlags.FromHost)] public int NextGun {get;private set;}
     private int _railIndex;
     private Rotation AimRotation() => WorldRotation*Rotation.From(Gun.x,Gun.y,0f);
     private Vector3 GunPivot() => WorldTransform.PointToWorld(Mount+
         (Cannon.IsValid()?Rotation.FromYaw(Gun.y)*Cannon.LocalPosition:Vector3.Zero));
+    private Vector3 FirePivot() => Guns!=null && Guns.Length>0?
+        WorldTransform.PointToWorld(Guns[NextGun%Guns.Length]):GunPivot();
+    private Vector3 FlightBorePoint()
+    {
+        var direction=AimRotation().Forward;
+        var muzzle=FirePivot()+direction*Barrel;
+        return Scene.Trace.Ray(muzzle,muzzle+direction*18000f).UseHitboxes()
+            .IgnoreGameObjectHierarchy(GameObject).WithoutTags("trigger").Run().EndPosition;
+    }
     private void Weapons(float dt,bool live)
     {
         if(Armament==0)return;
@@ -2641,7 +3093,7 @@ private void RoadJets()
             if(hit.Hit)
             {
                 SurfaceHit(hit.HitPosition,hit.Normal,SurfaceKind(hit.Surface));
-                Strike(hit.GameObject,shot.Attacker,shot.Position,hit.HitPosition,shot.Shell?185f:85f,true);
+                Strike(hit,shot.Attacker,shot.Position,shot.Shell?185f:85f,true);
                 _rounds.RemoveAt(i);
             }
             else if(shot.Life<=0f)_rounds.RemoveAt(i);
@@ -2672,7 +3124,7 @@ private void RoadJets()
         if(!live)return;
         var tank=Armament==3;
         var water=Armament==4;
-        if(tank || water || Kind==NLWVehicleKind.Heli)
+        if((tank && !TurretBroken) || water || Kind==NLWVehicleKind.Heli)
         {
             var aim=Rotation.LookAt(WorldRotation.Inverse*_sight).Angles();
             var target=tank || water?aim.yaw:Math.Clamp(aim.yaw,-43f,43f);
@@ -2681,12 +3133,12 @@ private void RoadJets()
             var pitch=Gun.x.Approach(Math.Clamp(aim.pitch,tank?TankPitchMin:-42f,tank?TankPitchMax:48f),rate*0.68f);
             Gun=new Vector3(pitch,yaw,0f);
         }
-        if(_commands.x>0f && Reload<=0f)
+        if(_commands.x>0f && Reload<=0f && !GunBroken)
         {
             Fire(tank,water);
             Reload=tank?ShellCycle:water?0.065f:0.095f;
         }
-        if(_commands.y>0f && SecondaryReload<=0f && (Armament==2 || tank))
+        if(_commands.y>0f && SecondaryReload<=0f && ((Armament==2 && !GunBroken) || tank))
         {
             Fire(!tank,false);
             SecondaryReload=tank?0.12f:1.55f;
@@ -2698,8 +3150,8 @@ private void RoadJets()
         var pivot=GunPivot();
         if(!heavy && Guns!=null && Guns.Length>0)
         {
-            pivot=WorldTransform.PointToWorld(Guns[_gunIndex%Guns.Length]);
-            _gunIndex=(_gunIndex+1)%Guns.Length;
+            pivot=FirePivot();
+            NextGun=(NextGun+1)%Guns.Length;
         }
         var muzzle=pivot+direction*Barrel;
         if(!heavy && Armament==3)
@@ -2716,7 +3168,7 @@ private void RoadJets()
         {
             _port=-_port;
             direction=WorldRotation.Forward;
-            muzzle=pivot+WorldRotation.Left*(ViewDistance*0.066f*_port);
+            muzzle=pivot+WorldRotation.Left*((PilotedAircraft?42f:ViewDistance*0.066f)*_port);
             if(Rails!=null && Rails.Length>0)
             {
                 muzzle=WorldTransform.PointToWorld(Rails[_railIndex%Rails.Length]);
@@ -2748,13 +3200,15 @@ private void RoadJets()
                 var body=trace.GameObject.GetComponentInParent<Rigidbody>();
                 if(body.IsValid() && body.MotionEnabled)body.ApplyForceAt(trace.HitPosition,direction*145000f);
             }
-            else Strike(trace.GameObject,attacker,muzzle,trace.HitPosition,Armament==3?16f:27f,false);
+            else Strike(trace,attacker,muzzle,Armament==3?16f:27f,false);
         }
         if(!water && trace.Hit)SurfaceHit(trace.HitPosition,trace.Normal,SurfaceKind(trace.Surface));
         Flash(muzzle,end,water?3:0);
     }
-    private void Strike(GameObject victim,GameObject attacker,Vector3 start,Vector3 point,float damage,bool explosive)
+    private void Strike(SceneTraceResult trace,GameObject attacker,Vector3 start,float damage,bool explosive)
     {
+        var victim=trace.GameObject;
+        var point=trace.HitPosition;
         if(!attacker.IsValid())attacker=GameObject;
         if(victim.IsValid())
         {
@@ -2762,7 +3216,8 @@ private void RoadJets()
             if(receiver==null)receiver=victim.GetComponentInParent<Component.IDamageable>();
             if(receiver!=null)
             {
-                var info=new DamageInfo(damage,attacker,GameObject){Origin=start,Position=point};
+                var info=new DamageInfo(damage,attacker,GameObject){Origin=start,Position=point,Normal=trace.Normal,Hitbox=trace.Hitbox};
+                info.Tags.Add("nlw_direct");
                 info.Tags.Add(explosive?"explosion":"bullet");
                 if(explosive)info.Tags.Add("projectile");
                 receiver.OnDamage(info);
@@ -2783,6 +3238,7 @@ private void RoadJets()
         hit.Occlusion=true;
         hit.DamageTags=new TagSet();
         hit.DamageTags.Add("explosion");
+        hit.DamageTags.Add("nlw_splash");
         blast.Enabled=true;
         hit.Apply();
         blast.Destroy();
@@ -3253,6 +3709,13 @@ private void RoadJets()
     }
     private NLWInstruments _flightInstruments;
     private NLWTacticalHud _tactical;
+    private NLWPilotHud _pilotHud;
+    private Panel _trajectory,_bore;
+    private float _vitalsEdge;
+    public void SetVitalsEdge(float edge)
+    {
+        _vitalsEdge=edge;
+    }
     private Panel _craftHud;
     private bool _gameHudVisible=true;
     private Sandbox.UI.Panel _flightCluster;
@@ -3279,13 +3742,37 @@ private void RoadJets()
             pane.StyleSheet.Load("ui/nlw_craft.scss");
             if(!_local)return;
             _craftHud=Box(pane,"nlw-hud");
-            _flightCluster=Box(_craftHud,"cluster");
+            if(FlightView || Kind==NLWVehicleKind.Tank)
+            {
+                _pilotHud=new NLWPilotHud();
+                _pilotHud.Create(_craftHud,this);
+            }
+            else _flightCluster=Box(_craftHud,"cluster");
             _aim=_craftHud.AddChild<Label>();
             _aim.AddClass("aim");
-            _aim.Text=FlightView || Armament!=0?"○":"";
-            _pipper=_craftHud.AddChild<Label>();
-            _pipper.AddClass("pipper");
-            _pipper.Text=FlightView || Armament!=0?"+":"";
+            if(PilotedAircraft)
+            {
+                _aim.Text="";
+                _aim.AddClass("nlw-command");
+                _bore=Box(_craftHud,"pipper");
+                _bore.AddClass("nlw-bore");
+                Box(_bore,"bore-left");
+                Box(_bore,"bore-right");
+                Box(_bore,"bore-top");
+                Box(_bore,"bore-bottom");
+                Box(_bore,"bore-center");
+                _trajectory=Box(_craftHud,"nlw-trajectory");
+                Box(_trajectory,"path-left");
+                Box(_trajectory,"path-right");
+                Box(_trajectory,"path-tail");
+            }
+            else
+            {
+                _aim.Text=FlightView || Armament!=0?"○":"";
+                _pipper=_craftHud.AddChild<Label>();
+                _pipper.AddClass("pipper");
+                _pipper.Text=FlightView || Armament!=0?"+":"";
+            }
             var adapter=Game.TypeLibrary.GetType("NLWFlightCamera");
             if(adapter!=null)_display.Components.Create(adapter);
         }
@@ -3296,7 +3783,7 @@ private void RoadJets()
         int group=NLWHudProfiles.Group(this);
         var ink=NLWHudProfiles.Resolve(group,_flightTint);
         if(Kind==NLWVehicleKind.Tank)SightDisplay(ink);
-        else if(_aim.IsValid() && _pipper.IsValid())
+        else if(!PilotedAircraft && _aim.IsValid() && _pipper.IsValid())
         {
             _aim.Style.Opacity=_wheelOpen?0f:1f;
             _pipper.Style.Opacity=_wheelOpen?0f:1f;
@@ -3305,32 +3792,111 @@ private void RoadJets()
         }
         if(Time.Now<_readout)return;
         _readout=Time.Now+1f/24f;
-        if(NLWHudProfiles.Mode(group)==NLWHudProfiles.Tactical)
+        if(_pilotHud!=null)
+        {
+            _pilotHud.Show(this,ink,NLWHudProfiles.Scale(group),_vitalsEdge);
+            return;
+        }
+        if(Kind==NLWVehicleKind.Water && NLWHudProfiles.Mode(group)==NLWHudProfiles.Tactical)
         {
             if(_tactical==null)
             {
                 _flightInstruments?.Release();
                 _flightInstruments=null;
-                _flightCluster.Style.Opacity=0f;
+                if(_flightCluster.IsValid())_flightCluster.Style.Opacity=0f;
                 _tactical=new NLWTacticalHud();
             }
             _tactical.Show(_craftHud,this,ink,NLWHudProfiles.Scale(group));
             return;
         }
+        _tactical?.Release();
+        _tactical=null;
+        if(!_flightCluster.IsValid())return;
         if(_flightInstruments==null)
         {
-            _tactical?.Release();
-            _tactical=null;
             _flightCluster.Style.Opacity=1f;
             _flightInstruments=new NLWInstruments();
         }
         _flightInstruments.ShowFlight(_flightCluster,this,ink,_flightEffects);
     }
+    private void UpdatePilotHud(CameraComponent cam)
+    {
+        if(!_trajectory.IsValid() || !_aim.IsValid() || !_bore.IsValid() ||
+           !_gameHudVisible || !NLWPreferences.ShowHud())return;
+        if(_wheelOpen || !Body.IsValid())
+        {
+            _aim.Style.Opacity=_bore.Style.Opacity=_trajectory.Style.Opacity=0f;
+            return;
+        }
+        ProjectPilotCue(_aim,cam,cam.WorldPosition+_flightAim.Forward*5200f);
+        var nose=cam.WorldPosition+WorldRotation.Forward*5200f;
+        ProjectPilotCue(_bore,cam,Armament!=0?FlightBorePoint():nose);
+        var velocity=Body.Velocity;
+        if(Plane)
+        {
+            if(velocity.Length>35f)ProjectPilotCue(_trajectory,cam,cam.WorldPosition+velocity.Normal*5200f);
+            else _trajectory.Style.Opacity=0f;
+            return;
+        }
+        var horizontal=velocity.WithZ(0f);
+        var right=cam.WorldRotation.Right.WithZ(0f).Normal;
+        var forward=Vector3.Cross(Vector3.Up,right);
+        var offset=new Vector2(horizontal.Dot(right),-horizontal.Dot(forward))*.0254f;
+        var len=offset.Length;
+        if(len<.18f || right.Length<.5f){_trajectory.Style.Opacity=0f;return;}
+        var shift=offset*(Screen.Height*.16f/(12f+len));
+        _trajectory.Style.Left=Length.Percent(50f+100f*shift.x/Screen.Width);
+        _trajectory.Style.Top=Length.Percent(50f+100f*shift.y/Screen.Height);
+        _trajectory.Style.Opacity=Limit((len-.18f)*2f);
+    }
+    private void ProjectPilotCue(Panel cue,CameraComponent cam,Vector3 point)
+    {
+        if((point-cam.WorldPosition).Dot(cam.WorldRotation.Forward)<=.01f)
+        {
+            cue.Style.Opacity=0f;
+            return;
+        }
+        var pixel=cam.PointToScreenPixels(point);
+        if(pixel.x<0f || pixel.x>Screen.Width || pixel.y<0f || pixel.y>Screen.Height)
+        {
+            cue.Style.Opacity=0f;
+            return;
+        }
+        cue.Style.Left=Length.Percent(100f*pixel.x/Screen.Width);
+        cue.Style.Top=Length.Percent(100f*pixel.y/Screen.Height);
+        cue.Style.Opacity=1f;
+    }
+    private void ReleasePilotHud()
+    {
+        _pilotHud?.Release();
+        _pilotHud=null;
+        _vitalsEdge=0f;
+        _trajectory=null;
+        _bore=null;
+    }
     private float _chaseRoll;
     private void MoveFlightAim(float pitch,float yaw,Vector4 axes)
     {
         var dt=MathF.Min(.08f,Time.Delta);
-        _ringOffset=(_ringOffset*MathF.Exp(-dt*9.5f)+new Vector2(pitch,yaw)*.74f).ClampLength(6f);
+        if(PilotedAircraft)
+        {
+            var sensitivity=1f-.53f*_lensZoom;
+            if(_orbitHeld)
+            {
+                _orbitPitch=Math.Clamp(_orbitPitch+pitch*sensitivity,-82f,82f);
+                _orbitYaw=Math.Clamp(_orbitYaw+yaw*sensitivity,-178f,178f);
+                pitch=yaw=0f;
+            }
+            else
+            {
+                pitch*=sensitivity;
+                yaw*=sensitivity;
+                var recenter=MathF.Exp(-dt*9.5f);
+                _orbitPitch*=recenter;
+                _orbitYaw*=recenter;
+            }
+        }
+        else _ringOffset=(_ringOffset*MathF.Exp(-dt*9.5f)+new Vector2(pitch,yaw)*.74f).ClampLength(6f);
         if(Hoverbike)
         {
             var aim=_flightAim.Angles();
@@ -3346,7 +3912,8 @@ private void RoadJets()
             return;
         }
         if(!Plane)_flightAim=Rotation.FromYaw(axes.w*dt*Response*45f)*_flightAim;
-        if(axes.z!=0f || (Plane && axes.w!=0f))
+        var steering=Plane && axes.y!=0f && (Networking.IsHost?_ground:OnRunway());
+        if(axes.z!=0f || (Plane && axes.w!=0f) || steering)
         {
             _flightAim=Rotation.Slerp(_flightAim,WorldRotation,1f-MathF.Exp(-dt*11f));
         }
@@ -3357,12 +3924,16 @@ private void RoadJets()
             _flightAim=_flightAim*Rotation.FromRoll(-bank*(1f-MathF.Exp(-dt*3.1f*level)));
         }
         _flightAim=_flightAim*Rotation.From(pitch,yaw,0f);
-        var cue=axes.z!=0f?0f:WorldRotation.Left.z*13f;
-        _chaseRoll+=(cue-_chaseRoll)*(1f-MathF.Exp(-dt*5.2f));
     }
     public void CameraSetup(CameraComponent cam)
     {
         if(!_local || !cam.IsValid() || cam!=Scene.Camera || !DriverSeat.IsValid())return;
+        if(PilotedAircraft)
+        {
+            ComposeAirView(cam);
+            UpdatePilotHud(cam);
+            return;
+        }
         if(Kind==NLWVehicleKind.Tank && _cockpit)
         {
             TankCamera(cam);
@@ -3375,19 +3946,19 @@ private void RoadJets()
             else if(MathF.Abs(view.Forward.Dot(WorldRotation.Up))<.998f)
                 view=Rotation.LookAt(view.Forward,WorldRotation.Up);
         }
-        var jet=Plane && Jets!=null && Jets.Length>0;
-        var pivot=WorldPosition+(FlightView?view.Up:Vector3.Up)*(ViewDistance*(jet?.165f:.23f));
+        var pivot=WorldPosition+(FlightView?view.Up:Vector3.Up)*(ViewDistance*.23f);
         if(Kind==NLWVehicleKind.Airship)pivot=WorldPosition+Vector3.Up*365f;
         if(Hoverbike)pivot=WorldPosition+view.Up*77f+view.Right*21f;
         if(Kind==NLWVehicleKind.Pack)pivot=WorldPosition+view.Up*50f+view.Right*32f;
         if(_cockpit && DriverSeat.EyePosition.IsValid())cam.WorldPosition=DriverSeat.EyePosition.WorldPosition;
         else
         {
-            var end=pivot-view.Forward*ViewDistance*(Kind==NLWVehicleKind.Tank?.72f:jet?1.12f:1f);
+            var end=pivot-view.Forward*ViewDistance*(Kind==NLWVehicleKind.Tank?.72f:1f);
             var ray=Scene.Trace.Ray(pivot,end).Radius(6f).IgnoreGameObjectHierarchy(GameObject).WithoutTags("player","trigger").Run();
             cam.WorldPosition=ray.EndPosition;
         }
         cam.WorldRotation=view;
+        if(Kind==NLWVehicleKind.Tank){ProjectTankBore(cam);return;}
         if(Hoverbike)TargetDisplay(cam);
         if(!_pipper.IsValid() || (Armament==0 && !FlightView))return;
         if(FlightView && _aim.IsValid())
@@ -3405,6 +3976,8 @@ private void RoadJets()
     }
     private void Release()
     {
+        ReleasePilotHud();
+        ResetAirView();
         if(_pilotView.IsValid())_pilotView.End(this);
         _pilotView=null;
         _confirmed=_cycling=false;
@@ -3440,6 +4013,102 @@ private void RoadJets()
         _wheelFinish=false;
         _lightState=-1;
 
+    }
+
+    private CameraComponent _airLens;
+    private Rotation _followAim;
+    private bool _orbitHeld, _zoomHeld;
+    private float _orbitPitch, _orbitYaw, _lensZoom, _lensBase, _lensWritten;
+    private float _airSpeedBlend, _airSurge, _airSide, _airPull, _airDistance;
+    private void ResetAirView()
+    {
+        if(_airLens.IsValid() && MathF.Abs(_airLens.FieldOfView-_lensWritten)<.01f)
+            _airLens.FieldOfView=_lensBase;
+        _airLens=null;
+        _orbitHeld=_zoomHeld=false;
+        _orbitPitch=_orbitYaw=_lensZoom=_chaseRoll=0f;
+        _airSpeedBlend=_airSurge=_airSide=_airPull=_airDistance=0f;
+    }
+    private void ComposeAirView(CameraComponent cam)
+    {
+        var dt=Math.Clamp(Time.Delta,0f,.08f);
+        bool first=_airLens!=cam;
+        if(first)
+        {
+            if(_airLens.IsValid())ResetAirView();
+            _airLens=cam;
+            _lensBase=cam.FieldOfView;
+            _followAim=_flightAim;
+        }
+        else if(MathF.Abs(cam.FieldOfView-_lensWritten)>.01f)_lensBase=cam.FieldOfView;
+        bool cabin=_cockpit && DriverSeat.EyePosition.IsValid();
+        var zoom=_zoomHeld?1f:0f;
+        _lensZoom+=(zoom-_lensZoom)*(1f-MathF.Exp(-dt*12f));
+        var speed=Body.Velocity.Length;
+        var rush=SmoothFlight((speed/MathF.Max(Speed,1f)-.09f)/.8f);
+        var surge=Afterburner?1f:0f;
+        var load=Unit((FlightLoad-1f)/6f);
+        var settle=1f-MathF.Exp(-dt*4.6f);
+        _airSpeedBlend+=(rush-_airSpeedBlend)*settle;
+        _airSurge+=(surge-_airSurge)*(1f-MathF.Exp(-dt*3.1f));
+        _airPull+=(load-_airPull)*settle;
+        var framing=NLWPreferences.Read(34)*.01f;
+        var energy=(_airSpeedBlend+.3f*_airSurge)*framing;
+        var lens=Math.Clamp(_lensBase,25f,130f);
+        var wide=lens*(1f+energy*(cabin?.052f:.119f));
+        _lensWritten=Math.Clamp(wide+(lens*.47f-wide)*_lensZoom,18f,129f);
+        cam.FieldOfView=_lensWritten;
+
+        var error=_followAim.Distance(_flightAim);
+        var limit=8.5f-5f*_lensZoom;
+        var follow=1f-MathF.Exp(-dt*(9.6f+6f*_lensZoom+(cabin?7f:0f)));
+        if(error>limit)follow=MathF.Max(follow,1f-limit/error);
+        _followAim=Rotation.Slerp(_followAim,_flightAim,follow);
+        var view=_followAim;
+        var orbit=Rotation.From(_orbitPitch,_orbitYaw,0f);
+        var bank=WorldRotation.Left.z;
+        var side=Unit(Body.Velocity.Dot(view.Left)/MathF.Max(260f,speed));
+        _airSide+=(side-_airSide)*settle;
+        var steady=1f-.84f*_lensZoom;
+        var rollGoal=bank*(Plane?15f:10f)*steady;
+        _chaseRoll+=(rollGoal-_chaseRoll)*(1f-MathF.Exp(-dt*4.2f));
+        if(cabin)
+        {
+            if(MathF.Abs(view.Forward.Dot(WorldRotation.Up))<.998f)
+                view=Rotation.LookAt(view.Forward,WorldRotation.Up);
+            view=view*orbit;
+        }
+        else view=view*Rotation.FromRoll(_chaseRoll)*orbit;
+        var damage=Limit((1f-Integrity)*1.6f);
+        var jitter=NLWPreferences.Read(37)*.01f*steady*
+            (.026f*_airSpeedBlend+.112f*_airSurge+.14f*MathF.Abs(_airPull)+.22f*damage+(Stall?.22f:0f));
+        if(jitter>.0001f)
+        {
+            var clock=Time.Now;
+            view=view*Rotation.From(jitter*MathF.Sin(clock*44f),jitter*.67f*MathF.Sin(clock*31f),jitter*MathF.Sin(clock*27f));
+        }
+        cam.WorldRotation=view;
+        if(cabin)
+        {
+            cam.WorldPosition=DriverSeat.EyePosition.WorldPosition;
+            _airDistance=0f;
+            return;
+        }
+        var distance=MathF.Max(80f,ViewDistance);
+        var jet=Plane && Jets!=null && Jets.Length>0;
+        var lift=(jet?.25f:Plane?.26f:.34f)+_airPull*.034f*framing;
+        var offset=view.Up*(lift+.13f*_lensZoom)+view.Left*((bank*.047f-_airSide*.095f)*steady*framing);
+        var target=WorldPosition+offset*distance;
+        var pivot=Scene.Trace.Ray(WorldPosition,target).Radius(6f).IgnoreGameObjectHierarchy(GameObject)
+            .WithoutTags("player","trigger").Run().EndPosition;
+        var boom=Plane?(jet?1.12f:1f):Tandem?1.27f:1.13f;
+        var reach=distance*(boom+.115f*energy-.13f*_lensZoom);
+        var hit=Scene.Trace.Ray(pivot,pivot-view.Forward*reach).Radius(7f).IgnoreGameObjectHierarchy(GameObject)
+            .WithoutTags("player","trigger").Run();
+        var clear=hit.StartedSolid?0f:hit.Fraction*reach;
+        if(first || _airDistance<=0f || clear<_airDistance)_airDistance=clear;
+        else _airDistance+=(clear-_airDistance)*(1f-MathF.Exp(-dt*8f));
+        cam.WorldPosition=pivot-view.Forward*_airDistance;
     }
 
 
@@ -9909,11 +10578,12 @@ public sealed class NLWDamage : Component
 		var speed=MathF.Max(MathF.Abs(c.NormalSpeed),MathF.Abs(relative.Dot(normal)));
 		var flight=Drive.AirborneType;
         if(flight && InitialLanding(normal))return;
-		var strike=flight && !Drive.Hoverbike && (speed>30f/.09144f || (!continuing && MathF.Abs(normal.z)<.64f && relative.Length>30f/.09144f));
+		var strike=flight && !Drive.Hoverbike && (speed>30f/.09144f ||
+			(!Drive.UsesModules && !continuing && MathF.Abs(normal.z)<.64f && relative.Length>30f/.09144f));
 		if(!strike && speed<48f)return;
 		var gear=flight && !strike && MathF.Abs(normal.z)>.78f && WorldRotation.Up.z>.79f &&
 		    (WorldTransform.PointToLocal(c.Point).z<12f || Drive.GearPoint(c.Point));
-		if(gear && (speed<175f || MathF.Abs(_linear.z)<100f))return;
+		if(gear && speed<(Drive.LandingGearBroken?88f:175f))return;
 		if(!strike && Time.Now<_metalAfter)return;
 		var local=WorldTransform.PointToLocal(c.Point);
 		var inward=WorldRotation.Inverse*normal;
@@ -9932,6 +10602,17 @@ public sealed class NLWDamage : Component
 		PlayCollisionSound(point,hit.Speed);
 		if(hit.Speed<85f)return;
 		FleetDent(point,WorldRotation*hit.Inward,hit.Speed);
+		if(Drive.UsesModules)
+		{
+			if(_pendingBlast)return;
+			var tank=Drive.Kind==NLWVehicleKind.Tank;
+			if(tank && hit.Speed<210f)return;
+			float amount=tank?(hit.Speed-210f)*.16f:(hit.Speed-80f)*.29f;
+			bool gear=!tank && MathF.Abs(hit.Inward.z)>.78f && (hit.Point.z<12f || Drive.GearPoint(point));
+			if(gear && Drive.LandingGearBroken)amount*=1.8f;
+			Drive.HitModule(hit.Point,hit.Inward,-hit.Inward,amount,false,false,true,gear?"gear":"",null);
+			return;
+		}
 		if(Drive.Hoverbike)Drive.DamageCraft(MathF.Min(7f,(hit.Speed-80f)*.006f));
 		else if(Drive.AirborneType && !_pendingBlast)Drive.DamageCraft((hit.Speed-80f)*.29f);
 	}
@@ -9947,7 +10628,12 @@ public sealed class NLWDamage : Component
 			if(gap<12f)DamagePane(j,point,speed>195f);
 		}
 	}
-	private void ReceiveDamage(DamageInfo hit){if(Active && (!hit.Tags.Has("impact") || IsBlast(hit) || (Drive.IsValid() && Drive.Hoverbike && DirectProjectile(hit))))OnDamage(hit);}
+	private void ReceiveDamage(DamageInfo hit)
+	{
+		if(Active && (!hit.Tags.Has("impact") || IsBlast(hit) ||
+			(Drive.IsValid() && ((Drive.Hoverbike && DirectProjectile(hit)) ||
+			 (Drive.UsesModules && (DirectProjectile(hit) || hit.Tags.Has("bullet")))))))OnDamage(hit);
+	}
 	private bool _oldUpdates;
 	private bool _oldCollisionSounds;
 
@@ -10248,6 +10934,11 @@ public sealed class NLWDamage : Component
 	[Property] public Vector3 RearCoverHalf {get;set;}
 	private SceneObject _coverObject;
 	private List<NLWPartZone> _parts;
+	private List<ManualHitbox> _moduleBoxes;
+	private ManualHitbox _turretVolume,_gunVolume;
+	private Vector3 _zoneAngles;
+	private bool _anglesCurrent;
+	private int _removedRotors=-1;
 	private int _lastLights = -1;
 	private int _lastWheels = -1;
 	private int _lastDoors = -1;
@@ -10255,6 +10946,7 @@ public sealed class NLWDamage : Component
 	private void CreatePartZones()
 	{
 		_parts=new List<NLWPartZone>();
+		if(Drive.UsesModules)CreateModuleZones();
 		if(PaneCenters!=null)
 		for(int i=0;i<PaneCenters.Length;i++)
 		{
@@ -10302,10 +10994,10 @@ public sealed class NLWDamage : Component
 			PartZone(GameObject,p.x>=0f?NLWImpactPart.FrontLamp:NLWImpactPart.RearLamp,p.y>=0f?0:1,p,half,Rotation.Identity);
 		}
 	}
-	private void PartZone(GameObject parent,NLWImpactPart part,int index,Vector3 center,Vector3 half,Rotation rotation)
+	private ManualHitbox VehicleHitbox(GameObject parent,string name,string tag,Vector3 center,Vector3 half,Rotation rotation)
 	{
 		var obj=Scene.CreateObject(false);
-		obj.Name="Northline "+part+" "+index;
+		obj.Name="Northline "+name;
 		obj.Flags|=GameObjectFlags.NotNetworked|GameObjectFlags.NotSaved;
 		obj.SetParent(parent,false);
 		obj.LocalPosition=center;
@@ -10315,10 +11007,101 @@ public sealed class NLWDamage : Component
 		box.Shape=ManualHitbox.HitboxShape.Box;
 		box.CenterA=Vector3.Zero;
 		box.CenterB=half*2f;
-		string tag="nlw_part_"+_parts.Count;
 		box.HitboxTags.Add(tag);
-		_parts.Add(new NLWPartZone{Box=box,Part=part,Index=index,Size=half,Tag=tag});
 		obj.Enabled=true;
+		return box;
+	}
+	private void PartZone(GameObject parent,NLWImpactPart part,int index,Vector3 center,Vector3 half,Rotation rotation)
+	{
+		string tag="nlw_part_"+_parts.Count;
+		var box=VehicleHitbox(parent,part+" "+index,tag,center,half,rotation);
+		_parts.Add(new NLWPartZone{Box=box,Part=part,Index=index,Size=half,Tag=tag});
+	}
+	private ManualHitbox ModuleBox(GameObject parent,string part,Vector3 center,Vector3 half,Rotation rotation)
+	{
+		var box=VehicleHitbox(parent,part,"nlw_module_"+part,center,half,rotation);
+		_moduleBoxes.Add(box);
+		return box;
+	}
+	private static bool HasModuleTag(DamageInfo hit,string tag)
+	{
+		return hit.Tags.Has(tag) || (hit.Hitbox!=null && hit.Hitbox.Tags.Has(tag));
+	}
+	private static string ModulePart(DamageInfo hit)
+	{
+		if(HasModuleTag(hit,"nlw_module_rotor"))return "rotor";
+		if(HasModuleTag(hit,"nlw_module_tail"))return "tail";
+		if(HasModuleTag(hit,"nlw_module_gun"))return "gun";
+		if(HasModuleTag(hit,"nlw_module_track"))return "track";
+		if(HasModuleTag(hit,"nlw_module_turret"))return "turret";
+		if(HasModuleTag(hit,"nlw_module_gear"))return "gear";
+		return "";
+	}
+	private void RotorZones(GameObject hub,float radius,bool tail)
+	{
+		if(!hub.IsValid() || radius<5f)return;
+		var half=new Vector3(radius,Math.Clamp(radius*.033f,2f,9f),2.8f);
+		for(int j=0;j<2;j++)
+			ModuleBox(hub,tail?"tail":"rotor",Vector3.Zero,half,
+				tail && !Drive.Tandem?Rotation.FromPitch(j*90f):Rotation.FromYaw(j*90f));
+	}
+	private void CreateModuleZones()
+	{
+		_moduleBoxes=new List<ManualHitbox>();
+		if(Drive.Kind==NLWVehicleKind.Tank)
+		{
+			_turretVolume=ModuleBox(GameObject,"turret",Drive.Mount,new Vector3(69f,54f,15f),Rotation.Identity);
+			_gunVolume=ModuleBox(GameObject,"gun",Drive.Mount,new Vector3(MathF.Max(1f,Drive.Barrel*.5f),5f,5f),Rotation.Identity);
+			if(Drive.Hubs!=null && Drive.Hubs.Length==10)
+			for(int side=0;side<2;side++)
+			{
+				var a=Drive.Hubs[side*5];
+				var b=Drive.Hubs[side*5+4];
+				ModuleBox(GameObject,"track",(a+b)*.5f,new Vector3(a.Distance(b)*.5f+20f,13f,16f),Rotation.Identity);
+			}
+			return;
+		}
+		if(Drive.Kind==NLWVehicleKind.Heli)
+		{
+			RotorZones(Drive.Rotor,Drive.DiscRadius,false);
+			RotorZones(Drive.Tail,Drive.TailRadius,true);
+		}
+		if(Drive.Wheels!=null && Drive.WheelRadii!=null)
+		for(int i=0;i<Drive.Wheels.Length && i<Drive.WheelRadii.Length;i++)
+		{
+			var wheel=Drive.Wheels[i];
+			if(!wheel.IsValid())continue;
+			float r=MathF.Max(2f,Drive.WheelRadii[i]);
+			ModuleBox(wheel,"gear",Vector3.Zero,new Vector3(r,.55f*r,r),Rotation.Identity);
+		}
+	}
+	private void UpdateModuleZones()
+	{
+		if(_moduleBoxes==null)return;
+		if(_turretVolume.IsValid() && _gunVolume.IsValid())
+		{
+			if(_anglesCurrent && _zoneAngles==Drive.Gun)return;
+			_zoneAngles=Drive.Gun;
+			_anglesCurrent=true;
+			var yaw=Rotation.FromYaw(Drive.Gun.y);
+			var barrel=yaw*Rotation.FromPitch(Drive.Gun.x);
+			var mount=Drive.Cannon.IsValid()?Drive.Cannon.LocalPosition:new Vector3(64f,0f,12f);
+			_turretVolume.GameObject.LocalRotation=yaw;
+			_turretVolume.GameObject.LocalPosition=Drive.Mount+yaw*new Vector3(-4f,0f,11f);
+			_gunVolume.GameObject.LocalRotation=barrel;
+			_gunVolume.GameObject.LocalPosition=Drive.Mount+yaw*mount+barrel.Forward*(Drive.Barrel*.5f);
+			return;
+		}
+		if(Drive.Kind!=NLWVehicleKind.Heli)return;
+		int missing=(Drive.AirMainRotor<=0f?1:0)|(Drive.AirTailRotor<=0f?2:0);
+		if(_removedRotors==missing)return;
+		_removedRotors=missing;
+		foreach(var box in _moduleBoxes)
+		{
+			if(!box.IsValid())continue;
+			if(box.GameObject.Parent==Drive.Rotor)box.Enabled=(missing&1)==0;
+			if(box.GameObject.Parent==Drive.Tail)box.Enabled=(missing&2)==0;
+		}
 	}
 	private void UpdatePartZones()
 	{
@@ -10332,6 +11115,7 @@ public sealed class NLWDamage : Component
 			Chassis.Attributes.Set("RearCoverHalf",RearCoverHalf);
 		}
 		if(_parts==null)CreatePartZones();
+		UpdateModuleZones();
 		int lights=_lamps.IsValid()?_lamps.DamageState:0;
 		int doors=0;
 		for(int i=0;i<_panels.Length;i++)
@@ -10364,6 +11148,12 @@ public sealed class NLWDamage : Component
 		if(_parts!=null)foreach(var zone in _parts)
 			if(zone.Box.IsValid() && zone.Box.GameObject.IsValid())zone.Box.GameObject.Destroy();
 		_parts=null;
+		if(_moduleBoxes!=null)foreach(var box in _moduleBoxes)
+			if(box.IsValid() && box.GameObject.IsValid())box.GameObject.Destroy();
+		_moduleBoxes=null;
+		_turretVolume=_gunVolume=null;
+		_anglesCurrent=false;
+		_removedRotors=-1;
 		_lastGlass=null;
 		_lastDoors=_lastWheels=_lastLights=-1;
 	}
@@ -10985,6 +11775,7 @@ public sealed class NLWDamage : Component
 		BurnUntil=0f;
 		DetonateAt=0f;
 		Drive.RepairHydrolock();
+		Drive.RepairModules();
 		Drive.ResetWheels();
 		_nextBodyImpact=Time.Now+0.18f;
 		_pendingBodyImpact=null;
@@ -11184,6 +11975,47 @@ public sealed class NLWDamage : Component
     private static bool DirectProjectile(DamageInfo hit) => hit.Tags.Has("projectile") || hit.Tags.Has("rocket")
         || hit.Tags.Has("shell") || hit.Tags.Has("missile");
 
+    internal void StartModuleFire(GameObject attacker)
+    {
+        if(!Networking.IsHost || !Drive.IsValid() || !Drive.UsesModules || Drive.FuelFraction<=0f ||
+            Drive.TankExploded || Drive.IntakeUnderwater || DetonateAt>0f || _pendingBlast)return;
+        _blastAttacker=attacker;
+        DetonateAt=Time.Now+IgnitionDuration;
+        Drive.DisableMotor();
+    }
+    internal void EndModuleFire()
+    {
+        if(!Networking.IsHost || _pendingBlast)return;
+        DetonateAt=0f;
+        _blastAttacker=null;
+    }
+    internal void DetonateModule(GameObject attacker)
+    {
+        if(!Networking.IsHost || _pendingBlast || Drive.TankExploded)return;
+        if(attacker.IsValid())_blastAttacker=attacker;
+        _pendingBlast=true;
+    }
+    private GameObject _directAttacker;
+    private Vector3 _directPoint;
+    private float _directTime=-1f;
+    private bool ModuleImpact(DamageInfo hit,Vector3 local)
+    {
+        bool projectile=DirectProjectile(hit);
+        bool splash=IsBlast(hit) && !projectile;
+        if(hit.Tags.Has("nlw_splash") && _directAttacker==hit.Attacker &&
+            Time.Now==_directTime && hit.Origin.DistanceSquared(_directPoint)<24f*24f)return false;
+        if(projectile && hit.Tags.Has("nlw_direct"))
+        {
+            _directAttacker=hit.Attacker;
+            _directTime=Time.Now;
+            _directPoint=hit.Position;
+        }
+        var direction=WorldRotation.Inverse*(hit.Position-hit.Origin).Normal;
+        var normal=WorldRotation.Inverse*hit.Normal;
+        Drive.HitModule(local,direction,normal,hit.Damage,projectile,splash,false,ModulePart(hit),hit.Attacker);
+        return Drive.Kind!=NLWVehicleKind.Tank || Drive.ArmorOutcome==3;
+    }
+
 	public void OnDamage(DamageInfo hit)
 	{
 		if(!Networking.IsHost || !Active || !Drive.IsValid() || Drive.TankExploded || !float.IsFinite(hit.Damage) || hit.Damage<=0f)return;
@@ -11191,9 +12023,11 @@ public sealed class NLWDamage : Component
 		var local=WorldTransform.PointToLocal(hit.Position);
 		if(!Drive.IsRoadVehicle)
 		{
+            if(Drive.UsesModules && !ModuleImpact(hit,local))return;
 			var partHit=ResolvePart(hit);
 			if(partHit!=null && partHit.Part!=NLWImpactPart.Tire)DamagePane(partHit.Index,hit.Position,IsBlast(hit));
 			else FleetDent(hit.Position,(WorldPosition-hit.Position).Normal,amount*2f);
+            if(Drive.UsesModules)return;
             if(Drive.Hoverbike)
             {
                 if(DirectProjectile(hit))
@@ -27573,7 +28407,7 @@ public sealed class NLWInstruments
         else if(_mode==NLWHudProfiles.Northline)PaintNorthline();
         else if(_previewGroup>=0)PaintSample();
         else Paint();
-        if(!_scan.IsValid() && (sight || _mode==NLWHudProfiles.Mesa))CreateScanlines(width,sight);
+        if(!_scan.IsValid() && (sight?!_compactSight:_mode==NLWHudProfiles.Mesa))CreateScanlines(width,sight);
         for(int i=_used;i<_labels.Length && _labels[i].IsValid();i++)
         {
             _labels[i].Delete();
@@ -27677,10 +28511,8 @@ public sealed class NLWInstruments
         Digit(speed>=10?((speed/10)%10).ToString():"",199f,61f,0.8125f);
         Digit((speed%10).ToString(),225f,61f,0.8125f);
         if(sample)Text(SampleGear(),ToScreen(169f,128f,86f,22f),20f,_tint,TextFlag.Center);
-        else if(_car.FlightView)Attitude();
         else if(_car.Kind==NLWVehicleKind.Water)
             Text($"{_car.Body.Velocity.WithZ(0f).Length*.04937365f:0.0} KT",ToScreen(169f,128f,86f,22f),17f,_tint,TextFlag.Center);
-        else if(_car.Kind==NLWVehicleKind.Tank)Text($"EL {-_car.Gun.x:+0;-0;0}°",ToScreen(169f,128f,86f,22f),17f,_tint,TextFlag.Center);
         else
         {
             var gear=_car.Gear<0?"R":_car.Gear==0?"N":_car.Gear.ToString();
@@ -27714,12 +28546,10 @@ public sealed class NLWInstruments
         var s=ScaleToScreen;
         Fill(PanelColor);
         RectFill(ToScreen(0f,16f,112f,152f),2f*s);
-        if(_car.Kind==NLWVehicleKind.Tank){TankData();return;}
         DrawGauge( new Vector2(31f,46f)*s,_car.Kind==NLWVehicleKind.Water?_car.Integrity:_car.EngineHealth/100f,true );
         DrawGauge( new Vector2(81f,46f)*s,_car.FuelFraction,false );
         Fill(_tint.WithAlpha(0.32f));
         RectFill(ToScreen(10f,90f,92f,1f),0f);
-        if(_car.FlightView){FlightData();return;}
         if(_car.Kind==NLWVehicleKind.Water){MarineData();return;}
         RectFill(ToScreen(10f,135f,92f,1f),0f);
         var rpmColor=_rpm>=_car.RedlineRpm*0.9f?Warning:_tint;
@@ -27795,29 +28625,51 @@ private void DrawGauge( Vector2 center, float level, bool engine )
     private int _azimuth;
     internal void ShowSight(Panel owner,NLWDrive car,Color tint,Vector4 effects,bool compact,string range,int azimuth)
     {
-        var key=$"{compact}/{range}/{azimuth}/{car.Gun.x:0.0}/{car.Reload:0.000}/{car.SafeGun}";
+        var key=compact?$"bore/{car.Reload:0.000}/{car.SafeGun}/{car.GunBroken}":
+            $"optic/{range}/{azimuth}/{car.Gun.x:0.0}/{car.Reload:0.000}/{car.SafeGun}/{car.GunBroken}";
         if(_owner==owner && _last==key && _tint==tint && _effects==effects)return;
         _car=car;
         _compactSight=compact;
         _sightRange=range;
         _azimuth=azimuth;
         owner.SetClass("compact",compact);
+        owner.SetClass("reloading",compact && !car.GunBroken && car.Reload>0f);
         UpdateCluster(owner,tint,effects,compact?158:378,key,true);
+    }
+    private void PaintTankBore()
+    {
+        var s=ScaleToScreen;
+        var center=new Vector2(56f,102f)*s;
+        var fraction=_car.ShellProgress;
+        var white=Color.White.WithAlpha(_car.SafeGun || _car.GunBroken?.48f:1f);
+        for(int pass=0;pass<2;pass++)
+        {
+            var ink=pass==0?PanelColor:white;
+            Stroke(ink,(pass==0?4f:2f)*s);
+            for(int i=0;i<4;i++)
+            {
+                var axis=new Vector2(i==0?1f:i==1?-1f:0f,i==2?1f:i==3?-1f:0f)*s;
+                _bitmap.DrawLine(center+axis*6f,center+axis*23f);
+            }
+            if(!_car.GunBroken && _car.Reload>0f && fraction>0f)
+                Arc(center,29f*s,-90f,360f*fraction);
+            Fill(ink);
+            _bitmap.DrawCircle(center,(pass==0?3f:1.75f)*s);
+        }
     }
     private void PaintSight()
     {
+        if(_compactSight){PaintTankBore();return;}
         var s=ScaleToScreen;
-        var small=_compactSight;
-        var center=new Vector2(small?56f:168f,small?102f:210f)*s;
-        var radius=(small?34f:154f)*s;
-        var fraction=_car.ShellProgress;
-        var loading=_car.Reload>0f;
-        var ink=_car.SafeGun?_tint.WithAlpha(.42f):loading?Warning:_tint;
+        var center=new Vector2(168f,210f)*s;
+        var radius=154f*s;
+        var fraction=_car.GunBroken?0f:_car.ShellProgress;
+        var loading=!_car.GunBroken && _car.Reload>0f;
+        var ink=_car.GunBroken?Warning:_car.SafeGun?_tint.WithAlpha(.42f):loading?Warning:_tint;
         var bright=(_tint*_effects.x).WithAlpha(1f);
-        var status=_car.SafeGun?"AP SAFE":loading?$"AP {MathF.Max(.1f,_car.Reload):0.0} s":"AP RDY";
+        var status=_car.GunBroken?"AP FAIL":_car.SafeGun?"AP SAFE":loading?$"AP {MathF.Max(.1f,_car.Reload):0.0} s":"AP RDY";
         Fill(PanelColor);
-        RectFill(small?ToScreen(13f,24f,86f,26f):ToScreen(16f,5f,304f,29f),2f*s);
-        if(!small)
+        RectFill(ToScreen(16f,5f,304f,29f),2f*s);
         {
             Text(_sightRange,ToScreen(19f,9f,59f,21f),16f,_tint,TextFlag.Center);
             Text("AZ",ToScreen(83f,9f,21f,21f),16f,_tint,TextFlag.Center);
@@ -27832,10 +28684,10 @@ private void DrawGauge( Vector2 center, float level, bool engine )
                 _bitmap.DrawLine(new Vector2(x,11f)*s,new Vector2(x,28f)*s);
             }
         }
-        Text(status,small?ToScreen(16f,27f,80f,20f):ToScreen(239f,9f,78f,21f),17f,_car.SafeGun?Warning:ink,TextFlag.Center);
+        Text(status,ToScreen(239f,9f,78f,21f),17f,_car.SafeGun?Warning:ink,TextFlag.Center);
 
-        Stroke(PanelColor,small?8f*s:23f*s);
-        _bitmap.DrawCircle(center,(small?34f:148f)*s);
+        Stroke(PanelColor,23f*s);
+        _bitmap.DrawCircle(center,148f*s);
         Stroke(_tint.WithAlpha(.23f),4f*s);
         _bitmap.DrawCircle(center,radius);
         if(fraction>0f)
@@ -27851,7 +28703,6 @@ private void DrawGauge( Vector2 center, float level, bool engine )
             Fill(bright);
             _bitmap.DrawCircle(point,3.8f*s);
         }
-        if(!small)
         {
             for(int i=0;i<60;i++)
             {
@@ -27882,162 +28733,10 @@ private void DrawGauge( Vector2 center, float level, bool engine )
         _bitmap.DrawCircle(center,14f*s);
         Stroke(_tint,2f*s);
         _bitmap.DrawCircle(center,14f*s);
-        if(!small)
-        {
-            Fill(Warning);
-            _bitmap.DrawCircle(center,3f*s);
-        }
-    }
-
-    private void Attitude()
-    {
-        var c=new Vector2(212f,139f)*ScaleToScreen;
-        var r=21f*ScaleToScreen;
-        var basis=_car.WorldRotation;
-        var bank=MathF.Atan2(basis.Left.z,basis.Up.z);
-        var right=new Vector2(MathF.Cos(bank),MathF.Sin(bank));
-        var down=new Vector2(-right.y,right.x);
-        var dy=Math.Clamp(basis.Forward.z*1.25f,-.97f,.97f);
-        var w=MathF.Sqrt(1f-dy*dy)*r;
-        var horizon=c+down*(dy*r);
-        Fill(new Color(.04f,.07f,.08f,.96f));
-        _bitmap.SetPen(_tint.WithAlpha(.52f),ScaleToScreen);
-        _bitmap.DrawCircle(c,r);
-        Stroke(_tint,1.35f*ScaleToScreen);
-        _bitmap.DrawLine(horizon-right*w,horizon+right*w);
-        Stroke(_tint.WithAlpha(.47f),ScaleToScreen);
-        for(int i=1;i<=3;i++)
-        {
-            var d=dy+i*.22f;
-            if(d>=.98f)continue;
-            var p=c+down*(d*r);
-            var extent=right*(MathF.Min(.52f-i*.09f,MathF.Sqrt(1f-d*d))*r);
-            _bitmap.DrawLine(p-extent,p+extent);
-        }
-        Stroke(Warning,2.1f*ScaleToScreen);
-        _bitmap.DrawLine(c+new Vector2(-14f,0f)*ScaleToScreen,c+new Vector2(-4f,0f)*ScaleToScreen);
-        _bitmap.DrawLine(c+new Vector2(4f,0f)*ScaleToScreen,c+new Vector2(14f,0f)*ScaleToScreen);
         Fill(Warning);
-        _bitmap.DrawCircle(c,2f*ScaleToScreen);
+        _bitmap.DrawCircle(center,3f*s);
     }
 
-    private void Turret(float azimuth)
-    {
-        var s=ScaleToScreen;
-        var center=new Vector2(56f,76f)*s;
-        var angle=azimuth*.017453293f;
-        var dir=new Vector2(-MathF.Sin(angle),-MathF.Cos(angle));
-        var dim=_tint.WithAlpha(.52f);
-        Stroke(_tint.WithAlpha(.35f),s);
-        _bitmap.DrawCircle(center,49f*s);
-        for(int i=0;i<12;i++)
-        {
-            var a=i*.5235988f;
-            var tick=new Vector2(MathF.Sin(a),MathF.Cos(a))*s;
-            _bitmap.DrawLine(center+tick*(i%3==0?43f:46f),center+tick*49f);
-        }
-        Fill(_tint.WithAlpha(.35f));
-        RectFill(ToScreen(40f,46f,32f,60f),4f*s);
-        for(int side=0;side<2;side++)
-        {
-            float x=side==0?32f:73f;
-            Fill(dim);
-            RectFill(ToScreen(x,44f,7f,64f),2f*s);
-            Stroke(PanelColor,s);
-            for(int i=0;i<8;i++)_bitmap.DrawLine(new Vector2(x,48f+i*8f)*s,new Vector2(x+7f,48f+i*8f)*s);
-        }
-        Fill(_tint);
-        Triangle(new Vector2(50f,42f)*s,new Vector2(62f,42f)*s,new Vector2(56f,35f)*s);
-        Fill(PanelColor);
-        _bitmap.SetPen(_tint,1.8f*s);
-        _bitmap.DrawCircle(center,13f*s);
-        Stroke(Warning,4f*s);
-        _bitmap.DrawLine(center,center+dir*44f*s);
-        Fill(Warning);
-        _bitmap.DrawCircle(center+dir*44f*s,3.8f*s);
-    }
-    private void TankData()
-    {
-        bool sample=_previewGroup>=0;
-        Turret(sample?32f:_car.Gun.y);
-        Text(sample?"AZ -32°":$"AZ {-_car.Gun.y:+0;-0;0}°",ToScreen(3f,133f,106f,24f),18f,_tint,TextFlag.Center);
-        TankStatus(sample);
-    }
-
-    private void TankStatus(bool sample)
-    {
-        var s=ScaleToScreen;
-        var dim=_tint.WithAlpha(.52f);
-        Fill(PanelColor);
-        RectFill(ToScreen(0f,188f,Width,24f),2f*s);
-        RectFill(ToScreen(0f,218f,Width,24f),2f*s);
-        var ready=sample || _car.Reload<=0f;
-        bool safe=!sample && _car.SafeGun;
-        var color=ready && !safe?_tint:Warning;
-        var label=safe?NLWText.Get("nlw.ui.ab27cc452b45"):ready?"AP   READY":$"AP   {_car.Reload:0.0} s";
-        Text(label,ToScreen(4f,190f,131f,20f),15f,color,TextFlag.Center);
-        Fill(dim);
-        RectFill(ToScreen(140f,197f,150f,6f),s);
-        Fill(color);
-        RectFill(ToScreen(140f,197f,150f*(sample?1f:_car.ShellProgress),6f),s);
-        Text(sample?"HP  94%":$"HP  {_car.Integrity:P0}",ToScreen(3f,220f,89f,20f),15f,_tint,TextFlag.Center);
-        Text(sample?"36 L":$"{_car.FuelLiters:0} L",ToScreen(96f,220f,84f,20f),15f,_tint,TextFlag.Center);
-        Text(!sample && _car.HoldAssist?NLWText.Get("nlw.ui.5ef29cf92a98"):NLWKeys.Views()+NLWText.Get("nlw.ui.430cb00756cc"),ToScreen(181f,220f,112f,20f),15f,_tint,TextFlag.Center);
-    }
-
-    private void FlightData()
-    {
-        var s=ScaleToScreen;
-        var altitude=_car.WorldPosition.z*.0254f;
-        var climb=_car.Body.Velocity.z*.0254f;
-        var load=_car.FlightLoad;
-        var aoa=_car.AttackAngle;
-        var heli=_car.Kind!=NLWVehicleKind.Plane;
-        var power=heli?_car.Power:Math.Clamp((_car.Power-.09f)/.91f,0f,1f);
-        var alert=_car.DisabledInFlight || _car.Stall || MathF.Abs(load)>6f;
-        var emphasis=alert?Warning:_tint;
-        var low=_tint.WithAlpha(.66f);
-        var baseTick=(int)MathF.Floor(altitude/5f);
-        for(int i=-3;i<=3;i++)
-        {
-            var h=baseTick+i;
-            var y=128f+(altitude-h*5f)*2f;
-            if(y<97f || y>161f)continue;
-            var length=h%4==0?11f:6f;
-            Stroke(low,s);
-            _bitmap.DrawLine(new Vector2(106f-length,y)*s,new Vector2(106f,y)*s);
-        }
-        Fill(Warning);
-        Triangle(new Vector2(92f,125f)*s,new Vector2(92f,131f)*s,new Vector2(100f,128f)*s);
-        Text("ALT   M",ToScreen(7f,94f,80f,16f),13f,low,TextFlag.Center);
-        Text($"{altitude:0}",ToScreen(6f,108f,83f,32f),29f,_tint,TextFlag.Center);
-        Text($"{climb:+0.0;-0.0;0.0} M/S",ToScreen(4f,141f,89f,20f),15f,_tint,TextFlag.Center);
-        Fill(PanelColor);
-        RectFill(ToScreen(0f,188f,Width,24f),2f*s);
-        RectFill(ToScreen(0f,218f,Width,24f),2f*s);
-        Fill(_tint.WithAlpha(.25f));
-        RectFill(ToScreen(87f,197f,59f,6f),s);
-        Fill(_tint);
-        if(power>0f)RectFill(ToScreen(87f,197f,59f*power,6f),s);
-        Text((_car.Kind==NLWVehicleKind.Heli?"RPM ":"THR ")+$"{power*100f:0}%",ToScreen(5f,190f,78f,20f),15f,_tint,TextFlag.Center);
-        Text(heli?$"{_car.Integrity:0%}":$"{load:+0.0;-0.0;0.0} G",ToScreen(151f,190f,64f,20f),15f,emphasis,TextFlag.Center);
-        Text(heli?$"BNK {_car.WorldRotation.Angles().roll:0}°":$"AOA {aoa:0}°",ToScreen(218f,190f,80f,20f),15f,emphasis,TextFlag.Center);
-        FlightStatus(220f,emphasis);
-    }
-
-    private void FlightStatus(float y,Color emphasis)
-    {
-        var climb=_car.Body.Velocity.z*.0254f;
-        var hdg=(int)MathF.Round(360f-_car.WorldRotation.Angles().yaw)%360;
-        var status=_car.DisabledInFlight?(climb<-1f?NLWText.Get("nlw.ui.4f0900ba1123"):NLWText.Get("nlw.ui.2954441dc141")):_car.Stall?NLWText.Get("nlw.ui.6cb9e4a388e1"):_car.Braking?NLWText.Get("nlw.ui.5ef29cf92a98"):$"HDG {hdg:000}°";
-        if(_car.Retractable && !_car.DisabledInFlight && !_car.Stall)
-            status=NLWKeys.Display(NLWKeys.Gear)+"  "+NLWText.Get("nlw.ui.254c5b113c50")+(_car.GearTravel==0f?" ↓":_car.GearTravel==1f?" ↑":" …");
-        var gun=_car.Reload>.15f?$"{_car.Reload:0.0}":NLWText.Get("nlw.ui.a04b3cc19f24");
-        var rocket=_car.SecondaryReload>.14f?$"{_car.SecondaryReload:0.0}":NLWText.Get("nlw.ui.e2a42224ab0d");
-        var weapons=_car.SafeGun?NLWText.Get("nlw.ui.ab27cc452b45"):_car.Hoverbike?NLWText.Get("nlw.ui.5a98c06441e3")+rocket:_car.Armament==0?NLWKeys.Views()+NLWText.Get("nlw.ui.430cb00756cc"):NLWText.Get("nlw.ui.7430e08a0c4f")+gun+(_car.Armament==2?NLWText.Get("nlw.ui.48f631d2751a")+rocket:"");
-        Text(status,ToScreen(5f,y,101f,20f),15f,emphasis,TextFlag.Center);
-        Text(weapons,ToScreen(112f,y,187f,20f),14f,_tint,TextFlag.Center);
-    }
 
     private Color Housing => new Color(.032f,.058f,.091f,.9f);
     private Color SoftInk => new Color(.42f+_tint.r*.58f,.42f+_tint.g*.58f,.42f+_tint.b*.58f);
@@ -28175,36 +28874,49 @@ private void DrawGauge( Vector2 center, float level, bool engine )
 
     public void Preview(Panel owner,int group)
     {
-        if(_previewGroup!=group)Release();
-        _previewGroup=group;
+        int sampleGroup=group==3?0:group;
+        if(_previewGroup!=sampleGroup)Release();
+        _previewGroup=sampleGroup;
         SelectFace(owner,group);
         _miles=NLWPreferences.Miles();
         var tint=NLWHudProfiles.Tint(group);
         if(_mode==NLWHudProfiles.Tactical)
         {
             if(_sampleHud==null)_sampleHud=new NLWTacticalHud();
-            _sampleHud.Preview(owner,group==2,tint,NLWHudProfiles.Scale(group));
+            _sampleHud.Preview(owner,tint,NLWHudProfiles.Scale(group));
             return;
         }
-        int kmh=group==1?248:group==2?63:group==3?36:128;
+        if(group==1)
+        {
+            _owner=owner;
+            _used=0;
+            Text(NLWText.Get("nlw.ui.1acadc43e3c5")+"  94%",ToScreen(0,8,105,24),17f,tint,TextFlag.LeftCenter);
+            Text(NLWText.Get("nlw.ui.c273b0a1faef")+(_miles?"  671 MPH":"  1080 KM/H"),ToScreen(0,32,144,24),17f,tint,TextFlag.LeftCenter);
+            Text(NLWText.Get("nlw.ui.1d507a708849")+"  1240 M",ToScreen(0,56,136,24),17f,tint,TextFlag.LeftCenter);
+            Text("075°",ToScreen(124,8,56,24),17f,tint,TextFlag.Center);
+            Text("+3.1 G",ToScreen(226,8,78,24),17f,tint,TextFlag.Center);
+            Text("＋",ToScreen(126,90,52,36),30f,Color.White,TextFlag.Center,true);
+            Text("○",ToScreen(171,59,48,36),28f,Color.White,TextFlag.Center,true);
+            Text("NORTHLINE  /  P-996 LAZER",ToScreen(0,151,240,23),16f,Color.White,TextFlag.LeftCenter);
+            Text("HP 100%   58 L",ToScreen(0,174,170,22),16f,tint,TextFlag.LeftCenter);
+            return;
+        }
+        int kmh=group==2?63:group==3?36:128;
         _speed=(int)MathF.Round(kmh*(_miles?.62137f:1f));
         UpdateCluster(owner,tint,new Vector4(1.68f,3.7f,.55f,.46f),_mode==NLWHudProfiles.Mesa?(_previewGroup==0?212:242):202,"sample");
     }
     private int DialLimit()
     {
         bool sample=_previewGroup>=0;
-        if(sample?_previewGroup==3:_car.Kind==NLWVehicleKind.Tank)return _miles?40:60;
         if(sample?_previewGroup==2:_car.Kind==NLWVehicleKind.Water)return _miles?100:160;
-        if(sample?_previewGroup==1:_car.FlightView && _car.Speed>2700f)return _miles?320:480;
         return _miles?160:240;
     }
-    private string SampleGear() => _previewGroup==1?"JET":_previewGroup==2?"SEA":_previewGroup==3?"AP":"4";
+    private string SampleGear() => _previewGroup==2?"SEA":"4";
     private void PaintSample()
     {
         Speedometer();
         Fill(PanelColor);
         RectFill(ToScreen(0f,16f,112f,152f),2f*ScaleToScreen);
-        if(_previewGroup==3){TankData();return;}
         DrawGauge(new Vector2(31f,46f)*ScaleToScreen,.94f,true);
         DrawGauge(new Vector2(81f,46f)*ScaleToScreen,.60f,false);
         if(_previewGroup==0)
@@ -28216,7 +28928,7 @@ private void DrawGauge( Vector2 center, float level, bool engine )
             RoadHints(188f);
             return;
         }
-        DialText(_previewGroup==1?"ALT 428 M":"34.0 KT",56f,111f,102f,19f,_tint);
+        DialText("34.0 KT",56f,111f,102f,19f,_tint);
         DialText("HDG 108°",56f,140f,102f,16f,_tint);
         if(_previewGroup==2)
         {
@@ -28225,11 +28937,7 @@ private void DrawGauge( Vector2 center, float level, bool engine )
             HudChip(211f,201f,124f,"36 L",_tint);
             HudKey(211f,229f,126f,NLWKeys.View,NLWText.Get("nlw.ui.9022ba373972"));
         }
-        else
-        {
-            HudChip(152f,199f,300f,"THR 72%      +1.2 G      AOA 6°",_tint);
-            HudChip(152f,229f,300f,NLWText.Get("nlw.ui.254c5b113c50")+" ↑       "+NLWText.Get("nlw.ui.7430e08a0c4f")+NLWText.Get("nlw.ui.a04b3cc19f24")+"    "+NLWText.Get("nlw.ui.5a98c06441e3")+NLWText.Get("nlw.ui.e2a42224ab0d"),_tint);
-        }
+
     }
 
     private void MarineData()
@@ -28248,32 +28956,16 @@ private void DrawGauge( Vector2 center, float level, bool engine )
     private void PaintNorthline()
     {
         bool sample=_previewGroup>=0;
-        bool tank=sample?_previewGroup==3:_car.Kind==NLWVehicleKind.Tank;
         bool road=sample?_previewGroup==0:_car.IsRoadVehicle;
         bool water=sample?_previewGroup==2:_car.Kind==NLWVehicleKind.Water;
-        bool plane=sample?_previewGroup==1:_car.Kind==NLWVehicleKind.Plane;
         float power=sample?.72f:road?_rpm/MathF.Max(_car.RedlineRpm,1f):
-            plane?Math.Clamp((_car.Power-.09f)/.91f,0f,1f):_car.Power;
+            _car.Power;
         var reading=road?(sample?"5050 RPM":$"{_rpm:0} RPM"):$"PWR {power:0%}";
-        string gear=sample?SampleGear():tank?"AP":water?"SEA":plane?"JET":!road?"AIR":
+        string gear=sample?SampleGear():water?"SEA":
             _car.Gear<0?"R":_car.Gear==0?"N":_car.Gear.ToString();
         Block(1f,14f,200f,144f,14f,Housing);
         Block(15f,14f,94f,2f,1f,_tint);
         NorthlineDial(power,reading,gear,road);
-        if(tank)
-        {
-            Turret(sample?32f:_car.Gun.y);
-            if(!sample && _car.HoldAssist)DialText(NLWText.Get("nlw.ui.5ef29cf92a98"),116f,33f,53f,14f,Warning);
-            else
-            {
-                DialText(NLWKeys.Views(),116f,30f,48f,14f,SoftInk);
-                DialText(NLWText.Get("nlw.ui.9022ba373972"),117f,45f,37f,14f,Color.White);
-            }
-            DialText(sample?"AZ -32°":$"AZ {-_car.Gun.y:+0;-0;0}°",42f,141f,71f,16f,SoftInk);
-            DialText(sample?"EL +6°":$"EL {-_car.Gun.x:+0;-0;0}°",106f,141f,57f,16f,Color.White);
-            AmmoStrip(sample);
-            return;
-        }
         StatusMeter(35f,false,sample?.94f:road?_car.EngineHealth*.01f:_car.Integrity);
         StatusMeter(73f,true,sample?.60f:_car.FuelFraction);
         if(road)
@@ -28300,34 +28992,6 @@ private void DrawGauge( Vector2 center, float level, bool engine )
             HudKey(253f,188f,101f,NLWKeys.View,NLWText.Get("nlw.ui.9022ba373972"));
             return;
         }
-        float load=sample?1.2f:_car.FlightLoad;
-        float climb=sample?6.8f:_car.Body.Velocity.z*.0254f;
-        DialText(sample?"428 M":$"{_car.WorldPosition.z*.0254f:0} M",37f,111f,57f,17f,Color.White);
-        DialText($"{climb:+0.0;-0.0;0.0} M/S",97f,111f,63f,15f,SoftInk);
-        DialText($"HDG {hdg:000}°",39f,138f,65f,15f,Color.White);
-        DialText(plane?$"{load:+0.0;-0.0;0.0} G":$"BNK {a.roll:0}°",102f,138f,58f,15f,MathF.Abs(load)>6f?Warning:SoftInk);
-        Block(2f,176f,103f,24f,6f,Housing);
-        Block(109f,176f,193f,24f,6f,Housing);
-        if(sample)
-        {
-            DialText(NLWText.Get("nlw.ui.254c5b113c50")+" ↑",54f,188f,96f,15f,SoftInk);
-            DialText(NLWText.Get("nlw.ui.7430e08a0c4f")+NLWText.Get("nlw.ui.a04b3cc19f24")+"    "+NLWText.Get("nlw.ui.5a98c06441e3")+NLWText.Get("nlw.ui.e2a42224ab0d"),205f,188f,178f,15f,SoftInk);
-        }
-        else FlightStatus(178f,_car.DisabledInFlight || _car.Stall?Warning:SoftInk);
-    }
-    private void AmmoStrip(bool sample)
-    {
-        bool safe=!sample && _car.SafeGun;
-        bool ready=sample || _car.Reload<=0f;
-        string status=safe?NLWText.Get("nlw.ui.ab27cc452b45"):ready?"AP READY":$"AP {_car.Reload:0.0} s";
-        float progress=sample?1f:_car.ShellProgress;
-        var ink=ready && !safe?SoftInk:Warning;
-        Block(2f,176f,121f,24f,6f,Housing);
-        DialText(status,62f,185f,114f,15f,ink);
-        Block(10f,195f,105f,2f,1f,Color.White.WithAlpha(.24f));
-        if(progress>0f)Block(10f,195f,105f*progress,2f,1f,ink);
-        HudChip(165f,188f,76f,sample?"HP 94%":$"HP {_car.Integrity:0%}",!sample && _car.Integrity<=.18f?Warning:SoftInk);
-        HudChip(255f,188f,95f,sample?"36 L":$"{_car.FuelLiters:0} L",!sample && _car.FuelFraction<=.18f?Warning:SoftInk);
     }
 
 }
@@ -28961,7 +29625,7 @@ public static class NLWHudProfiles
     private static bool Accepts(int group,int mode)
     {
         return group>=0 && group<Groups &&
-            (mode==Northline || mode==Mesa || (mode==Tactical && (group==1 || group==2)));
+            (mode==Northline || (mode==Mesa && group!=1) || (mode==Tactical && group==2));
     }
     private static void Restore(int group,int mode,int size,int rgb)
     {
@@ -29013,12 +29677,12 @@ public static class NLWHudProfiles
         }
         catch(Exception){Log.Warning("Northline • Could not save HUD preferences.");}
     }
-    public static int Mode(int group){Load();return Modes[group];}
+    public static int Mode(int group){Load();return Accepts(group,Modes[group])?Modes[group]:Northline;}
     public static float Scale(int group){Load();return Sizes[group]/100f;}
     private static int DefaultColor(int group)
     {
-        if(Modes[group]==Mesa)return 0xf7c44d;
-        if(Modes[group]==Tactical || group==3)return 0x60ff90;
+        if(Mode(group)==Mesa)return 0xf7c44d;
+        if(Mode(group)==Tactical || group==3)return 0x60ff90;
         return 0x53e6cf;
     }
     public static Color Tint(int group)
@@ -29072,7 +29736,7 @@ public sealed class NLWTacticalHud
     private Label _heading, _speed, _right, _leftAux, _rightAux, _status, _notice;
     private Color _ink;
     private Color Alert => new Color(1f,.57f,.23f);
-    private bool _water, _miles;
+    private bool _miles;
     private float _width, _height, _scale;
     private float _lastHeading, _lastPitch;
     private float[] _lastTape = new float[2];
@@ -29126,7 +29790,7 @@ public sealed class NLWTacticalHud
         if(label.Text!=value)label.Text=value;
     }
 
-    private void Layout(Panel parent,Color tint,float scale,bool water,bool preview)
+    private void Layout(Panel parent,Color tint,float scale,bool preview)
     {
         var w=preview?454f:parent.Box.Rect.Width*parent.ScaleFromScreen;
         var h=preview?344f:parent.Box.Rect.Height*parent.ScaleFromScreen;
@@ -29135,19 +29799,23 @@ public sealed class NLWTacticalHud
         scale=MathF.Min(preview?scale*.34f:scale,MathF.Min(w/1100f,h/690f));
         scale=MathF.Max(.01f,scale);
         if(_root.IsValid() && _root.Parent==parent && _width==w && _height==h &&
-           _scale==scale && _ink==tint && _water==water && _miles==miles)return;
+           _scale==scale && _ink==tint && _miles==miles)return;
         Release();
         _width=w;
         _height=h;
         _scale=scale;
         _ink=tint;
-        _water=water;
         _miles=miles;
         _lastHeading=_lastPitch=_lastTape[0]=_lastTape[1]=float.NaN;
         float cx=w*.5f/scale,cy=h*.5f/scale;
         _root=Part(parent,w*.5f-cx,h*.5f-cy,cx*2f,cy*2f);
         _root.AddClass("nlw-tactical");
-        _root.Style.Set("transform","scale("+scale.ToString("0.####").Replace(",",".")+")");
+        if(!preview)
+        {
+            _root.Style.Left=Length.Percent(50f);
+            _root.Style.Top=Length.Percent(50f);
+        }
+        _root.Style.Set("transform",(preview?"":"translate(-50%, -50%) ")+"scale("+scale.ToString("0.####").Replace(",",".")+")");
 
         var top=cy*.15f;
         _heading=Window(cx,top,98f,27f);
@@ -29167,7 +29835,7 @@ public sealed class NLWTacticalHud
             int sign=side==0?-1:1;
             float x=cx+sign*span;
             Caption(_root,x,cy-174f,178f,20f,side==0?
-                (water?"SOG  ":"SPD  ")+(miles?"MPH":"KM/H"):water?"ROT  °/S":"ALT  M");
+                "SOG  "+(miles?"MPH":"KM/H"):"ROT  °/S");
             Line(_root,x-sign*60f,cy-149f,2f,298f).Style.Opacity=.52f;
             Line(_root,x-sign*71f-12f,cy-1f,26f,2f);
             for(int i=0;i<17;i++)
@@ -29283,27 +29951,25 @@ public sealed class NLWTacticalHud
     {
         Compass(heading);
         Attitude(pitch,bank);
-        Tape(0,speed,_water?2:5);
-        Tape(1,right,_water?5:10);
+        Tape(0,speed,2);
+        Tape(1,right,5);
         SetText(_speed,$"{speed:0}");
-        SetText(_right,_water?$"{right:+0;-0;0}":$"{right:0}");
+        SetText(_right,$"{right:+0;-0;0}");
     }
-    public void Preview(Panel parent,bool water,Color tint,float scale)
+    public void Preview(Panel parent,Color tint,float scale)
     {
-        Layout(parent,tint,scale,water,true);
-        Navigation(108f,3f,water?-6f:12f,(water?63f:248f)*(_miles?.62137f:1f),water?-24f:428f);
-        SetText(_leftAux,water?"34.0 KT":"AOA  4°   +1.2 G");
-        SetText(_rightAux,water?"COG  112°":"V/S  +6.8 M/S");
-        SetText(_status,water?"HEEL  -6°    TRIM  +3°":"BNK  +12°    PITCH  +3°");
-        Gauge(0,water?"PWR  82%":"THR  82%",.82f,false);
+        Layout(parent,tint,scale,true);
+        Navigation(108f,3f,-6f,63f*(_miles?.62137f:1f),-24f);
+        SetText(_leftAux,"34.0 KT");
+        SetText(_rightAux,"COG  112°");
+        SetText(_status,"HEEL  -6°    TRIM  +3°");
+        Gauge(0,"PWR  82%",.82f,false);
         Gauge(1,"FUEL  36 L",.6f,false);
         Gauge(2,"HP  94%",.94f,false);
     }
     public void Show(Panel parent,NLWDrive car,Color tint,float scale)
     {
-        bool water=car.Kind==NLWVehicleKind.Water;
-        bool plane=car.Kind==NLWVehicleKind.Plane;
-        Layout(parent,tint,scale,water,false);
+        Layout(parent,tint,scale,false);
         var body=car.Body;
         var basis=car.WorldRotation;
         var v=body.Velocity;
@@ -29311,30 +29977,17 @@ public sealed class NLWTacticalHud
         float heading=(360f-basis.Angles().yaw)%360f;
         float pitch=MathF.Asin(Math.Clamp(basis.Forward.z,-1f,1f))*57.29578f;
         float bank=MathF.Atan2(basis.Left.z,basis.Up.z)*57.29578f;
-        float speed=(water?planar:v.Length)*(_miles?1f/17.6f:.09144f);
-        Navigation(heading,pitch,bank,speed,water?-body.AngularVelocity.z*57.29578f:car.WorldPosition.z*.0254f);
-
-        string status;
-        if(water)
-        {
-            int course=(int)MathF.Round(360f-MathF.Atan2(v.y,v.x)*57.29578f)%360;
-            SetText(_leftAux,$"{planar*.0254f*3.6f/1.852f:0.0} KT");
-            SetText(_rightAux,planar<10f?"COG  ---":$"COG  {course:000}°");
-            status=$"HEEL  {bank:+0;-0;0}°    TRIM  {pitch:+0;-0;0}°";
-        }
-        else
-        {
-            SetText(_leftAux,plane?$"AOA  {car.AttackAngle:0}°   {car.FlightLoad:+0.0;-0.0;0.0} G":$"PITCH  {pitch:+0;-0;0}°");
-            _leftAux.Style.FontColor=plane && MathF.Abs(car.FlightLoad)>6f?Alert:_ink;
-            SetText(_rightAux,$"V/S  {v.z*.0254f:+0.0;-0.0;0.0} M/S");
-            status=$"BNK  {bank:+0;-0;0}°";
-            if(car.Retractable)status+="    "+NLWKeys.Display(NLWKeys.Gear)+" "+NLWText.Get("nlw.ui.254c5b113c50")+(car.GearTravel==0f?" ↓":car.GearTravel==1f?" ↑":" …");
-        }
+        float speed=planar*(_miles?1f/17.6f:.09144f);
+        Navigation(heading,pitch,bank,speed,-body.AngularVelocity.z*57.29578f);
+        int course=(int)MathF.Round(360f-MathF.Atan2(v.y,v.x)*57.29578f)%360;
+        SetText(_leftAux,$"{planar*.0254f*3.6f/1.852f:0.0} KT");
+        SetText(_rightAux,planar<10f?"COG  ---":$"COG  {course:000}°");
+        string status=$"HEEL  {bank:+0;-0;0}°    TRIM  {pitch:+0;-0;0}°";
         if(car.Armament!=0)
         {
             var gun=car.Reload>.15f?$"{car.Reload:0.0}":NLWText.Get("nlw.ui.a04b3cc19f24");
             var rocket=car.SecondaryReload>.14f?$"{car.SecondaryReload:0.0}":NLWText.Get("nlw.ui.e2a42224ab0d");
-            status+="    "+(car.SafeGun?NLWText.Get("nlw.ui.ab27cc452b45"):car.Hoverbike?NLWText.Get("nlw.ui.5a98c06441e3")+rocket:
+            status+="    "+(car.GunBroken?NLWText.Get("nlw.ui.72d88eed8811"):car.SafeGun?NLWText.Get("nlw.ui.ab27cc452b45"):
                 NLWText.Get("nlw.ui.7430e08a0c4f")+gun+(car.Armament==2?NLWText.Get("nlw.ui.48f631d2751a")+rocket:""));
         }
         if(_status.Text!=status)
@@ -29342,11 +29995,292 @@ public sealed class NLWTacticalHud
             _status.Text=status;
             _status.Style.FontSize=Length.Pixels(MathF.Min(19f,960f/status.Length));
         }
-        SetText(_notice,car.DisabledInFlight?NLWText.Get("nlw.ui.2954441dc141"):car.Stall?NLWText.Get("nlw.ui.6cb9e4a388e1"):car.Braking?NLWText.Get("nlw.ui.5ef29cf92a98"):"");
-        float power=plane?Math.Clamp((car.Power-.09f)/.91f,0f,1f):car.Power;
-        Gauge(0,(car.Kind==NLWVehicleKind.Heli?"RPM  ":plane?"THR  ":"PWR  ")+$"{power:0%}",power,false);
+        SetText(_notice,car.Braking?NLWText.Get("nlw.ui.5ef29cf92a98"):"");
+        Gauge(0,$"PWR  {car.Power:0%}",car.Power,false);
         Gauge(1,$"FUEL  {car.FuelLiters:0} L",car.FuelFraction,car.FuelFraction<=.18f);
         Gauge(2,$"HP  {car.Integrity:0%}",car.Integrity,car.Integrity<=.2f);
+    }
+}
+
+public sealed class NLWPilotHud
+{
+    private Panel _parent,_shade,_map,_heading,_banner,_caption;
+    private Panel[] _groups=new Panel[5];
+    private Label[] _left=new Label[4],_right=new Label[4];
+    private Label _course,_before,_after,_warning,_condition,_resources,_weapons,_title;
+    private Texture _silhouette;
+    private float _nextGround,_scale,_damageUntil;
+    private string _ground="—",_lastDamage="";
+    private int _drawing=-1;
+
+    public static bool Overload(float load)=>load>5.5f || load< -2.5f;
+    private static Panel Part(Panel parent,string css)
+    {
+        var box=parent.AddChild<Panel>();
+        box.AddClass(css);
+        return box;
+    }
+    private static Label Text(Panel parent,string css,float top)
+    {
+        var label=parent.AddChild<Label>();
+        label.AddClass(css);
+        label.Style.Top=Length.Pixels(top);
+        return label;
+    }
+    private static void Put(Label target,string value)
+    {
+        if(target.Text!=value)target.Text=value;
+    }
+    public void Create(Panel parent,NLWDrive car)
+    {
+        _parent=parent;
+        if(car.Kind!=NLWVehicleKind.Tank)
+        {
+            _shade=Part(parent,"nlw-load");
+            _shade.Style.Opacity=0f;
+        }
+        var root=Part(parent,"nlw-crew");
+        _groups[0]=Part(root,"crew-left");
+        _groups[1]=Part(root,"crew-right");
+        for(int i=0;i<4;i++)
+        {
+            _left[i]=Text(_groups[0],"crew-line",i*29f);
+            _right[i]=Text(_groups[1],"crew-line",i*29f);
+        }
+        _weapons=Text(_groups[1],"crew-line",116f);
+        _heading=_groups[2]=Part(Part(root,"crew-heading"),"crew-scale");
+        _course=Text(_heading,"crew-bearing",0f);
+        _before=Text(_heading,"crew-before",4f);
+        _after=Text(_heading,"crew-after",4f);
+        for(int i=0;i<=30;i++)
+        {
+            var tick=Part(_heading,"crew-tick");
+            tick.Style.Left=Length.Pixels(i*7f);
+            tick.Style.Height=Length.Pixels(i==15?13f:i%5==0?8f:4f);
+        }
+        _banner=_groups[3]=Part(Part(root,"crew-warning"),"crew-scale");
+        _warning=Text(_banner,"crew-alert",1f);
+        _banner.Style.Opacity=0f;
+        _caption=_groups[4]=Part(root,"crew-damage");
+        if(car.UsesModules)_map=Part(_caption,"nlw-airframe");
+        else _caption.AddClass("text-only");
+        string title=car.DriverSeat.TooltipTitle;
+        if(string.IsNullOrEmpty(title))title=car.GameObject.Name;
+        _title=Text(_caption,"crew-title",0f);
+        _title.Text="NORTHLINE  /  "+title.Replace("Northline ","").ToUpper();
+        _title.Style.FontSize=Length.Pixels(MathF.Min(18f,430f/Math.Max(1,_title.Text.Length)));
+        _resources=Text(_caption,"crew-resources",24f);
+        _condition=Text(_caption,"crew-detail",48f);
+    }
+    public void Release()
+    {
+        if(_map.IsValid())_map.Style.BackgroundImage=null;
+        if(_silhouette!=null)_silhouette.Dispose();
+        _silhouette=null;
+    }
+    public void Show(NLWDrive car,Color ink,float scale,float vitalsEdge)
+    {
+        var w=_parent.Box.Rect.Width*_parent.ScaleFromScreen;
+        var h=_parent.Box.Rect.Height*_parent.ScaleFromScreen;
+        if(w<=0f || h<=0f){w=1920f;h=1080f;}
+        scale=MathF.Min(scale,MathF.Min(w/1140f,h/690f));
+        if(_scale!=scale)
+        {
+            _scale=scale;
+            string value="scale("+scale.ToString("0.###").Replace(",",".")+")";
+            foreach(var group in _groups)group.Style.Set("transform",value);
+        }
+        float bottom=vitalsEdge>0f?MathF.Max(.04f,1f-vitalsEdge+16f/h):.16f;
+        _caption.Style.Bottom=Length.Percent(100f*bottom);
+        int yaw=(int)MathF.Round(360f-car.WorldRotation.Angles().yaw)%360;
+        Put(_course,$"{yaw:000}°");
+        Put(_before,$"{(yaw+345)%360:000}");
+        Put(_after,$"{(yaw+15)%360:000}");
+        bool tank=car.Kind==NLWVehicleKind.Tank;
+        if(!tank && Time.Now>=_nextGround)
+        {
+            _nextGround=Time.Now+.1f;
+            var pos=car.WorldPosition;
+            var hit=car.Scene.Trace.Ray(pos,pos+Vector3.Down*200000f)
+                .IgnoreGameObjectHierarchy(car.GameObject).WithoutTags("player","trigger","nlw_panel_debris").Run();
+            _ground=hit.Hit?$"{(pos.z-hit.EndPosition.z)*.0254f:0} M":"—";
+        }
+        Readouts(car,ink);
+        Put(_resources,$"HP  {car.Integrity*100f:0}%    {car.FuelLiters:0} L");
+        _resources.Style.FontColor=car.FuelFraction<=.18f || car.Integrity<=.2f?
+            new Color(1f,.61f,.31f):new Color(.72f,.96f,.96f);
+        if(car.UsesModules)Diagram(car);
+        bool damaged=!string.IsNullOrEmpty(_condition.Text);
+        float titleTop=damaged?0f:12f;
+        _title.Style.Top=Length.Pixels(titleTop);
+        _resources.Style.Top=Length.Pixels(titleTop+24f);
+        Warnings(car,tank);
+    }
+    private void Readouts(NLWDrive car,Color ink)
+    {
+        var v=car.Body.Velocity;
+        bool miles=NLWPreferences.Miles();
+        bool plane=car.Kind==NLWVehicleKind.Plane;
+        bool heli=car.Kind==NLWVehicleKind.Heli;
+        string speed=NLWPreferences.Speed(v.Length,miles)+(miles?" MPH":" KM/H");
+        var accent=new Color(.74f+.26f*ink.r,.74f+.26f*ink.g,.74f+.26f*ink.b);
+        _left[0].Style.FontColor=_right[0].Style.FontColor=accent;
+        if(car.Kind==NLWVehicleKind.Tank)
+        {
+            Put(_left[0],NLWText.Get("nlw.ui.b0baccea2c88")+"  "+speed);
+            Put(_left[1],NLWText.Get("nlw.ui.34c53ada68ac"));
+            Put(_right[0],car.GunBroken?NLWText.Get("nlw.ui.72d88eed8811"):car.SafeGun?NLWText.Get("nlw.ui.ab27cc452b45"):car.Reload>0f?$"AP  {car.Reload:0.0} s":NLWText.Get("nlw.ui.133be3928eea"));
+            int azimuth=(int)MathF.Round(360f-(car.WorldRotation*Rotation.FromYaw(car.Gun.y)).Angles().yaw)%360;
+            Put(_right[1],NLWText.Get("nlw.ui.c696e880ddd3")+$"  {azimuth:000}°");
+            Put(_right[2],$"EL  {-car.Gun.x:+0.0;-0.0;0.0}°");
+            Put(_right[3],car.HoldAssist?NLWText.Get("nlw.ui.5ef29cf92a98"):"");
+            return;
+        }
+        var power=plane?car.ThrottleDemand:heli?car.Collective:car.Power;
+        Put(_left[0],(heli?NLWText.Get("nlw.ui.c27544bfe2f1"):NLWText.Get("nlw.ui.1acadc43e3c5"))+$"  {power*100f:0}%"+(car.Afterburner?"   "+NLWText.Get("nlw.ui.d56ee914f43e"):""));
+        if(car.Afterburner)_left[0].Style.FontColor=new Color(1f,.77f,.39f);
+        string control=plane?(car.Airbrake>.02f?NLWText.Get("nlw.ui.74f0a94b4490")+$"  {car.Airbrake*100f:0}%":
+            car.Flaps>.02f?NLWText.Get("nlw.ui.8108399b6c69")+$"  {car.Flaps*100f:0}%":""):(car.Braking?NLWText.Get("nlw.ui.b3f75333dcf8"):car.HoldingAltitude?NLWText.Get("nlw.ui.5786fb3ccaa6"):"");
+        string clearance=NLWText.Get("nlw.ui.6f3c57391323")+"  "+_ground;
+        Put(_left[1],NLWText.Get("nlw.ui.c273b0a1faef")+"  "+speed);
+        Put(_left[2],heli?NLWText.Get("nlw.ui.82324c9628a1")+$"  {car.Power*100f:0}%":NLWText.Get("nlw.ui.1d507a708849")+$"  {car.WorldPosition.z*.0254f:0} M");
+        Put(_left[3],control);
+        Put(_right[0],plane || heli?$"{car.FlightLoad:+0.0;-0.0;0.0} G":$"BNK  {car.WorldRotation.Angles().roll:0}°");
+        Put(_right[1],$"{v.z*.0254f:+0.0;-0.0;0.0} M/S");
+        Put(_right[2],car.Retractable?NLWKeys.Display(NLWKeys.Gear)+"  "+NLWText.Get("nlw.ui.254c5b113c50")+
+            (car.GearTravel==0f?" ↓":car.GearTravel==1f?" ↑":" …"):clearance);
+        Put(_right[3],car.Retractable?clearance:"");
+        string weapon="";
+        if(car.Armament!=0)
+        {
+            string gun=car.Reload>.15f?$"{car.Reload:0.0} s":NLWText.Get("nlw.ui.a04b3cc19f24");
+            string rocket=car.SecondaryReload>.14f?$"{car.SecondaryReload:0.0} s":NLWText.Get("nlw.ui.e2a42224ab0d");
+            weapon=car.GunBroken?NLWText.Get("nlw.ui.72d88eed8811"):car.SafeGun?NLWText.Get("nlw.ui.ab27cc452b45"):car.Hoverbike?NLWText.Get("nlw.ui.5a98c06441e3")+rocket:
+                NLWText.Get("nlw.ui.7430e08a0c4f")+gun+(car.Armament==2?NLWText.Get("nlw.ui.48f631d2751a")+rocket:"");
+        }
+        Put(_weapons,weapon);
+        _weapons.Style.Top=Length.Pixels(car.Retractable?116f:87f);
+        _weapons.Style.FontSize=Length.Pixels(MathF.Min(18f,475f/Math.Max(1,weapon.Length)));
+    }
+    private void Warnings(NLWDrive car,bool tank)
+    {
+        var load=car.FlightLoad;
+        bool overload=!tank && Overload(load);
+        if(!tank)
+        {
+            _shade.SetClass("negative",car.NegativeStress);
+            _shade.Style.Opacity=Math.Clamp(car.PilotStress,0f,1f);
+        }
+        string text=overload?NLWText.Get("nlw.ui.9b3fcb87746c")+$"  {load:+0.0;-0.0;0.0} G":
+            car.ModuleFire?NLWText.Get("nlw.ui.28311fb8e69c"):Time.Now<_damageUntil?_lastDamage:
+            car.DisabledInFlight?NLWText.Get("nlw.ui.2954441dc141"):car.Stall?NLWText.Get("nlw.ui.6cb9e4a388e1"):"";
+        if(tank && text=="" && Time.Now<car.ArmorNoticeUntil)
+            text=car.ArmorOutcome==1?NLWText.Get("nlw.ui.962fb2a65c85"):car.ArmorOutcome==2?NLWText.Get("nlw.ui.971cdbaaaceb"):
+                car.ArmorOutcome==3?NLWText.Get("nlw.ui.d243c4e862fa"):car.ArmorOutcome==4?NLWText.Get("nlw.ui.aba065c8e880"):"";
+        _banner.Style.Opacity=text==""?0f:1f;
+        if(text=="")return;
+        Put(_warning,text);
+        _warning.Style.FontColor=load< -2.5f?new Color(1f,.88f,.76f):new Color(1f,.62f,.35f);
+        _warning.Style.Opacity=overload?.70f+.30f*MathF.Cos(Time.Now*6.283185f):1f;
+    }
+
+    private int _signature,_worst;
+    private float _health;
+    private Color Inspect(float value,int module)
+    {
+        int state=value<=.05f?3:value<.55f?2:value<.98f?1:0;
+        _signature=_signature*4+state;
+        if(state>0 && value<_health){_health=value;_worst=module;}
+        return state==3?new Color(1f,.19f,.09f):state==2?new Color(1f,.48f,.12f):
+            state==1?new Color(1f,.83f,.34f):new Color(.92f,.98f,1f);
+    }
+    private void Diagram(NLWDrive car)
+    {
+        bool tank=car.Kind==NLWVehicleKind.Tank,plane=car.Kind==NLWVehicleKind.Plane;
+        _signature=_worst=0;
+        _health=1f;
+        var left=Inspect(tank?car.TrackLeftHealth:plane?car.AirWingLeft:car.AirMainRotor,1);
+        var right=Inspect(tank?car.TrackRightHealth:plane?car.AirWingRight:car.AirTailRotor,2);
+        var engine=Inspect(car.AirEngine,3);
+        var fuel=Inspect(car.FuelHealth,4);
+        var gun=Inspect(car.GunHealth,5);
+        var turret=Inspect(tank?car.TurretHealth:car.AirPitch,6);
+        var drive=Inspect(tank?car.TransmissionHealth:car.AirYaw,7);
+        var controls=Inspect(tank?car.AmmoHealth:car.AirRoll,8);
+        var gear=Inspect(car.LandingGearHealth,9);
+        string fault=_worst==1?(tank?NLWText.Get("nlw.ui.f4321b6abb22"):plane?NLWText.Get("nlw.ui.70932d2ba3db"):NLWText.Get("nlw.ui.a0324d6034d6")):
+            _worst==2?(tank?NLWText.Get("nlw.ui.4a7a0fff4b45"):plane?NLWText.Get("nlw.ui.36d5326a5c94"):NLWText.Get("nlw.ui.0a651628ed2b")):
+            _worst==3?NLWText.Get("nlw.ui.dfe8fa5625b7"):_worst==4?NLWText.Get("nlw.ui.5d7298133f2e"):_worst==5?NLWText.Get("nlw.ui.1274db8cfe5c"):
+            _worst==6?(tank?NLWText.Get("nlw.ui.c696e880ddd3"):NLWText.Get("nlw.ui.440cacf5cb43")):_worst==7?(tank?NLWText.Get("nlw.ui.274218cc48b4"):NLWText.Get("nlw.ui.9b71a70caf07")):
+            _worst==8?(tank?NLWText.Get("nlw.ui.b4ec138ac207"):NLWText.Get("nlw.ui.d788d1f9466b")):_worst==9?NLWText.Get("nlw.ui.b57718e1f041"):"";
+        if(_lastDamage!=fault)
+        {
+            _lastDamage=fault;
+            _damageUntil=fault==""?0f:Time.Now+3.5f;
+        }
+        bool broken=_health<=.05f;
+        string status=fault==""?"":fault+$"  {_health*100f:0}%";
+        if(broken && (_worst==1 || _worst==2))
+        {
+            if(tank)status=NLWText.Get("nlw.ui.86731a9f0764")+"  ·  "+(car.GunBroken?NLWText.Get("nlw.ui.72d88eed8811"):NLWText.Get("nlw.ui.843f9766dbf3"));
+            else if(plane)status=(_worst==1?NLWText.Get("nlw.ui.ae32e3cf13aa"):NLWText.Get("nlw.ui.265d382b9496"))+"  ·  "+NLWText.Get("nlw.ui.c3083c2203a5");
+            else status=_worst==2 && !car.Tandem?NLWText.Get("nlw.ui.58b512002477"):NLWText.Get("nlw.ui.4ea793a686ef");
+        }
+        if(car.ModuleFire)status=NLWText.Get("nlw.ui.28311fb8e69c")+"  ·  "+status;
+        Put(_condition,status);
+        _condition.Style.FontSize=Length.Pixels(MathF.Min(18f,475f/Math.Max(1,status.Length)));
+        _condition.Style.FontColor=broken || car.ModuleFire?new Color(1f,.61f,.31f):
+            fault!=""?new Color(1f,.83f,.34f):new Color(.72f,.96f,.96f);
+        if(_drawing==_signature)return;
+        _drawing=_signature;
+        var b=new Bitmap(128,128);
+        b.SetAntialias(true);
+        b.Clear(Color.Transparent);
+        b.SetPen(Color.Transparent,0f);
+        if(tank)
+        {
+            b.SetFill(left);b.DrawRect(new Rect(17,19,14,104));
+            b.SetFill(right);b.DrawRect(new Rect(97,19,14,104));
+            b.SetFill(drive);b.DrawRect(new Rect(35,21,58,14));
+            b.SetFill(fuel);b.DrawRect(new Rect(35,38,58,58));
+            b.SetFill(engine);b.DrawRect(new Rect(35,99,58,23));
+            b.SetFill(turret);b.DrawCircle(new Vector2(64,58),23f);
+            b.SetFill(gun);b.DrawRect(new Rect(59,1,10,57));
+            b.SetFill(controls);b.DrawRect(new Rect(45,76,38,12));
+        }
+        else if(plane)
+        {
+            b.SetFill(left);b.DrawPolygon(new Vector2[]{new Vector2(3,77),new Vector2(56,37),new Vector2(56,74),new Vector2(3,87)});
+            b.SetFill(right);b.DrawPolygon(new Vector2[]{new Vector2(125,77),new Vector2(72,37),new Vector2(72,74),new Vector2(125,87)});
+            b.SetFill(controls);b.DrawRect(new Rect(15,77,18,6));b.DrawRect(new Rect(95,77,18,6));
+            b.SetFill(turret);b.DrawPolygon(new Vector2[]{new Vector2(36,123),new Vector2(36,114),new Vector2(64,97),
+                new Vector2(92,114),new Vector2(92,123),new Vector2(64,116)});
+            b.SetFill(fuel);b.DrawPolygon(new Vector2[]{new Vector2(64,2),new Vector2(72,29),new Vector2(74,76),
+                new Vector2(68,117),new Vector2(60,117),new Vector2(54,76),new Vector2(56,29)});
+            b.SetFill(gun);b.DrawRect(new Rect(60,18,8,19));
+            b.SetFill(gear);b.DrawRect(new Rect(55,46,18,12));
+            b.SetFill(engine);b.DrawRect(new Rect(56,74,16,24));
+            b.SetFill(drive);b.DrawRect(new Rect(60,98,8,22));
+        }
+        else
+        {
+            b.SetFill(fuel);b.DrawPolygon(new Vector2[]{new Vector2(64,19),new Vector2(81,55),new Vector2(69,83),
+                new Vector2(67,122),new Vector2(61,122),new Vector2(59,83),new Vector2(47,55)});
+            b.SetFill(gun);b.DrawCircle(new Vector2(64,22),13f);
+            b.SetFill(engine);b.DrawRect(new Rect(55,46,18,26));
+            b.SetPen(left,5f);
+            b.DrawLine(new Vector2(9,53),new Vector2(119,53));
+            b.DrawLine(new Vector2(25,14),new Vector2(103,92));
+            b.DrawLine(new Vector2(25,92),new Vector2(103,14));
+            b.SetPen(right,9f);b.DrawLine(new Vector2(40,115),new Vector2(88,115));
+        }
+        if(_silhouette==null)
+        {
+            _silhouette=b.ToTexture(false);
+            _map.Style.BackgroundImage=_silhouette;
+        }
+        else _silhouette.Update(b);
+        b.Dispose();
     }
 }
 

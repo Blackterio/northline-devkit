@@ -26,13 +26,24 @@ In road cars the driver reaches for the lever before the gear changes. Power bri
 | Motorcycle | **W/S** control throttle and braking, **A/D** steer and the arrow keys adjust lean. |
 | Hovercar and flight-equipped Sky Six | With the engine running, hold **H** for about half a second and release. **Space** climbs and **Ctrl** descends. Repeat the **H** hold near the ground to land. |
 | Rocket car | Hold **Alt** to boost. Watch the dashboard charge indicator. |
-| Helicopter | Let the rotors spin up. **W/S** change altitude, **A/D** roll, the mouse points the nose and **Space** helps you hover. |
-| Plane | **W/S** control throttle. Build speed and raise the flight ring with the mouse. **A/D** roll, the arrow keys control pitch and yaw, and **Space** brakes. |
+| Helicopter | Let the rotors spin up. **W/S** change altitude. Release both near level flight to hold altitude. Lower the nose to accelerate and hold **Space** to brake and hover. |
+| Plane | **W/S** adjust throttle. Steer on the runway with **A/D** or **←/→**. Build speed and guide the ring above the horizon to take off. Press **G** on models with retractable gear. Hold **Shift** at full throttle for afterburner on the P-996 LAZER. **Space** brakes and reduces throttle on the ground. |
+| Planes and helicopters | **A/D** roll, **↑/↓** lower and raise the nose and **←/→** control yaw. Hold **Alt** to look around without changing your mouse command or **Ctrl** to zoom. |
 | Airship and jetpack | **W/S** change altitude, **A/D** move sideways and **Space** brakes and holds position. |
 | Hoverbike | **W/S** control thrust, **A/D** steer, **Space** and **Ctrl** change altitude and **Shift** boosts. The host can restrict Aggressor spawning. |
 | Tank and fire engine | **WASD** drives. Aim the turret or water cannon with the mouse. Left-click to fire or spray water. Right-click operates the tank's upper machine gun. |
 | Watercraft | Spawn on water. **W/S** control thrust and **A/D** steer while moving. |
 | Trailer | Align the tow ball and drawbar or the fifth wheel and kingpin. Press **R** to couple. Hold **R** to uncouple. |
+
+### Flight and vehicle damage
+
+The ring shows your mouse command, the cross shows gun or nose direction and the winged marker shows the flight path or helicopter drift. On approach, watch the descent rate and ground clearance. To recover from a stall, lower the nose, increase throttle and regain speed before leveling out.
+
+The pilot warning appears above **+5.5 G** or below **−2.5 G**. Ease out of the maneuver if the view darkens or turns red. Sustained G can briefly leave the pilot unable to respond. Exceeding the airframe limit can damage the wings.
+
+The diagram highlights damaged components. A damaged wing reduces lift on one side. A failed tail rotor can spin the helicopter. On the Rhino, damage to a track limits movement, while a turret or cannon failure affects aiming or firing. **AP FAIL** means the cannon is disabled.
+
+For a plane, helicopter or tank, stop on dry ground, equip the **Wrench** from **Q → Northline → Service**, aim at the body and left-click. Keep the vehicle in view until the repair finishes. Replace lost fuel separately. Leave a burning vehicle. The wrench cannot restore burning vehicles or exploded wrecks.
 
 ## Settings and service
 
@@ -40,13 +51,16 @@ On the lift, open **Wheels and suspension**. Choose front, rear or both, then se
 
 In the driver's seat, the view widens at speed and follows the direction of travel during a slide. Look around with the mouse to take over. Under **Q → Northline → Settings → Camera → Cockpit view**, adjust **Cockpit inertia and impacts** for movement under acceleration and braking, or **Cockpit turn and drift look ahead** for automatic turning. Set both to zero for a fixed view relative to the vehicle.
 
-The chase camera pulls back from 120 to 200 km/h (75 to 124 mph). The field of view widens, the edges of the screen blur, colors become more vivid and the camera shakes slightly. The effect stays at full strength above 200 km/h. Nitro and hard acceleration can increase it further. Releasing the throttle or nitro keeps the effect at a steady speed. Slowing down reduces it until it disappears at 120 km/h.
+On the road, the chase camera pulls back from 120 to 200 km/h (75 to 124 mph). The field of view widens, the edges of the screen blur, colors become more vivid and the camera shakes slightly. The effect stays at full strength above 200 km/h. Nitro and hard acceleration can increase it further. Releasing the throttle or nitro keeps the effect at a steady speed. Slowing down reduces it until it disappears at 120 km/h.
 
-Open **Q → Northline → Settings → Camera → Speed effect** to adjust camera pullback and FOV, motion blur, contrast and saturation, and camera shake separately. Set any slider to 0% to turn that part off.
+Open **Q → Northline → Settings → Camera → Speed effect** to adjust camera movement, motion blur and color. Set any slider to 0% to turn that part off. Planes and helicopters use **Camera pullback and FOV** and **Camera shake**. Their response depends on the aircraft's speed range and afterburner.
 
-Open **Q → Northline → Settings → HUD** and pick **Cars**, **Aircraft**, **Watercraft** or **Military**. **Northline** is the default dashboard. Choose **Mesa** for the classic instruments. Aircraft and watercraft also have a full-screen **Tactical** display. Preview a swatch or adjust the RGB sliders and set the scale from 65% to 150%. Each group remembers your choices locally.
+Open **Q → Northline → Settings → HUD**. Pick a group, choose a color and set the scale from 65% to 150%. Each group remembers your choices locally.
 
-Armed aircraft use **Aircraft**. Tanks and road vehicles with weapons, tracks, armor plates or armored glass use **Military**. Tanks show the turret angle and reload progress alongside the sight.
+- **Cars** offers **Northline** and **Mesa** dashboards.
+- **Aircraft** uses one compact crew HUD for the entire group, including armed models.
+- **Military** keeps **Northline** and **Mesa** for road vehicles fitted with weapons, tracks, armor plates or armored glass. The Rhino always displays its own turret heading, gun status and reload timer.
+- **Watercraft** offers **Northline**, **Mesa** and the full-screen **Tactical** display exclusive to this group.
 
 Open **Q → Northline → Settings → General → Interface** to choose speed units or turn off **Show vehicle HUD**. This hides on-screen instruments, prompts, tank sights, aircraft markers and missile lock indicators. The radial menu and cabin instruments stay available. The HUD starts enabled and each player’s choice is saved locally.
 
@@ -54,7 +68,7 @@ Use **General** for driving controls, **Keymap** for shortcuts, **Camera** for t
 
 For compatible road vehicles, place a fuel pump or lift from **Service** on level ground. Stop beside a pump and press **R**. Press **R** again to stop refueling. Repair a leaking tank first. Raise the vehicle on the workshop lift to customize it.
 
-A serious collision cuts the ignition. Hold the radial menu button shown on screen and choose **Start engine**. A critical collision disables the motor until you repair it. Each subsequent bullet that hits the disabled motor has a 50% chance of igniting the car. Burning fuel on the ground can ignite nearby vehicles too.
+On road vehicles a serious collision cuts the ignition. Hold the radial menu button shown on screen and choose **Start engine**. A critical collision disables the motor until you repair it. Each subsequent bullet that hits the disabled motor has a 50% chance of igniting the car. Burning fuel on the ground can ignite nearby vehicles too.
 
 If flames appear at the engine cover and wheel arches, get out and move away. The car explodes after about ten seconds of burning. Players within 20 metres feel the blast through a brief camera shake.
 

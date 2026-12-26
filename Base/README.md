@@ -6,9 +6,15 @@ Northline adds 170 vehicles, a fuel pump and two service lifts to Sandbox in s&b
 
 ## Source snapshot
 
-**Workshop release 2026-12-27** (UTC+03:00) · Steam manifest `3112060782925670597` · Tested with s&box 26.12.26
+**Workshop release 2026-12-27** (UTC+03:00) · Steam manifest `8117190296506227153` · Tested with s&box 26.12.26
 
-Open **Q → Northline → Settings → HUD** to preview the new **Northline** dashboard or switch to **Mesa**. Set the color and scale for each vehicle group. Tank crews can track turret position and reload progress. Pilots and boat operators can switch to **Tactical** for full-screen instruments.
+**Aircraft controls and component damage**
+
+Point the mouse to guide a plane or helicopter. Hold **Alt** to look around without changing course or **Ctrl** to zoom. Tight turns cost airspeed. A flashing G warning and dark or red edges signal sustained loads. The crew display highlights damage to aircraft and Rhino components, including wings, rotors, tracks and the gun.
+
+**Dashboard settings** · Steam manifest `3112060782925670597`
+
+Open **Q → Northline → Settings → HUD** to set the color and scale for each vehicle group. Pilots and tank crews use dedicated instruments. Road vehicles offer **Northline** and **Mesa** dashboards. Watercraft also offer a full-screen **Tactical** display.
 
 **Collision damage and fire** · Steam manifest `4624895600256394378`
 
@@ -118,7 +124,7 @@ Use **Q → Northline → Settings → General → Performance → Preload textu
 
 ## Vehicle controls
 
-Press **E** by a car door, motorcycle saddle or aircraft body to board. **B** or **V** changes the camera. In flight, the ring shows the mouse steering target. The cross shows the direction of the weapon or nose. At short range, account for the difference between the camera and muzzle positions.
+Press **E** by a car door, motorcycle saddle or aircraft body to board. **B** or **V** changes the camera.
 
 When driving a road vehicle, tap **E** once to get out and turn off the engine. Tap **E** twice within 0.35 seconds to leave the engine idling. It will keep consuming fuel. In both cases the steering wheel and front wheels retain the angle they had on the first press.
 
@@ -128,11 +134,12 @@ When driving a road vehicle, tap **E** once to get out and turn off the engine. 
 | Coil Rocket Voltic | Hold the nitro key, **Alt**, for rocket thrust. The dashboard shows charge and recovery. |
 | Nagasaki Blazer | Find the standard, Custom and Hot Rod versions under **ATVs**. Each wheel has its own ground contact. |
 | Aggressor Mk III | Find it under **Other aircraft**. **W** accelerates, **S** brakes and reverses, **A/D** bank into turns and the mouse aims. **Space** climbs and **Ctrl** descends. Release both to hold altitude. **Shift** gives a short boost. Ease off the throttle to recharge. Either mouse button fires a missile. Hold the reticle over a player, NPC or Northline vehicle until the double beep at 100% lock. Without a lock, missiles fly straight. The launch interval is five seconds. |
-| Plane | **W/S** increase or decrease thrust. Hold **W** and guide the ring upward with the mouse to take off. **A/D** roll, **↑/↓** lower and raise the nose and **←/→** control yaw. At speed, hold **A** or **D** for a roll or **↓** for a loop. **Space** activates the air brake or the wheel brakes on the ground. Lower the nose and regain speed to recover from a stall. |
-| Helicopter | Allow 4–5 seconds for the rotors to spin up. **W** climbs and **S** descends. Release both to hold altitude. **↑/↓** lower and raise the nose, **A/D** roll and **←/→** adjust heading. The mouse points the nose. Hold **Space** to brake and hover. The main rotor cannot hold altitude while inverted, so allow room to recover. |
+| Plane | **W/S** adjust throttle. Steer on the runway with **A/D** or **←/→**. Hold **W** and guide the ring just above the horizon to take off. On the P-996 LAZER, hold **Shift** at full throttle for afterburner. **Space** applies the air brake in flight. On the runway it cuts afterburner, reduces throttle and applies the wheel brakes. |
+| Helicopter | Allow 4–5 seconds for the rotors to spin up. **W** climbs and **S** descends. Release both near level flight to hold altitude. Point the nose down to accelerate. The helicopter coasts when you level out. Hold **Space** to brake and hover. |
+| Planes and helicopters | Point the mouse where you want to go. **A/D** roll, **↑/↓** lower and raise the nose and **←/→** control yaw. Hold **Alt** to look around or **Ctrl** to zoom. |
 | Airship and jetpack | **W/S** change altitude. Release both to hold it. **A/D** move sideways, **↑/↓** move forward or back and **←/→** turn. Aim below the horizon to accelerate or above it to reverse. **Space** brakes and holds position. The unarmed jetpack responds quickly. The airship carries momentum. |
 | Armed aircraft | Left-click to fire. On missile-equipped aircraft, right-click to launch a missile. |
-| Tank | **W/S** drive. **A/D** turn even at a standstill. Aim the turret with the mouse. The instrument display shows the actual barrel angle relative to the hull. Left-click fires the cannon, right-click fires the upper machine gun and the circular reticle shows the cannon's reload time. |
+| Tank | **W/S** drive. **A/D** turn even at a standstill. Aim the turret with the mouse. Left-click fires the cannon and right-click fires the upper machine gun. **B** or **V** switches to the gun sight. In third person, a white cross predicts the impact point and a thin arc shows reload progress. The gunner’s sight shows range, elevation, azimuth and reload time. **AP FAIL** indicates a disabled cannon. |
 | Landing gear | On the P-996 LAZER and B-11 Strikeforce, press **G** to retract or extend the gear. Wait until clear of the runway before retracting. Check for a downward arrow on the instrument panel before landing. The Mallard has fixed gear. |
 | Motorcycle | **W/S** control throttle and braking, **A/D** steer. While moving, hold **W + ↓** to lift the front wheel or **S + ↑** to lift the rear wheel under braking. **←/→** adjust lean. The arrow keys rotate the motorcycle in the air. A hard impact or rollover can throw the rider off. |
 | Signals | Hold **H** for the horn. Use the radial menu for the Deluxo's horn. On emergency vehicles, **J** toggles the beacons and **K** cycles through the siren tones and off. |
@@ -147,6 +154,26 @@ When driving a road vehicle, tap **E** once to get out and turn off the engine. 
 Hold the **middle mouse button** to open the current vehicle's radial menu. Point at a sector and release. Right-click to cancel. Passengers can change seats. Additional options include a weapon safety switch, helicopter hover lock, aircraft air brake and tank parking brake.
 
 **Full throttle without Shift** reverses the default throttle behavior. Normally **W** gives half throttle and **Shift + W** gives full throttle. With this option enabled, **W** gives full throttle and **Shift + W** gives half. This per-player setting affects keyboard input on the road, in tanks and on personal watercraft. In aircraft, **W** continues to control thrust or altitude.
+
+### Flying by the instruments
+
+The ring marks your mouse command. The plane banks to follow it. The cross shows where the gun or nose points. The small winged marker shows the plane's actual flight path or a helicopter's drift relative to the camera. On approach, watch this marker, the descent rate and ground clearance. Altitude is relative to the map origin.
+
+Hold **Alt** to look around without changing your mouse command. Release it to ease back to the flight view. Zooming with **Ctrl** reduces sensitivity and shake. Under **Q → Northline → Settings → Camera → Speed effect**, adjust **Camera pullback and FOV** and **Camera shake** separately. In flight the effect scales with the aircraft's own speed range and increases on afterburner.
+
+Tight turns cost speed. Extended gear and the air brake increase drag. Flaps deploy automatically at low speed. To recover from a stall, release **↓**, lower the nose, increase throttle and regain speed before gently leveling out.
+
+The load warning appears above **+5.5 G** or below **−2.5 G**. Sustained positive G darkens the view. Negative G turns it red. The pilot can temporarily lose control. Ease out of the maneuver to recover. Exceeding the airframe's load limit for too long damages the wings.
+
+### Damage and field repairs
+
+The vehicle diagram marks damaged components in yellow or orange and failed components in red.
+
+- **Planes.** A damaged wing loses lift and the plane rolls toward it. Control surface damage limits maneuvering. A failed landing gear actuator can jam the gear. If the engine stops, keep enough speed to glide and choose a landing site.
+- **Helicopters.** Losing a conventional tail rotor causes a spin. On the tandem Cargobob the rear rotor also provides lift. If the engine fails, air flowing up through an intact rotor during descent can keep it turning. Leave room to level out.
+- **Rhino tank.** Impact location and angle affect armor penetration. Losing a track limits movement. Turret and cannon failures affect aiming and firing independently. A destroyed ammunition rack can detonate.
+
+Leave a burning vehicle. For field repairs, stop on dry ground, equip the **Wrench** from **Q → Northline → Service**, aim at the body and left-click. Keep the vehicle in view until the job finishes. Repairs restore components and seal leaks. Lost fuel must be replaced separately. Burning vehicles and exploded wrecks cannot be repaired.
 
 ## Military workshop
 
@@ -193,11 +220,11 @@ Install nitro at the workshop. Hold **Alt** while accelerating forward. At high 
 
 Open **Q → Northline → Settings → HUD** and pick **Cars**, **Aircraft**, **Watercraft** or **Military**. Each group remembers its own selection. Aircraft includes helicopters and armed aircraft. Tanks and road vehicles with weapons, tracks, armor plates or armored glass use Military. Motorcycles and quads use Cars.
 
-**Northline** is the default dashboard. The central dial shows speed, with engine revs along the arc and the current gear below on road vehicles. Tanks show the turret relative to the hull, aiming angles and reload progress. **Mesa** is available as an alternative in every group.
+All aircraft share one compact crew HUD with information around the edges of the screen. The Rhino always displays its own turret heading, gun status and reload timer. The **Northline** and **Mesa** dashboard choices apply to road vehicles, including those fitted with tracks or armor.
 
 Choose a swatch or adjust the red, green and blue sliders, then set the scale from 65% to 150%. The preview and the active dashboard update as you edit. Each group saves its color and scale locally. **Reset** restores the default color and size while keeping the selected display. Warnings retain their own colors.
 
-Aircraft and watercraft also offer **Tactical**, a full-screen display with a green default tint. In flight, watch the attitude ladder, heading, speed, altitude relative to the map origin, climb rate and warnings. On water, compare heading with course over ground (COG) and monitor speed in knots, turn rate, heel and trim.
+Watercraft offer **Northline**, **Mesa** and **Tactical**. The full-screen **Tactical** display is exclusive to watercraft. It shows heading, course over ground (COG), speed in knots, turn rate, heel and trim.
 
 ### General settings
 
@@ -213,7 +240,7 @@ Place **Northline • Fuel pump** and **Northline • Vehicle lift** on level gr
 
 **Q → Northline → Service** also offers roadside tools. Choose a tool, aim at the relevant part and left-click. Keep the part in view until the job finishes.
 
-- A wrench can realign a wheel mount or partly repair an engine that has stalled from damage. Open the engine cover first.
+- On a road vehicle, a wrench can realign a wheel mount or partly repair a failed engine. Open the engine cover for engine work. On planes, helicopters and the Rhino, [aim at the body](#damage-and-field-repairs).
 - A fuel can holds 20 liters. Fill it at the pump, then transfer fuel to a vehicle. Any unused fuel stays in the can.
 - A sponge lasts five washes. Administrators also have a wrench that fully repairs engines and wheel mounts.
 

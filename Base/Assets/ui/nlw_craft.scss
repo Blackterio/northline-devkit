@@ -187,3 +187,104 @@ NLWFlightPanel .nlw-wheel-menu {
     }
     .tac-status { background-color: rgba(3, 16, 20, .56); }
 }
+
+NLWFlightPanel {
+    .nlw-load, .nlw-crew {
+        position: absolute;
+        top: 0; bottom: 0; left: 0; right: 0;
+        pointer-events: none;
+    }
+    .nlw-load {
+        background-image: radial-gradient(rgba(1, 4, 8, 0) 7%, rgba(1, 4, 8, .26) 28%, rgba(1, 4, 8, .86) 60%, rgba(0, 0, 0, .99) 88%);
+        &.negative {
+            background-image: radial-gradient(rgba(120, 0, 0, 0) 7%, rgba(133, 4, 4, .26) 28%, rgba(152, 8, 3, .72) 60%, rgba(82, 0, 0, .95) 88%);
+        }
+    }
+    .nlw-crew {
+        font-family: Poppins;
+        font-weight: 700;
+        color: #fafcff;
+        panel, label {
+            position: absolute;
+            flex-shrink: 0;
+            pointer-events: none;
+        }
+        label {
+            white-space: nowrap;
+            text-shadow: 0 1px 3px rgba(0, 9, 17, .98);
+            font-size: 20px;
+            align-items: center;
+        }
+        // Reserve the first row for Sandbox hints and the central compass.
+        .crew-left, .crew-right { top: 12%; width: 310px; height: 146px; }
+        .crew-left { left: 3%; transform-origin: 0% 0%; }
+        .crew-right {
+            right: 3%;
+            transform-origin: 100% 0%;
+            label { text-align: right; justify-content: flex-end; }
+        }
+        .crew-line { left: 0; width: 100%; height: 29px; }
+        .crew-heading {
+            left: 50%; top: 5%; width: 210px; height: 54px;
+            transform: translateX(-50%);
+            .crew-scale { width: 100%; height: 100%; transform-origin: 50% 0%; }
+            label { text-align: center; justify-content: center; height: 28px; }
+            .crew-before, .crew-after { width: 54px; font-size: 16px; }
+            .crew-before { left: -27px; }
+            .crew-after { right: -27px; }
+            .crew-bearing { left: 56px; width: 98px; font-size: 24px; }
+            .crew-tick { top: 34px; width: 2px; background-color: white; box-shadow: 0 1px 2px black; }
+        }
+        .crew-warning {
+            top: 22%; left: 50%; width: 368px; height: 46px;
+            transform: translateX(-50%);
+            .crew-scale {
+                width: 100%; height: 100%;
+                background-color: rgba(31, 12, 12, .78);
+                border-radius: 4px;
+            }
+            .crew-alert {
+                width: 100%; height: 44px;
+                text-align: center; justify-content: center;
+                font-weight: 800;
+                font-size: 25px;
+                letter-spacing: 1px;
+            }
+        }
+        .crew-damage {
+            bottom: 16%; left: 3%; height: 76px; width: 364px;
+            transform-origin: 0% 100%;
+            .nlw-airframe { top: 2px; left: 0; width: 72px; height: 72px; background-size: 100% 100%; }
+            label { left: 86px; width: 278px; height: 28px; font-size: 18px; }
+            &.text-only label { left: 0; }
+        }
+    }
+    .aim.nlw-command, .nlw-trajectory {
+        position: absolute;
+        transform: translate(-50%, -50%);
+        width: 44px; height: 44px;
+        border-radius: 50%;
+        border: 2.5px solid white;
+        box-shadow: 0 1px 3px rgba(0, 8, 18, .94);
+    }
+    .pipper.nlw-bore, .nlw-trajectory {
+        width: 52px; height: 52px;
+        panel { position: absolute; background-color: white; box-shadow: 0 1px 3px rgba(0, 7, 9, .92); }
+        .bore-left, .bore-right { top: 25px; width: 19px; height: 2px; }
+        .bore-top, .bore-bottom { left: 25px; width: 2px; height: 19px; }
+        .bore-left { left: 0; }
+        .bore-right { right: 0; }
+        .bore-top { top: 0; }
+        .bore-bottom { bottom: 0; }
+        .bore-center { left: 24px; top: 24px; width: 4px; height: 4px; border-radius: 50%; }
+    }
+    .nlw-trajectory {
+        width: 17px; height: 17px;
+        border: 2px solid #85f7f1;
+        panel { background-color: #85f7f1; }
+        .path-left, .path-right { top: 5.5px; width: 19px; height: 2px; }
+        .path-left { left: -20px; }
+        .path-right { right: -20px; }
+        .path-tail { left: 5.5px; top: -12px; width: 2px; height: 11px; }
+    }
+}

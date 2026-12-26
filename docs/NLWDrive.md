@@ -23,7 +23,7 @@ The example below uses Sky Six. All paths are relative to `Assets/`.
 
 The HUD settings require the 2026-12-27 release of [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766) (Steam manifest `3112060782925670597`) or later. Keep the base subscription in **Required Items**. Existing prefabs pick up the dashboard automatically. Each player selects a display, color and scale in [Settings → HUD](Players.md).
 
-`NLWDrive.CraftCluster` now returns true for `Water` as well as aircraft and tanks. Use `FlightView` for flight-specific behavior. A watercraft uses the Watercraft display group. Aircraft with weapons stay in Aircraft. Tanks and road vehicles fitted with weapons, tracks, armor plates or armored glass use Military. These choices do not change the vehicle's spawn category.
+`NLWDrive.CraftCluster` returns true for `Water` as well as aircraft and tanks. Use `FlightView` for flight-specific behavior. All aircraft, including armed models, use the **Aircraft** group's single compact crew HUD. Only `Kind = Tank` draws the dedicated tank instruments and gun sight. Road vehicles fitted with weapons, tracks, armor plates or armored glass share the **Military** group with tanks and keep the **Northline** and **Mesa** dashboard options. Only **Watercraft** offers **Tactical** alongside **Northline** and **Mesa**. The display group does not change the vehicle's spawn category.
 
 ## Reading a prefab
 
@@ -41,9 +41,28 @@ The HUD settings require the 2026-12-27 release of [Northline Vehicles](https://
 | `DriverSeat` and `RiderSeats` | Include the driver in the seat list. Keep the vehicle root in **Object** mode and every `SeatPosition` object in **Snapshot** mode. Trailers have no seats. | A second player can board, drive and leave. Both players see the same occupied seat. |
 | Road seats | Use `NLWSeat` for door animations and `Sandbox.BaseChair` for seats without a dedicated door. Match the order of `RiderSeats` and `NLWCamera.Seats`. | Switch between the two types in both directions. Occupied seats stay unavailable. |
 | `TrailingAxle`, `ExtraAxles` and `ShowExtraWheels` | Keep four main wheel references. Give the trailing pair a positive spacing and [additional axles](Other-Vehicles.md#additional-axles) an array of local X coordinates in inches. Enable `ShowExtraWheels` to have Northline draw and customize those wheels. | Raise each axle separately and check suspension travel. Swap rims on the lift and reset to stock. |
-| `Speed`, `Response` and `ViewDistance` | Motion and camera settings for specialized vehicles. `Speed` uses controller units. | Test on a real map at the original mass first |
+| `Speed`, `Response` and `ViewDistance` | Reference speed in inches per second, control response and camera distance in inches. For `Plane` and `Heli`, use the [flight settings](#flight-settings) below. | Test on a real map at the original mass first |
 | `NLWAppearance` | `FactoryPaint` uses RGBA values from 0 to 1. `Chassis` links to the body. Use `AtlasKey` for a shared map or `AtlasPath` for your own PNG. | Paint, dirt and decals |
 | `NorthlineService` | Match `CarTitle` to the registration title and `PresetModel` to the unique root name. | Verify that different vehicles keep separate presets |
+
+### Flight settings
+
+Keep [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766) in **Required Items**. The flight settings and component damage described here require Steam manifest `8117190296506227153` or a later release. Older projects can keep their existing `Speed`, `Response`, seats and part links. The updated controller supplies the defaults below when the optional fields are absent or zero. If you also support an older subscription, test that version separately and avoid depending on the new fields or HUD behavior there.
+
+For `Plane` and `Heli`, set `Speed` to the intended sea-level speed in km/h divided by `0.09144`. For example, 300 km/h is about `3280.84` inches per second. The aircraft reaches its level-flight speed through the balance of thrust and drag. A dive can exceed it. Use `LinearDamping = 0` on the aircraft rigidbody for the stock calibration. Changing `ViewDistance` only affects framing. The wing calculation uses `WingSpanMeters` and rotor spin-up uses `DiscRadius`.
+
+| Optional NLWDrive field | Meaning | Default |
+|---|---|---|
+| `WingSpanMeters` | Full wingspan in meters | 8 for a propeller plane, 10 for a jet |
+| `StallKmh` | Reference stall speed in km/h with flaps retracted | 29.1% of the propeller plane's reference speed, 25% for a jet |
+| `MaxNormalLoad` | Positive structural load limit in G, greater than 1 | 6 for a propeller plane, 8 for a jet |
+| `ThrustRatio` | Peak thrust divided by weight | 0.43 for a propeller plane, 0.82 for a jet |
+| `HighAltitudeKmh` | Jet speed at 11,000 m. A value above the sea-level speed in km/h enables afterburner. | 0, afterburner off |
+| `RotorClimbRate` | Helicopter climb command in meters per second | 21% of the reference speed converted to m/s |
+
+On a plane, a linked `Rotor` selects propeller behavior. Keep the nose and wing axes aligned with the root. Recheck takeoff, stall recovery, engine-off gliding and turns in both directions. Compare the signed `FlightLoad` and `AttackAngle` in degrees. The pilot warning thresholds (+5.5 G and −2.5 G) are independent of the structural limit. On a helicopter, verify that `Power` tracks rotor speed and `Collective` tracks blade pitch. Test coasting, braking to a hover and loss of the tail rotor. On a tandem, the aft rotor supplies lift.
+
+Use the existing `NLWDamage` and one `NLWDrive` for planes, helicopters and tanks. Check local hit locations after moving the body, wheels, rotor hubs, jet outlets or turret. The host tracks component health and applies its effects. With a second player, verify that both clients see the same failures and repairs. Stop on dry ground, aim the service wrench at the body and left-click. A module repair seals leaks and preserves the remaining fuel. Burning vehicles and exploded wrecks cannot be repaired.
 
 ### Engine and gearbox tuning
 
@@ -91,7 +110,7 @@ See [Sky Six](Sky-Six.md) for all three options in one project.
 | Airship · `nlw_aurora` and Pack · `nlw_vector` | Preserve propeller axes and directions. Position the pilot, camera and exits. Check altitude hold. |
 | Hoverbike · `nlw_aggressor_mk3` | Keep `Fork`, `Headlamps`, `Rails`, `Jets` and `Armament = 5`. Check boost, altitude and the host's spawn restriction. |
 | Water · `nlw_wave_2` | Set the waterline and rider height. Use a map with physical water. This example is a personal watercraft. |
-| Tank · `nlw_t_42` | Keep ten `Hubs` points, five per side, and ten wheels. Check the turret, cannon and tracks. |
+| Tank · `nlw_t_42` | Keep ten `Hubs` points, five per side, and ten wheels. Test each track, the transmission and the cannon separately. Rotate the turret before testing armor hits and check the gun sight and reload timer. |
 | Trailer · `nlw_utility` and `nlw_deck` | Leave out the driver's seat. Match `Hitch` to the tow ball or fifth wheel. Test coupling, reversing and release. |
 | Hovercar · `nlw_deluxo` and Rocket · `nlw_voltic2` | Keep the road setup. Align the jets and test folding wheels or the booster, as appropriate. |
 

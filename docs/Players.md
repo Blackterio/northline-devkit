@@ -40,6 +40,10 @@ On the lift, open **Wheels and suspension**. Choose front, rear or both, then se
 
 In the driver's seat, the view widens at speed and follows the direction of travel during a slide. Look around with the mouse to take over. Under **Q → Northline → Settings → Camera → Cockpit view**, adjust **Cockpit inertia and impacts** for movement under acceleration and braking, or **Cockpit turn and drift look ahead** for automatic turning. Set both to zero for a fixed view relative to the vehicle.
 
+The chase camera pulls back from 120 to 200 km/h (75 to 124 mph). The field of view widens, the edges of the screen blur, colors become more vivid and the camera shakes slightly. The effect stays at full strength above 200 km/h. Nitro and hard acceleration can increase it further. Releasing the throttle or nitro keeps the effect at a steady speed. Slowing down reduces it until it disappears at 120 km/h.
+
+Open **Q → Northline → Settings → Camera → Speed effect** to adjust camera pullback and FOV, motion blur, contrast and saturation, and camera shake separately. Set any slider to 0% to turn that part off.
+
 Open **Q → Northline → Settings → General → Interface** to choose speed units or turn off **Show vehicle HUD**. This hides on-screen instruments, prompts, tank sights, aircraft markers and missile lock indicators. The radial menu and cabin instruments stay available. The HUD starts enabled and each player’s choice is saved locally.
 
 Use **General** for driving controls, **Keymap** for shortcuts, **Camera** for the view and **Audio** for volume levels. The host also has a **Server** tab for spawn restrictions and damage.

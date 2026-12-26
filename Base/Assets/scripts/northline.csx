@@ -9324,7 +9324,79 @@ public sealed class NLWCamera : Component
 
 	private NLWDrive _northlineCar;
     private float ForwardSpeed => _northlineCar.ForwardSpeed;
-    internal void ResetChase() { _active = false; _nitroPull = 0f; }
+    internal void ResetChase() { _active = false; _nitroPull = SpeedEffect = SurgeEffect = 0f; }
+	internal float SpeedEffect { get; private set; }
+	internal float SurgeEffect { get; private set; }
+	private float _previousRoadSpeed, _roadAcceleration, _peakExcess, _peakBoost;
+
+	private void ResetSpeedView()
+	{
+		SpeedEffect = SurgeEffect = _roadAcceleration = 0f;
+		_peakExcess = _peakBoost = 0f;
+		_previousRoadSpeed = _northlineCar.RoadSpeed;
+	}
+
+	private static float SpeedRamp( float value )
+	{
+		var t = Math.Clamp( value, 0f, 1f );
+		return t * t * (3f - 2f * t);
+	}
+
+	private void UpdateSpeedView( float dt, float elapsed, float motion )
+	{
+		var roadSpeed = _northlineCar.RoadSpeed;
+		var kmh = roadSpeed * 0.09144f;
+		var excess = kmh - 120f;
+		if ( excess <= 0f || _northlineCar.Gear < 0 || motion <= 0f )
+		{
+			ResetSpeedView();
+			return;
+		}
+		var speed = SpeedRamp( excess / 80f );
+		var fade = SpeedRamp( excess / 30f );
+		SpeedEffect = MathF.Min( fade, SpeedEffect.LerpTo( speed, Ease( 7f, dt ) ) );
+
+		var change = (roadSpeed - _previousRoadSpeed) * 0.0254f;
+		var acceleration = MathF.Abs( change ) > 3f ? 0f : Math.Clamp( change / elapsed, -24f, 24f );
+		_previousRoadSpeed = roadSpeed;
+		_roadAcceleration = _roadAcceleration.LerpTo( acceleration, Ease( 7f, dt ) );
+		var push = SpeedRamp( (_roadAcceleration - 3.8f) / 5.2f ) * 0.62f;
+		var boost = MathF.Max( push, _northlineCar.NitroIntensity ) * fade;
+
+		_peakExcess = MathF.Max( _peakExcess, excess );
+		SurgeEffect = _peakBoost * SpeedRamp( excess / _peakExcess );
+		if ( boost > SurgeEffect )
+		{
+			SurgeEffect = SurgeEffect.LerpTo( boost, Ease( 9f, dt ) );
+			_peakBoost = SurgeEffect;
+			_peakExcess = excess;
+		}
+	}
+
+	internal Vector4 BodyFrame( CameraComponent camera, float focal, float aspect )
+	{
+		var tx = WorldTransform;
+		var view = camera.WorldRotation;
+		var eye = camera.WorldPosition;
+		var lo = _chassisBounds.Mins;
+		var hi = _chassisBounds.Maxs;
+		float left = 1f, right = 0f, top = 1f, bottom = 0f;
+		for ( int i = 0; i < 8; ++i )
+		{
+			var corner = new Vector3( (i & 1) == 0 ? lo.x : hi.x, (i & 2) == 0 ? lo.y : hi.y, (i & 4) == 0 ? lo.z : hi.z );
+			var offset = tx.PointToWorld( corner ) - eye;
+			var project = focal / MathF.Max( 1f, offset.Dot( view.Forward ) );
+			var x = Math.Clamp( 0.5f + offset.Dot( view.Right ) * project / aspect, 0f, 1f );
+			var y = Math.Clamp( 0.5f - offset.Dot( view.Up ) * project, 0f, 1f );
+			left = MathF.Min( left, x );
+			right = MathF.Max( right, x );
+			top = MathF.Min( top, y );
+			bottom = MathF.Max( bottom, y );
+		}
+		return new Vector4( (left + right) * 0.5f, (top + bottom) * 0.5f,
+			(right - left) * 0.53f + 0.014f / aspect, (bottom - top) * 0.51f + 0.014f );
+	}
+
     internal void Follow( CameraComponent view, NLWDrive car, BaseChair seat, PlayerController occupant, bool usingMenu )
     {
         if ( _chase == null ) _chase = new NLWChaseOrbit();
@@ -9393,7 +9465,11 @@ public sealed class NLWCamera : Component
 		var fast = Math.Clamp( (speedFraction - 0.26f) / 0.78f, 0f, 1f );
         var rush = _northlineCar.Gear < 0 ? 0f : fast * fast * (3f - 2f * fast) * _chase.Follow;
         _rush = _rush.LerpTo( rush, Ease( rush > _rush ? 5f : 7f, dt ) );
-        var surge = Math.Clamp( _acceleration / (380f * speedScale), -1f, 1f ) * _rush;
+        UpdateSpeedView( dt, elapsed, motion );
+        var framing = NLWPreferences.Read(34) * 0.01f * motion;
+        var wide = SpeedEffect * framing;
+        var boost = SurgeEffect * framing;
+        var surge = Math.Clamp( _acceleration / (380f * speedScale), -1f, 1f ) * _rush * (1f - SpeedEffect);
         var lag = (_acceleration / speedScale * AccelerationLag).Clamp( -50f, 70f ) + SpeedDistance * MathF.Min( speedFraction, 1f );
 		if ( northline ) lag = (lag - 0.45f * SpeedDistance * _rush + 10f * surge + 24f * _chase.Drift * _chase.Follow) * motion;
 		Spring( ref _lag, ref _lagSpeed, lag, 4f, dt, 0f );
@@ -9417,14 +9493,12 @@ public sealed class NLWCamera : Component
 			var verticalLag = Math.Clamp( _height - tx.Position.z, -18f * scale, 18f * scale ) * motion;
 			pivot = center + Vector3.Up * ((roof + clearance) * scale + verticalLag);
 			distance = MathF.Max( length * 0.57f + 24f, baseDistance * NLWPreferences.Read(0) + _lag ) * scale;
-			var pull = _northlineCar.NitroIntensity * motion * _chase.Follow * (0.72f + 0.28f * Math.Clamp( speed / 1320f, 0f, 1f ));
-			_nitroPull = _nitroPull.LerpTo( pull, Ease( pull > _nitroPull ? 10f : 9f, dt ) );
-			if ( pull == 0f && _nitroPull < 0.001f ) _nitroPull = 0f;
-			var lift = MathF.Min( baseDistance, 300f ) * _nitroPull;
-			distance += lift * 0.31f * scale;
+			_nitroPull = 0.44f * boost * _chase.Follow;
+            var lift = MathF.Min( baseDistance, 300f ) * _nitroPull;
+			distance += (lift * 0.31f + baseDistance * 0.17f * wide) * scale;
 			desired = pivot + orbit.Backward * distance + Vector3.Up * ((clearance + NLWPreferences.Read(1) + lift * 0.136f - MathF.Min( clearance, 16f ) * _rush * motion) * scale);
 			var lead = MathF.Min( speedFraction, 1f ) * MathF.Min( LookAhead, length * 0.16f ) * _chase.Follow;
-			var framingRise = distance * MathF.Tan( Math.Clamp( view.FieldOfView, 20f, 120f ).DegreeToRadian() * 0.5f ) * 0.17f;
+			var framingRise = distance * MathF.Tan( Math.Clamp( view.FieldOfView, 20f, 120f ).DegreeToRadian() * 0.5f ) * (0.17f + 0.115f * wide);
 			target = center + Vector3.Up * ((roof - height * 0.52f) * scale + verticalLag + framingRise) +
 				Rotation.FromYaw( _yaw ).Forward * (lead * scale);
             var bend = Math.Clamp( AngleDelta( _yaw, carYaw ), -14f, 14f ) / 14f;
@@ -9459,11 +9533,14 @@ public sealed class NLWCamera : Component
 		}
 		var position = pivot + arm.Normal * _blocked;
 
-		var shake = SpeedShake * scale * speedFraction * speedFraction;
+		var vibration = SpeedEffect + 0.55f * SurgeEffect;
+        var shake = SpeedShake * scale * SpeedEffect * NLWPreferences.Read(37) * 0.01f;
 		if ( northline ) shake *= !_recoveringFromObstacle ? motion * _chase.Follow : 0f;
 		if ( shake > 0.01f * scale )
 		{
 			var t = Time.Now * 9f;
+            var tremor = Time.Now * 34f;
+            position += (orbit.Up * Noise( tremor, 4f ) + orbit.Right * Noise( tremor, 13f ) * 0.65f) * (shake * 2.8f * vibration);
 			position += new Vector3( Noise( t, 0 ), Noise( t, 10 ), Noise( t, 20 ) ) * shake;
 		}
 
@@ -9474,7 +9551,7 @@ public sealed class NLWCamera : Component
 		view.WorldPosition = position;
 		var direction = target - position;
 		view.WorldRotation = (direction.LengthSquared > 0.01f ? Rotation.LookAt( direction, Vector3.Up ) : orbit) * Rotation.FromRoll( _bank );
-		view.FieldOfView = Math.Clamp( view.FieldOfView + _fov, 20f, 125f );
+		view.FieldOfView = Math.Clamp( view.FieldOfView + _fov + 13f * wide + 11.75f * boost, 20f, 125f );
 		view.ZNear *= scale;
 	}
 private SceneTraceResult TraceCamera( Vector3 pivot, Vector3 desired, float scale, bool northline )
@@ -9523,6 +9600,7 @@ private SceneTraceResult TraceCamera( Vector3 pivot, Vector3 desired, float scal
 		_pitch = 0;
 		_chase.Reset( _yaw );
 		_rush = 0f;
+		ResetSpeedView();
 		_bank = 0;
 		_look = Angles.Zero;
 		
@@ -24861,11 +24939,9 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 		user.HideBodyInFirstPerson=false;
 		user.ShowArmsInFirstPerson=true;
 		user.UseFirstPersonAnimation=false;
-		var boostMotion=_cockpit?MathF.Min(1f,NLWPreferences.Read(7))*0.5f:NLWPreferences.Read(3);
-        var boostAngle=shop?0f:_car.NitroIntensity * boostMotion * (!_cockpit ? 14f + 7f * Math.Clamp( _car.ForwardSpeed / 1350f, 0f, 1f ) : 12f);
+		var boostAngle=_cockpit && !shop?_car.NitroIntensity*MathF.Min(1f,NLWPreferences.Read(7))*6f:0f;
         _boostFov=_boostFov.LerpTo(boostAngle,1f-MathF.Exp(-(boostAngle>_boostFov?17f:11f)*MathF.Min(Time.Delta,0.1f)));
-        if(shop || (boostAngle==0f && _boostFov<0.02f)) _boostFov=0f;
-        UpdateNitroFilter( cam, _car, boostAngle > 0f );
+        if(shop || !_cockpit || (boostAngle==0f && _boostFov<0.02f)) _boostFov=0f;
         cam.FieldOfView=_normalFov+_boostFov;
         cam.ZNear=_normalNear;
         if(shop || _cockpit) ResetFollow();
@@ -24878,8 +24954,14 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 				else ChaseView(cam);
 			}
 			if(_gunBlend>0f)GunnerView(cam);
+            var follow = !_cockpit && _gunBlend<=0f && !_deckFocus && _deckZoom<=0f ? _follow : null;
+            var moving = follow.IsValid() && (follow.SpeedEffect > 0f || follow.SurgeEffect > 0f);
+            var exterior = moving && (NLWPreferences.Read(35)>0f || NLWPreferences.Read(36)>0f);
+            UpdateNitroFilter( cam, _car, exterior || (_cockpit && _gunBlend<=0f && boostAngle>0f) );
+            if(_nitroFilter.IsValid())_nitroFilter.Follow=follow;
 			return;
 		}
+		ReleaseNitroFilter();
 		UpdateShopView();
 		if(Section==26)cam.ZNear=1f*WorldScale.z;
 		if(Section==19)cam.ZNear=5f*WorldScale.z;
@@ -25451,13 +25533,15 @@ public static class NLWPreferences
         0f, // 30: reserve Aggressor spawning for the host and administrators
         1f, // 31: preload local vehicle textures on this client
         1f, // 32: show Northline instruments and sights on this client
-        1f // 33: saves made with the new audio defaults
+        1f, // 33: saves made with the new audio defaults
+        75f, 85f, 75f, 40f // 34–37: chase framing, blur, color and shake (%)
     };
     private static readonly float[] Values = new float[Defaults.Length];
 
     private static float Validate( int index, float value )
     {
         if ( !float.IsFinite( value ) ) return Defaults[index];
+        if ( index >= 34 && index <= 37 ) return Math.Clamp( value, 0f, 100f );
         if ( index == 0 ) return Math.Clamp( value, 0.8f, 1.6f );
         if ( index == 1 ) return Math.Clamp( value, -12f, 40f );
         if ( index == 2 ) return Math.Clamp( value, -12f, 20f );
@@ -25503,6 +25587,7 @@ public static class NLWPreferences
             bool useNewMix = LegacyStockAudio( saved );
             for ( int i = 0; i < Math.Min( Defaults.Length, saved.Length ); i++ )
             {
+                if ( i >= 34 && saved.Length < 38 ) break;
                 if ( useNewMix && i >= 17 && i <= 27 ) continue;
                 if ( i != 16 ) Values[i] = Validate( i, saved[i] );
             }
@@ -25584,11 +25669,10 @@ public sealed class NLWNitroContrast : PostProcessPass
 {
 	private Material _material;
 	internal NLWDrive Vehicle { get; set; }
+	internal NLWCamera Follow { get; set; }
 	private NLWDrive _car;
-	private float _blend;
-	private float _sustained;
-	private Vector3 _lastPosition;
-	private Vector3 _travel;
+	private float _blend, _sustained;
+	private Vector3 _lastPosition, _travel;
 
 	protected override void OnAwake()
 	{
@@ -25600,57 +25684,61 @@ public sealed class NLWNitroContrast : PostProcessPass
 		var car = Vehicle;
 		if ( !car.IsValid() || !car.LocalSeat.IsValid() || Camera != Scene.Camera )
 		{
-			_car=null;
-			_blend=_sustained=0f;
+			_car = null;
 			return;
 		}
-		if ( car != _car )
-		{
-			_car = car;
-			_blend = _sustained = 0f;
-			_lastPosition = car.WorldPosition;
-			_travel = car.WorldRotation.Forward * car.ForwardSpeed;
-		}
+		var rider = car.LocalSeat.GetOccupant();
+		if ( !rider.IsValid() || rider.IsProxy ) return;
+		var exterior = Follow.IsValid();
+		var motion = exterior ? NLWPreferences.Read(3) : MathF.Min( 1f, NLWPreferences.Read(7) ) * 0.52f;
+		if ( motion < 0.001f ) return;
 
 		var dt = MathF.Min( Time.Delta, 0.1f );
 		var delta = car.WorldPosition - _lastPosition;
 		_lastPosition = car.WorldPosition;
-		if ( dt > 0.0001f && delta.Length < 40f + dt * 6000f )
+		if ( car != _car || delta.Length > 40f + dt * 6000f )
+		{
+			_car = car;
+			_blend = _sustained = 0f;
+			_travel = car.WorldRotation.Forward * car.ForwardSpeed;
+		}
+		else if ( dt > 0.0001f )
 			_travel = _travel.LerpTo( delta / dt, 1f - MathF.Exp( -12f * dt ) );
-		var speed = Math.Clamp( car.ForwardSpeed / 1450f, 0f, 1f );
-		var target = car.NitroIntensity;
+
+		var target = exterior ? 0f : car.NitroIntensity;
 		_blend = MathF.Min( target, _blend.LerpTo( target, 1f - MathF.Exp( -20f * dt ) ) );
 		_sustained = _sustained.LerpTo( _blend, 1f - MathF.Exp( -4.5f * dt ) );
-		if ( _blend < 0.002f )
-		{
-			if ( target <= 0f ) _blend = _sustained = 0f;
-			return;
-		}
+		if ( target <= 0f ) _blend = _sustained = 0f;
+		var speed = exterior ? Follow.SpeedEffect : 0f;
+		var surge = exterior ? Follow.SurgeEffect : 0f;
+		var pulse = Math.Clamp( (_blend - _sustained) * 2.4f, 0f, 1f );
+		var boost = _blend * (0.55f + 0.45f * Math.Clamp( car.ForwardSpeed / 1450f, 0f, 1f ));
+		var power = speed + 0.45f * surge + boost;
+		var intensity = exterior ? motion * (1.95f - 0.75f * motion) : motion;
+		var blur = exterior ? NLWPreferences.Read(35) * 0.01f : 1f;
+		var color = exterior ? NLWPreferences.Read(36) * 0.01f : 1f;
+		var strength = MathF.Min( 1.2f, power * intensity * color );
+		var rush = MathF.Min( 1.32f, (power + 0.18f * pulse) * intensity * blur );
+		if ( strength < 0.002f && rush < 0.002f ) return;
 
-		var rider = car.LocalSeat.GetOccupant();
-		var exterior = rider.IsValid() && rider.ThirdPerson;
-		var motion = exterior ? NLWPreferences.Read(3) : MathF.Min( 1f, NLWPreferences.Read(7) ) * 0.52f;
-		if ( motion < 0.001f ) return;
 		var direction = _travel.Length > 170f ? _travel.Normal : car.WorldRotation.Forward;
 		var view = Camera.WorldRotation;
 		var aligned = Math.Clamp( view.Forward.Dot( direction ), 0f, 1f );
-		var kick = Math.Clamp( (_blend - _sustained) * 2.4f, 0f, 1f ) * motion * aligned;
-		var rush = (_blend * (0.48f + 0.97f * speed) * motion + 0.48f * kick) * aligned;
-		var focal = 0.5f / MathF.Tan( Math.Clamp( Camera.FieldOfView, 25f, 120f ) * (MathF.PI / 360f) );
 		var aspect = MathF.Max( 0.5f, Screen.Aspect );
+		var focal = 0.5f / MathF.Tan( Math.Clamp( Camera.FieldOfView, 20f, 125f ) * (MathF.PI / 360f) );
+		if ( Camera.FovAxis == CameraComponent.Axis.Horizontal ) focal *= aspect;
 		var projection = focal / MathF.Max( 0.65f, aligned );
-		var distance = Camera.WorldPosition.Distance( car.WorldPosition );
-		var framing = Math.Clamp( focal * car.Wheelbase * MathF.Abs( car.WorldScale.z ) / MathF.Max( 1f, distance ) * 3.8f, 0.74f, 1.75f );
+		var body = exterior && rush > 0f ? Follow.BodyFrame( Camera, focal, aspect ) : Vector4.Zero;
 		_material ??= Material.FromShader( "shaders/nlw_nitro_contrast.shader" );
-		ViewAttributes.Set( "Strength", _blend * (0.72f + 0.28f * speed) * MathF.Min( 1f, motion * 1.54f ) );
-		ViewAttributes.Set( "Rush", MathF.Min( 1f, rush ) );
-		ViewAttributes.Set( "Kick", kick );
+		ViewAttributes.Set( "Strength", strength );
+		ViewAttributes.Set( "Rush", rush * aligned );
+		ViewAttributes.Set( "Kick", MathF.Min( 1f, (pulse + 0.48f * surge + 0.45f * boost) * intensity ) );
 		ViewAttributes.Set( "FocusX", Math.Clamp( 0.5f + projection * view.Right.Dot( direction ) / aspect, 0.16f, 0.84f ) );
 		ViewAttributes.Set( "FocusY", Math.Clamp( 0.5f - projection * view.Up.Dot( direction ), 0.25f, 0.62f ) );
 		ViewAttributes.Set( "FrameAspect", aspect );
-		ViewAttributes.Set( "CarSize", exterior ? framing : 0f );
+		ViewAttributes.Set( "BodyFrame", body );
 		ViewAttributes.Set( "GrainFrame", MathF.Floor( (Time.Now % 32f) * 48f ) );
-		DrawPass( _material, Stage.AfterPostProcess, 190, "Northline nitro" );
+		DrawPass( _material, Stage.AfterPostProcess, 190, "Northline speed" );
 	}
 }
 

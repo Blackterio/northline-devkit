@@ -6,7 +6,11 @@ Northline adds 170 vehicles, a fuel pump and two service lifts to Sandbox in s&b
 
 ## Source snapshot
 
-**Workshop release 2026-12-26** (UTC+03:00) · Steam manifest `5578865794999421788` · Tested with s&box 26.12.18
+**Workshop release 2026-12-26** (UTC+03:00) · Steam manifest `371162303676626633` · Tested with s&box 26.12.26
+
+The chase camera now pulls back and widens its field of view as you accelerate from 120 to 200 km/h. Nitro and hard acceleration intensify the effect. It holds at steady speed and fades as you slow down. Open **Q → Northline → Settings → Camera → Speed effect** to adjust the view, motion blur, colors and camera shake.
+
+**Engine tuning and suspension** · Steam manifest `5578865794999421788`
 
 On the service lift, open **Engine and gearbox** to upgrade six groups of engine parts or tune a gearbox with up to six forward gears. Engine swaps use the replacement's torque curve and mass. With the same unmodified V12 6.5 R, the Futo and Gauntlet Facelift both produce 843 hp. Their different weights give them 717 and 430 hp per tonne, respectively.
 
@@ -165,9 +169,11 @@ In the driver's seat, the camera eases back under acceleration and leans forward
 
 Rotate the chase camera through 360° with the mouse. It holds its angle while parked and eases back behind the vehicle after a delay when moving. At speed the camera lowers, widens its field of view and looks into corners. During a slide it follows the direction of travel and moves slightly farther back. Adjust the strength under **Camera → Camera movement → Dynamic effects**.
 
+From 120 to 200 km/h (75 to 124 mph), the chase camera gradually pulls back and widens its field of view. Motion blur builds around the edges of the screen, colors gain contrast and saturation, and the camera shakes slightly. The effect levels off above 200 km/h. Hard acceleration and nitro intensify it. Lifting off the throttle or releasing nitro preserves the effect at a steady speed. It fades as you slow down and disappears at 120 km/h. Under **Q → Northline → Settings → Camera → Speed effect**, adjust camera pullback and FOV, motion blur, contrast and saturation, and camera shake separately. Set any slider to 0% to disable that part of the effect.
+
 A new car starts with a full tank. The center of the round speedometer shows speed and gear. The left side shows engine and fuel indicators, RPM and seat prompts. A nitro gauge appears when equipped. Tires leave marks on the road. Loose ground and mud change traction and dirty the body. Collisions can dent panels, break glass and lights, move wheel mounts or cause a fuel leak.
 
-Install nitro at the workshop. Hold **Alt** while accelerating forward. The camera rises and pulls back slightly. After two seconds of continuous use, two jets of vapor escape from the edges of the engine cover. Release **Alt** to restore the regular view. The effect ends automatically when the bottle is empty.
+Install nitro at the workshop. Hold **Alt** while accelerating forward. At high speed the camera rises and pulls back slightly. After two seconds of continuous use, two jets of vapor escape from the edges of the engine cover. Release **Alt** to stop injection. It stops automatically when the bottle is empty.
 
 ## Settings and tuning
 

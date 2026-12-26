@@ -388,6 +388,18 @@ public sealed class NLWCameraSettings
     public float CockpitEffects { get => NLWPreferences.Read( 7 ); set => NLWPreferences.Set( 7, value ); }
     [Property, Title( "#nlw.ui.44252ca0d945" ), Group("#nlw.ui.04f321a46487"), Order(8), Range( 0f, 1f ), Step( 0.05f )]
     public float CockpitLookAhead { get => NLWPreferences.Read( 8 ); set => NLWPreferences.Set( 8, value ); }
+    [Property, Title("#nlw.ui.70795e8db2d0"), Group("#nlw.ui.da90ec86f10c"), Order(9), Range( 0, 100 ), Step( 1 )]
+    [Description("#nlw.ui.f27760ee8355")]
+    public int SpeedFraming { get => (int)NLWPreferences.Read( 34 ); set => NLWPreferences.Set( 34, value ); }
+    [Property, Title("#nlw.ui.da6834d8876a"), Group("#nlw.ui.da90ec86f10c"), Order(10), Range( 0, 100 ), Step( 1 )]
+    [Description("#nlw.ui.ace400b838ff")]
+    public int SpeedBlur { get => (int)NLWPreferences.Read( 35 ); set => NLWPreferences.Set( 35, value ); }
+    [Property, Title("#nlw.ui.3f884b0450b0"), Group("#nlw.ui.da90ec86f10c"), Order(11), Range( 0, 100 ), Step( 1 )]
+    [Description("#nlw.ui.399c966bded0")]
+    public int SpeedColor { get => (int)NLWPreferences.Read( 36 ); set => NLWPreferences.Set( 36, value ); }
+    [Property, Title("#nlw.ui.12b55b1b1de0"), Group("#nlw.ui.da90ec86f10c"), Order(12), Range( 0, 100 ), Step( 1 )]
+    [Description("#nlw.ui.fdb623c2749b")]
+    public int SpeedShake { get => (int)NLWPreferences.Read( 37 ); set => NLWPreferences.Set( 37, value ); }
 }
 public sealed class NLWVehicleSettings
 {

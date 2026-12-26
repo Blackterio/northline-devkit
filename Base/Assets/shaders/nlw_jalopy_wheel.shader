@@ -667,6 +667,26 @@ void SharpenChromeReflection( inout Material m, float coverage )
 	#endif
 }
 
+float NLWScorchCoverage( PixelInput i, float patches, float flakes )
+{
+	float4 r = float4( i.BodyPosition, 1.0 );
+	float3 p = float3( dot( r, SoilBasisX ), dot( r, SoilBasisY ), dot( r, SoilBasisZ ) );
+	float4 front = (SoilWheel0 + SoilWheel1) * 0.5;
+	float4 rear = (SoilWheel2 + SoilWheel3) * 0.5;
+	float3 hood = front.xyz + float3( 0, 0, front.w * 1.35 );
+	float hoodDistance = length( (p - hood) * float3( 0.84, 0.80, 1.0 ) );
+	front.y += abs( SoilWheel0.y - SoilWheel1.y ) * 0.5;
+	rear.y += abs( SoilWheel2.y - SoilWheel3.y ) * 0.5;
+	p.y = abs( p.y );
+	float frontDistance = length( p - front.xyz - float3( 0, 0, front.w * 0.72 ) );
+	float rearDistance = length( p - rear.xyz - float3( 0, 0, rear.w * 0.72 ) );
+	float span = max( abs( front.x - rear.x ) * 0.52, 36.0 );
+	float travel = saturate( min( hoodDistance, min( frontDistance, rearDistance ) ) / span );
+	float edge = (patches - 0.5) * 0.26 + (flakes - 0.5) * 0.12;
+	float onset = clamp( 0.07 + 0.68 * travel + edge, 0.055, 0.91 );
+	return smoothstep( -0.055, 0.085, NLWScorched - onset );
+}
+
 // The rest position keeps the patina glued to the rotating mesh as the tire flexes.
 CreateInputTexture2D( WheelWear, Srgb, 8, "", "_wear", "Color", Default3( 0, 0, 0 ) );
 Texture2D NLWJalopyWear < Channel( RGBA, Box( WheelWear ), Srgb ); OutputFormat( BC7 ); SrgbRead( true ); >;
@@ -734,23 +754,33 @@ float4 NLWShadeWheel( PixelInput i, Material m, float2 uv )
 		bool badgeLocation = all( abs( i.RestPosition - float3( 0.0, 104.74, 19.7 ) ) < float3( 2.15, 1.83, 1.58 ) );
 		clip( badgeLocation ? -1.0 : 1.0 );
 	}
-	[branch] if ( NLWScorched > 0.5 )
+	[branch] if ( NLWScorched >= 1.0 )
 	{
 		if ( GrimeCutout > 0.5 ) clip( NorthlineSample( g_tColor, uv ).a - 0.45 );
+	}
+	else return NLWShadeWheel( i, m, uv );
+	[branch] if ( NLWScorched > 0.0 )
+	{
 		float3 p = i.RestPosition;
 		float patchiness = Grain( p * 0.058 );
 		float flakes = Grain( p * 0.36 );
 		float grit = Grain( p * 1.65 );
+		float coverage = 1.0;
+		[branch] if ( NLWScorched < 1.0 ) coverage = NLWScorchCoverage( i, patchiness, flakes );
 		float rust = smoothstep( 0.53, 0.82, patchiness * 0.7 + flakes * 0.3 );
 		float ash = smoothstep( 0.55, 0.82, flakes * 0.56 + grit * 0.44 ) * (1.0 - rust);
 		float3 soot = float3( 0.012, 0.011, 0.010 ) * (0.52 + patchiness);
-		m.Albedo = lerp( soot, float3( 0.097, 0.032, 0.012 ), rust * 0.82 );
-		m.Albedo = lerp( m.Albedo, float3( 0.153, 0.143, 0.130 ), ash * 0.38 );
-		m.Metalness = 0.08 + rust * 0.09;
-		m.Roughness = 0.76 + grit * 0.21;
-		m.Normal = FoldNormal( i.vPositionWithOffsetWs, normalize( i.vNormalWs ), (flakes + grit) * 0.035 );
-		return ShadingModelStandard::Shade( i, m );
+		soot = lerp( soot, float3( 0.097, 0.032, 0.012 ), rust * 0.82 );
+		soot = lerp( soot, float3( 0.153, 0.143, 0.130 ), ash * 0.38 );
+		float3 blistered = FoldNormal( i.vPositionWithOffsetWs, normalize( i.vNormalWs ), (flakes + grit) * 0.035 );
+		float embers = 4.0 * coverage * (1.0 - coverage) * smoothstep( 0.55, 0.85, flakes * 0.40 + grit * 0.60 );
+		m.Albedo = lerp( m.Albedo, soot, coverage );
+		m.Metalness = lerp( m.Metalness, 0.08 + rust * 0.09, coverage );
+		m.Roughness = lerp( m.Roughness, 0.76 + grit * 0.21, coverage );
+		m.Normal = normalize( lerp( m.Normal, blistered, coverage ) );
+		m.Emission = m.Emission * (1.0 - coverage) + float3( 0.46, 0.058, 0.005 ) * embers;
 	}
-	return NLWShadeWheel( i, m, uv );
+	return ShadingModelStandard::Shade( i, m );
 }
+
 #endif // PS

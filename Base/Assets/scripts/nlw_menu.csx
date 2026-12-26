@@ -1068,7 +1068,7 @@ public sealed class NLWRoadKit : BaseSandboxWeapon
 			return null;
 		}
 		if ( !car.AimAtEngine( eye.Position, eye.Forward, Reach ) ) return null;
-		if(car.TankExploded || car.IntakeUnderwater)return null;
+		if(car.TankExploded || car.IntakeUnderwater || car.OnFire)return null;
 		if ( admin ? car.EngineHealth >= 100f : !car.EngineFailed )
 		{
 			_hint = NLWText.Get("nlw.ui.105f4ed98193")+$"{car.EngineHealth:0}%   •   "+(admin ? NLWText.Get("nlw.ui.a704ca3760e2") : NLWText.Get("nlw.ui.0caac0781e99"));

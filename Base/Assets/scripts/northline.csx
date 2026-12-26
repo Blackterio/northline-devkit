@@ -3501,8 +3501,24 @@ private void RoadJets()
 	public float FuelLiters => Math.Clamp( FuelFraction, 0f, 1f ) * FuelCapacity;
 	public bool FuelLeaking => !TankExploded && FuelFraction > 0f && TankIntegrity < 85f;
 	internal bool EngineFailed => Hydrolocked || EngineHealth <= 5f;
-	public bool CanStartEngine => !TankExploded && FuelFraction > 0f && !EngineFailed;
-	internal float EngineSmokeIntensity => TankExploded || IntakeUnderwater ? 0f : Math.Clamp( (48f - EngineHealth) / 48f, 0f, 1f );
+	internal bool OnFire => Damage.IsValid() && Damage.DetonateAt>0f;
+	[Sync(SyncFlags.FromHost)] public float StalledUntil {get;private set;}
+	internal void StallMotor()
+	{
+		if(!Networking.IsHost || !IgnitionOn || !CanStartEngine)return;
+		SetIgnition(false);
+		ResetNitroFlow();
+		if(HasDriver)StalledUntil=Time.Now+8f;
+	}
+	internal void DisableMotor()
+	{
+		if(!Networking.IsHost)return;
+		EngineHealth=0f;
+		SetIgnition(false);
+		ResetNitroFlow();
+	}
+	public bool CanStartEngine => !TankExploded && !OnFire && FuelFraction > 0f && !EngineFailed;
+	internal float EngineSmokeIntensity => TankExploded || IntakeUnderwater || OnFire ? 0f : Math.Clamp( (48f - EngineHealth) / 48f, 0f, 1f );
 	private float FuelCapacity => MathF.Max( 1f, Handling.TankCapacity );
 	private float EnginePower => MathX.Lerp( 0.22f, 1f, Math.Clamp( (EngineHealth - 5f) / 50f, 0f, 1f ) );
 
@@ -3569,6 +3585,7 @@ private void RoadJets()
 	{
 		if ( !Networking.IsHost || (enabled && !CanStartEngine) ) return;
 		IgnitionOn = enabled;
+		StalledUntil=0f;
 		if ( enabled ) return;
 		_idleAfterExit = false;
 		EngineRunning = false;
@@ -3581,7 +3598,7 @@ private void RoadJets()
 		var reach = Math.Clamp( (impact.Speed - 305f) * 0.032f, 0f, 24f );
 		var intrusion = impact.Point + impact.Inward * reach;
 		var engine=GetComponent<NLWDamage>().EngineCenter;
-		if ( InZone( impact.Point, engine, EngineSize ) || InZone( intrusion, engine, EngineSize ) )
+		if ( impact.Speed < NLWDamage.StallSpeed && (InZone( impact.Point, engine, EngineSize ) || InZone( intrusion, engine, EngineSize )) )
 		{
 			var resistance = Service.IsValid() ? Service.Resilience : 1f;
 			var loss = (impact.Speed - 305f) * 0.071f / resistance;
@@ -3615,7 +3632,7 @@ private void RoadJets()
 
 		if ( !canIgnite || FuelFraction <= 0f || damage < 14f ) return;
 		var ignitionChance = 0.035f + (1f - previous / 100f) * 0.24f + (TankIntegrity <= 0f ? 0.26f : 0f);
-		if ( Game.Random.Float( 0f, 1f ) < ignitionChance ) ExplodeTank( attacker );
+		if ( Game.Random.Float( 0f, 1f ) < ignitionChance ) GetComponent<NLWDamage>().IgniteVehicle(attacker);
 	}
 
 	internal void ExplodeTank( GameObject attacker )
@@ -7852,6 +7869,13 @@ private void UpdateDetail()
 		foreach(var part in _paintedParts)
 			if(part.IsValid() && part!=Chassis)service.ApplyGlassArmor(part);
 	}
+	internal void ScorchPanels(float progress)
+	{
+		if(_paintedParts==null)return;
+		foreach(var part in _paintedParts)
+			if(part.IsValid() && part!=Chassis && part.GameObject.Root==GameObject.Root)
+				part.Attributes.Set("NLWScorched",progress);
+	}
 	internal void BindPaint(ModelRenderer part)
 	{
 		if (!part.IsValid() || string.IsNullOrEmpty(AtlasPath)) return;
@@ -9999,6 +10023,15 @@ public sealed class NLWDamage : Component
 			}
 			ApplyFleetContact();
 		}
+		if(DetonateAt>0f)
+		{
+			if(Drive.IntakeUnderwater)
+			{
+				DetonateAt=0f;
+				_blastAttacker=null;
+			}
+			else if(Time.Now>=DetonateAt)_pendingBlast=true;
+		}
 		if(_pendingBlast)
 		{
 			_pendingBlast=false;
@@ -10416,7 +10449,7 @@ public sealed class NLWDamage : Component
 			_pendingCrashBurst = new NLWCrashBurst {Point=contact.Point, Normal=burstNormal, Speed=burstSpeed};
 		if ( wallCompression && impactSpeed < 105f ) _nextCrashBurst = Time.Now + 0.22f;
 
-		if ( (Time.Now < _nextBodyImpact && impactSpeed < CatastrophicSpeed) || continuing && !wallCompression ) return;
+		if ( (Time.Now < _nextBodyImpact && impactSpeed < StallSpeed) || continuing && !wallCompression ) return;
 		var speed = continuing ? MathF.Min( 900f, impulseSpeed * 1.55f ) : impactSpeed;
 		if ( speed < 65f || _pendingBodyImpact!=null && _pendingBodyImpact.Speed >= speed ) return;
 
@@ -10463,6 +10496,8 @@ public sealed class NLWDamage : Component
 		_pendingBodyImpact = null;
         if(Drive.IsValid() && Drive.Service.IsValid())impact.Speed*=Drive.Service.FieldProtection(impact.Point);
 		if ( !impact.CompressionOnly ) NotifyImpact( impact.Inward, impact.Speed );
+		if (!impact.CompressionOnly && impact.Speed >= CatastrophicSpeed) Drive.DisableMotor();
+		else if (!impact.CompressionOnly && impact.Speed >= StallSpeed) Drive.StallMotor();
 		var chassis = Chassis;
 		if ( !chassis.IsValid() || !chassis.Model.IsValid() || chassis.Model.IsError ) return;
 
@@ -10507,11 +10542,6 @@ public sealed class NLWDamage : Component
 			depth = MathX.Lerp( 1.15f, 3.2f, (impact.Speed - 165f) / (DentSpeed - 165f) );
 		}
 		if ( deformBody || dentShader ) AddBodyDent( chassis, null, crushPoint, inward, travel, radius, depth, !deformBody, point, crush );
-		if (!impact.CompressionOnly && impact.Speed >= CatastrophicSpeed)
-		{
-			Drive.ExplodeTank(null);
-			return;
-		}
 		if ( structuralHit && !impact.CompressionOnly )
 			DamageFrame( impact, importedEnd ? severity * severity : severity );
 
@@ -10947,6 +10977,7 @@ public sealed class NLWDamage : Component
 		_pendingBlast=false;
 		_blastAttacker=null;
 		BurnUntil=0f;
+		DetonateAt=0f;
 		Drive.RepairHydrolock();
 		Drive.ResetWheels();
 		_nextBodyImpact=Time.Now+0.18f;
@@ -10963,7 +10994,7 @@ public sealed class NLWDamage : Component
 	{
 		PassToolColor();
 		if(!Chassis.IsValid() || !Drive.IsValid())return;
-		if(Drive.QuietFrame && !Drive.TankExploded)return;
+		if(Drive.QuietFrame && !Drive.TankExploded && DetonateAt<=0f && !_scorched)return;
 		UpdatePartZones();
 		DrawPanes();
 		UpdateBodyDents();
@@ -10982,6 +11013,7 @@ public sealed class NLWDamage : Component
 		if(body.IsValid())body.Tint=_toolColor;
 	}
 
+	internal const float StallSpeed=1000f;
 	private const float CatastrophicSpeed=1480f;
 	private bool _pendingBlast;
 	private GameObject _blastAttacker;
@@ -10991,6 +11023,7 @@ public sealed class NLWDamage : Component
 	{
 		if(!Networking.IsHost)return;
 		_pendingBlast=false;
+		DetonateAt=0f;
 		if(_lamps.IsValid())
 		{
 			_lamps.BrokenBanks=3;
@@ -11169,7 +11202,7 @@ public sealed class NLWDamage : Component
 		}
 		if(IsBlast(hit))
 		{
-			if(!_pendingBlast)
+			if(!_pendingBlast && DetonateAt<=0f)
 			{
 				_pendingBlast=true;
 				_blastAttacker=hit.Attacker;
@@ -11217,8 +11250,13 @@ public sealed class NLWDamage : Component
 		if(ArmoredHull)amount*=.35f;
 		var direction=(local-WorldTransform.PointToLocal(hit.Origin)).Normal;
 		if(NLWDrive.ShotCrossesZone(local,direction,EngineCenter,EngineSize*0.5f,0f,19f))
+		{
+			bool alreadyFailed=Drive.EngineHealth<=5f;
 			Drive.EngineHealth=MathF.Max(0f,Drive.EngineHealth-amount*0.86f);
-		if(NLWDrive.ShotCrossesZone(local,direction,TankCenter,TankSize*0.5f,0f,24f))
+			if(alreadyFailed && DetonateAt<=0f && Game.Random.Float(0f,1f)<.5f)
+				IgniteVehicle(hit.Attacker);
+		}
+		else if(NLWDrive.ShotCrossesZone(local,direction,TankCenter,TankSize*0.5f,0f,24f))
 			Drive.DamageTank(local,amount*0.79f,hit.Attacker,true);
 		if(!Drive.TankExploded)ChipPaint(hit.Position,hit.Normal.IsNearZeroLength?(hit.Origin-hit.Position).Normal:hit.Normal);
 	}
@@ -11339,41 +11377,17 @@ public sealed class NLWDamage : Component
 	private bool _scorched;
 	private Color _oldTint;
 
-	private ParticleEffect FireLayer(string texture,int capacity,float life,float size,bool smoke,bool embers)
+	private const float IgnitionDuration=10f;
+	[Sync(SyncFlags.FromHost)] public float DetonateAt {get;private set;}
+	private float _shownScorch;
+
+	internal void IgniteVehicle(GameObject attacker)
 	{
-		var obj=Scene.CreateObject(false);
-		obj.Flags|=GameObjectFlags.NotNetworked|GameObjectFlags.NotSaved;
-		obj.SetParent(_fireRoot,false);
-		var fx=obj.Components.Create<ParticleEffect>();
-		fx.MaxParticles=capacity;
-		fx.LocalSpace=0f;
-		fx.Lifetime=FragmentRange(life*.65f,life);
-		fx.InitialScale=FragmentRange(size*.55f,size);
-		fx.Damping=smoke ? .7f : 1.55f;
-		fx.ApplyColor=false;
-		fx.ApplyAlpha=true;
-		fx.Alpha=new ParticleFloat
-		{
-			Type=ParticleFloat.ValueType.Curve,Evaluation=ParticleFloat.EvaluationType.Life,
-			CurveA=new Curve(new Curve.Frame(0f,smoke?0f:1f),new Curve.Frame(.22f,smoke ? .63f : 1f),
-				new Curve.Frame(.65f,smoke ? .38f : .64f),new Curve.Frame(1f,0f))
-		};
-		fx.ApplyShape=true;
-		fx.Scale=new ParticleFloat
-		{
-			Type=ParticleFloat.ValueType.Curve,Evaluation=ParticleFloat.EvaluationType.Life,
-			CurveA=new Curve(new Curve.Frame(0f,smoke ? .32f : .85f),new Curve.Frame(.32f,1f),
-				new Curve.Frame(1f,smoke?1.9f:.16f))
-		};
-		var sprites=obj.Components.Create<ParticleSpriteRenderer>();
-		sprites.Sprite=Sprite.FromTexture(Texture.Load(texture));
-		sprites.Additive=!smoke;
-		sprites.Lighting=false;
-		sprites.DepthFeather=smoke?9f:3f;
-		sprites.VelocityStretch=embers;
-		sprites.StretchTime=.027f;
-		obj.Enabled=true;
-		return fx;
+		if(!Networking.IsHost || !Active || !Drive.IsValid() || !Drive.IsRoadVehicle || Drive.TankExploded ||
+			Drive.IntakeUnderwater || _pendingBlast || DetonateAt>0f)return;
+		_blastAttacker=attacker;
+		DetonateAt=Time.Now+IgnitionDuration;
+		Drive.DisableMotor();
 	}
 
 	private void StartFire()
@@ -11387,23 +11401,13 @@ public sealed class NLWDamage : Component
 		_firelight=_fireRoot.Components.Create<PointLight>();
 		_firelight.Shadows=false;
 		_firelight.Radius=250f;
-		_flame=FireLayer("textures/particles/flame/flame_01_side.vtex",220,.82f,65f,false,false);
-		_smoke=FireLayer("textures/particles/smoke/smoke_static_a.vtex",94,3.2f,94f,true,false);
-		_embers=FireLayer("textures/particles/particle_glow_01.vtex",100,1.15f,1.6f,false,true);
+		_flame=NLWFuelSpill.FireLayer(_fireRoot,false,204,.76f,63f);
+		_smoke=NLWFuelSpill.FireLayer(_fireRoot,true,116,3.8f,94f);
+		_embers=NLWFuelSpill.FireLayer(_fireRoot,false,100,1.15f,1.6f,true);
 		_fireRoot.Enabled=true;
         var sound=SoundFile.Load("sounds/effects/fire/fire_burn_loop01.vsnd");
         if(sound.IsValid())_burnLoop=_fireRoot.PlaySound(new SoundEvent{
             Sounds=new List<SoundFile>{sound},Distance=1600f,DistanceAttenuation=true,OcclusionEnabled=true});
-	}
-
-	private void Spark(ParticleEffect fx,Vector3 position,Vector3 velocity,Color color,float scale)
-	{
-		if(!fx.IsValid() || fx.IsFull)return;
-		var puff=fx.Emit(position,1f);
-		puff.Velocity=velocity;
-		puff.Color=color;
-		puff.StartScale*=scale;
-		puff.Size*=scale;
 	}
 
 	[Rpc.Broadcast(NetFlags.HostOnly)]
@@ -11411,6 +11415,7 @@ public sealed class NLWDamage : Component
 	{
 		if(Networking.IsDedicatedServer || !Scene.Camera.IsValid())return;
 		PlayCrashSound("blast",origin);
+		ShakeBlast(origin);
 		if(Drive.IntakeUnderwater || Scene.Camera.WorldPosition.DistanceSquared(origin)>3200f*3200f)return;
 		StartFire();
 		_firelight.LightColor=new Color(26f,11f,3.8f);
@@ -11419,10 +11424,10 @@ public sealed class NLWDamage : Component
 		{
 			var axis=(Vector3.Random+Vector3.Up*.38f).Normal;
 			var p=origin+axis*Game.Random.Float(5f,45f);
-			Spark(_flame,p,axis*Game.Random.Float(125f,435f)+Vector3.Up*84f,
+			NLWFuelSpill.Spark(_flame,p,axis*Game.Random.Float(125f,435f)+Vector3.Up*84f,
 				new Color(3.2f,Game.Random.Float(.48f,1.65f),.14f),1.75f);
-			Spark(_embers,p,axis*Game.Random.Float(340f,790f),new Color(6f,2.3f,.33f),1f);
-			if(j%4==0)Spark(_smoke,p,axis*168f+Vector3.Up*92f,new Color(.046f,.037f,.031f),1.35f);
+			NLWFuelSpill.Spark(_embers,p,axis*Game.Random.Float(340f,790f),new Color(6f,2.3f,.33f),1f);
+			if(j%4==0)NLWFuelSpill.Spark(_smoke,p,axis*168f+Vector3.Up*92f,new Color(.046f,.037f,.031f),1.35f);
 		}
 	}
 
@@ -11441,57 +11446,112 @@ public sealed class NLWDamage : Component
 		StopFire();
 		if(_scorched && Chassis.IsValid())
 		{
-			Chassis.Attributes.Set("NLWScorched",0f);
+			SetScorch(0f);
 			Chassis.Tint=_oldTint;
 		}
 		_scorched=false;
 	}
 
+	private void SetScorch(float value)
+	{
+		_shownScorch=value;
+		Chassis.Attributes.Set("NLWScorched",value);
+		var paint=GetComponent<NLWAppearance>();
+		if(paint.IsValid())paint.ScorchPanels(value);
+	}
+
 	private void UpdateWreck()
 	{
-		if(!Drive.TankExploded)
+		bool wreck=Drive.TankExploded;
+		if(!wreck && DetonateAt<=0f)
 		{
 			if(_scorched || _fireRoot.IsValid())ClearWreck();
 			return;
 		}
+		if(Networking.IsDedicatedServer)return;
+		float progress=wreck?1f:Math.Clamp(1f-(DetonateAt-Time.Now)/IgnitionDuration,0f,1f);
 		if(!_scorched)
 		{
 			_scorched=true;
-			ForgetChips(true);
 			_oldTint=Chassis.Tint;
-			Chassis.Tint=new Color(.20f,.18f,.155f);
-			Chassis.Attributes.Set("NLWScorched",1f);
+			Drive.ProjectSoil(Chassis);
 		}
-		if(Networking.IsDedicatedServer)return;
+		if(wreck && _shownScorch<1f)
+		{
+			ForgetChips(true);
+			Chassis.Tint=new Color(.20f,.18f,.155f);
+			SetScorch(1f);
+		}
+		else if(!wreck && progress*.92f>=_shownScorch+.008f)SetScorch(progress*.92f);
+
 		var remaining=BurnUntil-Time.Now;
-		if(remaining<=0f || Drive.IntakeUnderwater || !Scene.Camera.IsValid() ||
+		if((wreck && remaining<=0f) || Drive.IntakeUnderwater || !Scene.Camera.IsValid() ||
 			Scene.Camera.WorldPosition.DistanceSquared(WorldPosition)>3200f*3200f)
 		{
 			if(_fireRoot.IsValid())StopFire();
 			return;
 		}
 		StartFire();
-		var power=Math.Clamp(remaining/4f,0f,1f);
-        if(_burnLoop.IsValid())_burnLoop.Volume=power*NLWAudioLevels.Impact();
-		var flash=Math.Clamp(1f-(BurnDuration-remaining)*3.8f,0f,1f);
+		var power=wreck?Math.Clamp(remaining/5f,0f,1f):.48f+.52f*progress;
+		if(_burnLoop.IsValid())_burnLoop.Volume=power*NLWAudioLevels.Impact();
+		var flash=wreck?Math.Clamp(1f-(BurnDuration-remaining)*3.8f,0f,1f):0f;
 		_firelight.Radius=power*255f+flash*285f;
-		_firelight.LightColor=new Color(4.6f,1.36f,.18f)*(power*Game.Random.Float(.72f,1.12f)+flash*5f);
-		_fireCarry+=MathF.Min(Time.Delta,.1f)*(Drive.Distant?55f:198f)*power;
+		var flicker=1f+.12f*MathF.Sin(Time.Now*19f)+.09f*MathF.Sin(Time.Now*31f);
+		_firelight.LightColor=new Color(5.2f,1.51f,.22f)*(power*flicker+flash*5f);
+		_fireCarry+=MathF.Min(Time.Delta,.1f)*(Drive.Distant?49f:142f)*power;
 		int count=(int)_fireCarry;
 		_fireCarry-=count;
 		var velocity=Body.IsValid()?Body.Velocity*.36f:Vector3.Zero;
+		float size=Drive.IsBike?.56f:Drive.IsQuad?.72f:1f;
 		for(int j=0;j<count;j++)
 		{
 			var k=_fireIndex++;
-			var source=k%3==0?EngineCenter:k%3==1?TankCenter:Vector3.Up*14f;
-			var offset=new Vector3(Game.Random.Float(-23f,23f),Game.Random.Float(-.39f,.39f)*TrackWidth,11f);
-			var point=WorldTransform.PointToWorld(source+offset);
-			var rise=Vector3.Up*Game.Random.Float(52f,158f)+Vector3.Random*27f;
-			var hot=k%4==0;
-			Spark(_flame,point,rise+velocity,hot?new Color(2.6f,1.15f,.17f):new Color(1.7f,.32f,.043f),power);
-			if(k%7==0)Spark(_smoke,point+Vector3.Up*37f,rise*.95f+velocity,new Color(.032f,.028f,.025f),power);
-			if(k%5==0)Spark(_embers,point,rise*1.6f+velocity,new Color(4.2f,1.3f,.16f),power);
+			int vent=k%7;
+			bool engine=vent<3 || !Drive.IsRoadVehicle;
+			Vector3 source;
+			if(engine)
+			{
+				float width=Math.Clamp(EngineSize.y*.27f,4f,22f);
+				float top=Math.Clamp(EngineSize.z*.31f,4f,17f);
+				source=EngineCenter+new Vector3(Game.Random.Float(-12f,12f),
+					(vent%3-1)*width+Game.Random.Float(-4f,4f),top);
+			}
+			else
+			{
+				int wheel=vent-3;
+				float radius=Drive.ConfiguredWheelRadius(wheel);
+				float side=Drive.IsBike?0f:(wheel%2==0?1f:-1f);
+				source=NominalWheelAnchor(wheel)+new Vector3(Game.Random.Float(-.68f,.68f),side*.26f,.64f)*radius;
+			}
+			var point=WorldTransform.PointToWorld(source);
+			var rise=Vector3.Up*Game.Random.Float(61f,122f)+Vector3.Random*16f;
+			var hot=k%3==0;
+			float intensity=(engine?1f:.79f)*size*power;
+			NLWFuelSpill.Spark(_flame,point,rise+velocity,hot?new Color(2.5f,1.17f,.23f):new Color(1.82f,.40f,.053f),intensity);
+			if(k%5==0)NLWFuelSpill.Spark(_smoke,point+Vector3.Up*(21f*intensity),rise*1.18f+velocity,
+				new Color(.041f,.035f,.032f),intensity);
+			if(k%9==0)NLWFuelSpill.Spark(_embers,point,rise*1.65f+velocity,new Color(4.2f,1.3f,.16f),power);
 		}
+	}
+
+		private const float BlastShakeRadius = 20f / .0254f;
+
+	private void ShakeBlast(Vector3 origin)
+	{
+		var camera = Scene.Camera;
+		if(!camera.IsValid())return;
+
+		var listener = camera.WorldPosition;
+		foreach(var player in Scene.GetAllComponents<PlayerController>())
+		{
+			if(!player.Active || player.IsProxy || (Networking.IsActive && player.Network.Owner != Connection.Local))continue;
+			listener = player.WorldPosition;
+			break;
+		}
+		var distance = listener.Distance(origin);
+		if(distance >= BlastShakeRadius)return;
+		var amplitude = 12f * (1f - distance / BlastShakeRadius);
+		camera.AddShake(amplitude, 35f, .85f);
 	}
 
 	private const int MaxChips=24;
@@ -23978,6 +24038,8 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 
     private Panel _dash;
     private Panel _fieldReticle;
+    private Panel _stallHint;
+    private int _stallKeyRevision;
     private NLWInstruments _instruments;
     private bool _gameHudVisible=true;
     private bool ShowInstruments => _gameHudVisible && NLWPreferences.ShowHud();
@@ -23993,6 +24055,7 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
     {
         if(_instruments!=null)_instruments.Release();
         _instruments=null;
+        _stallHint=null;
         if(!_dash.IsValid())return;
         CloseWheel();
         if(_panel.IsValid())_panel.DeleteChildren();
@@ -24009,6 +24072,7 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
     private void BuildDashboard()
     {
         _panel.DeleteChildren();
+        _stallHint=null;
         _panel.Card=null;
         _panel.EndOrbit();
         _panel.SetClass("interactive",false);
@@ -24024,13 +24088,33 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
         _fieldReticle.Style.Opacity=0f;
         _refresh=0f;
     }
+    private void UpdateStallHint(bool available)
+    {
+        if(!available || _car.StalledUntil<=Time.Now || _car.IgnitionOn || _car.EngineRunning || !_car.CanStartEngine)
+        {
+            if(_stallHint.IsValid())_stallHint.Delete();
+            _stallHint=null;
+            return;
+        }
+        if(_stallHint.IsValid() && _stallKeyRevision==NLWKeys.Revision())return;
+        if(_stallHint.IsValid())_stallHint.Delete();
+        _stallKeyRevision=NLWKeys.Revision();
+        _stallHint=Box(_panel,"nlw-stall");
+        Symbol(_stallHint,WheelIcon(10)).AddClass("stall-power");
+        var text=Box(_stallHint,"stall-copy");
+        Line(text,"stall-title",NLWText.Get("nlw.ui.e71facf346d6"));
+        var key=NLWKeys.Key(NLWKeys.Radial)=="MOUSE3"?NLWText.Get("nlw.ui.6ca02c7bdfea"):NLWKeys.Display(NLWKeys.Radial);
+        Line(text,"stall-action",NLWText.Get("nlw.ui.9eadc7c58788")
+            .Replace("{Radial}",key).Replace("{Start}",WheelTitle(10)));
+    }
     private void RidePanel(BaseChair seat,bool driving)
     {
         if(!_dash.IsValid() || _instruments==null)BuildDashboard();
         var rider=seat.GetOccupant();
+        bool visible=ShowInstruments;
+        UpdateStallHint(visible && driving && !_deckFocus);
         if(_deckFocus){DeckHover();return;}
         WheelControls(rider,driving);
-        bool visible=ShowInstruments;
         if(_fieldReticle.IsValid())_fieldReticle.Style.Opacity=visible && driving && FieldAiming?1f:0f;
         if(Time.Now<_refresh)return;
         _refresh=Time.Now+0.033f;
@@ -25837,6 +25921,26 @@ public sealed class NLWFuelSpill : Component
 		_nextDamage = Time.Now + 0.6f;
 		_heat.Radius = Radius + 10f;
 		_heat.Apply();
+		SpreadFire();
+	}
+
+	private void SpreadFire()
+	{
+		var origin=WorldPosition+WorldRotation.Up*4f;
+		var reach=Radius+26f;
+		foreach(var obj in Scene.FindInPhysics(new Sphere(origin,reach)))
+		{
+			if(!obj.IsValid())continue;
+			var car=obj.GetComponentInParent<NLWDrive>();
+			if(!car.IsValid() || !car.Active || !car.IsRoadVehicle || car.TankExploded || car.OnFire ||
+				car.IntakeUnderwater || !car.Body.IsValid() || !car.Body.PhysicsBody.IsValid())continue;
+			var near=car.Body.PhysicsBody.FindClosestPoint(origin);
+			if(near.DistanceSquared(origin)>reach*reach)continue;
+			var obstruction=Scene.Trace.Ray(origin,near).IgnoreGameObjectHierarchy(car.GameObject)
+				.IgnoreGameObjectHierarchy(GameObject).WithoutTags("player","trigger").Run();
+			if(obstruction.Hit || obstruction.StartedSolid)continue;
+			if(car.Damage.IsValid())car.Damage.IgniteVehicle(_heat.Attacker);
+		}
 	}
 
 	protected override void OnUpdate()
@@ -25846,9 +25950,9 @@ public sealed class NLWFuelSpill : Component
 			_drawnFuel = Fuel;
 			_drawnFire = Burning;
 			UpdateBounds();
-			PaintSurface();
+			if ( !Networking.IsDedicatedServer ) PaintSurface();
 		}
-		if ( !Burning || Fuel <= 0f ) return;
+		if ( !Burning || Networking.IsDedicatedServer || Fuel <= 0f ) return;
 		EmitFlame();
 	}
 
@@ -25866,66 +25970,160 @@ public sealed class NLWFuelSpill : Component
 		{
 			_surface = new SceneDynamicObject( Scene.SceneWorld )
 			{
-				Transform = new Transform(Vector3.Zero,Rotation.Identity),
+				Transform = new Transform( Vector3.Zero, Rotation.Identity ),
 				Material = Material.FromShader( "shaders/nlw_fuel_spill.shader" )
 			};
 			_surface.Flags.IsOpaque = false;
 			_surface.Flags.IsTranslucent = true;
 			_surface.Flags.CastShadows = false;
 		}
-		var alpha = Math.Clamp( Fuel * 1.4f, 0.24f, 1f );
-		var a = SurfaceVertex( -1f, -1f, alpha );
-		var b = SurfaceVertex( 1f, -1f, alpha );
-		var c = SurfaceVertex( -1f, 1f, alpha );
-		var d = SurfaceVertex( 1f, 1f, alpha );
+		var alpha = Math.Clamp( Fuel * 1.4f, Burning ? .12f : .45f, 1f );
+		var ground = new Vector4( WorldRotation.Up, WorldPosition.x * .17f + WorldPosition.y * .37f );
+		var a = SurfaceVertex( -1f, -1f, alpha, ground );
+		var b = SurfaceVertex( 1f, -1f, alpha, ground );
+		var c = SurfaceVertex( -1f, 1f, alpha, ground );
+		var d = SurfaceVertex( 1f, 1f, alpha, ground );
 		_surface.Bounds = new BBox( WorldPosition - Vector3.One * Radius, WorldPosition + Vector3.One * Radius ).Grow( 2f );
 		_surface.Init( Graphics.PrimitiveType.Triangles );
-		foreach(var vertex in new Vertex[]{a,b,c,c,b,d})_surface.AddVertex(vertex);
+		_surface.AddVertex( a );
+		_surface.AddVertex( b );
+		_surface.AddVertex( c );
+		_surface.AddVertex( c );
+		_surface.AddVertex( b );
+		_surface.AddVertex( d );
 	}
 
-	private Vertex SurfaceVertex( float x, float y, float alpha ) => new Vertex()
+	private Vertex SurfaceVertex( float x, float y, float alpha, Vector4 ground ) => new Vertex()
 	{
 		Position = WorldPosition + (WorldRotation.Forward * x + WorldRotation.Left * y) * Radius,
-		TexCoord0 = new Vector4( x, y, alpha, Burning ? 1f : 0f )
+		TexCoord0 = new Vector4( x, y, alpha, Burning ? 1f : 0f ),
+		TexCoord1 = ground
 	};
+
+	private GameObject _fireRoot;
+	private ParticleEffect _smoke;
+	private int _fireIndex;
+
+	private static ParticleFloat FireRange( float min, float max ) => new ParticleFloat()
+	{
+		Type = ParticleFloat.ValueType.Range, Evaluation = ParticleFloat.EvaluationType.Seed,
+		Constants = new Vector4( min, max, 0f, 0f )
+	};
+
+	internal static ParticleEffect FireLayer( GameObject root, bool smoke, int capacity, float life, float size, bool embers = false )
+	{
+		var obj = root.Scene.CreateObject( false );
+		obj.Flags |= GameObjectFlags.NotNetworked | GameObjectFlags.NotSaved;
+		obj.SetParent( root, false );
+		var fx = obj.Components.Create<ParticleEffect>();
+		fx.MaxParticles = capacity;
+		fx.LocalSpace = 0f;
+		fx.Lifetime = FireRange( life * .65f, life );
+		fx.InitialScale = FireRange( size * .67f, size );
+		fx.Damping = smoke ? .65f : 1.55f;
+		fx.SheetSequence = !embers;
+		if ( !embers )
+		{
+			fx.SequenceFitToLifetime = false;
+			fx.SequenceTime = FireRange( 0f, 1f );
+			fx.SequenceSpeed = smoke ? FireRange( .3f, .65f ) : FireRange( .8f, 1.55f );
+			fx.ApplyRotation = true;
+			fx.InitialRoll = smoke ? FireRange( -150f, 150f ) : FireRange( -12f, 12f );
+		}
+		fx.ApplyColor = false;
+		fx.ApplyAlpha = true;
+		fx.Alpha = new ParticleFloat
+		{
+			Type = ParticleFloat.ValueType.Curve, Evaluation = ParticleFloat.EvaluationType.Life,
+			CurveA = new Curve( new Curve.Frame( 0f, smoke ? 0f : .58f ), new Curve.Frame( .2f, smoke ? .62f : 1f ),
+				new Curve.Frame( .65f, smoke ? .4f : .63f ), new Curve.Frame( 1f, 0f ) )
+		};
+		fx.ApplyShape = true;
+		fx.Scale = new ParticleFloat
+		{
+			Type = ParticleFloat.ValueType.Curve, Evaluation = ParticleFloat.EvaluationType.Life,
+			CurveA = new Curve( new Curve.Frame( 0f, smoke ? .35f : .76f ), new Curve.Frame( .32f, 1f ),
+				new Curve.Frame( 1f, smoke ? 1.9f : .19f ) )
+		};
+		var sprites = obj.Components.Create<ParticleSpriteRenderer>();
+		var texture = embers ? "textures/particles/particle_glow_01.vtex" :
+			smoke ? "textures/particles/smoke/smoke_loop_d.vtex" : "textures/particles/flame/flame_01_side.vtex";
+		sprites.Sprite = Sprite.FromTexture( Texture.Load( texture ) );
+		sprites.Additive = !smoke;
+		sprites.Lighting = false;
+		sprites.DepthFeather = smoke ? 7f : 2f;
+		sprites.VelocityStretch = embers;
+		sprites.StretchTime = .027f;
+		obj.Enabled = true;
+		return fx;
+	}
+
+	internal static void Spark( ParticleEffect fx, Vector3 position, Vector3 velocity, Color color, float scale )
+	{
+		if ( !fx.IsValid() || fx.IsFull ) return;
+		var puff = fx.Emit( position, 1f );
+		puff.Velocity = velocity;
+		puff.Color = color;
+		puff.StartScale *= scale;
+		puff.Size *= scale;
+	}
+
+	private void StopFire()
+	{
+		if ( _fireRoot.IsValid() ) _fireRoot.Destroy();
+		_fireRoot = null;
+		_flame = _smoke = null;
+		_light = null;
+		_emissions = 0f;
+		_fireIndex = 0;
+	}
 
 	private void EmitFlame()
 	{
-		if ( !_flame.IsValid() )
+		if ( !Scene.Camera.IsValid() || Scene.Camera.WorldPosition.DistanceSquared( WorldPosition ) > 2200f * 2200f )
 		{
-			var obj = Scene.CreateObject( false );
-			obj.Name = "Spilled fuel fire";
-			obj.Flags |= GameObjectFlags.NotNetworked | GameObjectFlags.NotSaved;
-			obj.SetParent( GameObject, false );
-			_flame = obj.Components.Create<ParticleEffect>();
-			_flame.MaxParticles = 104;
-			_flame.InitialScale = 18f;
-			_flame.Lifetime = 0.49f;
-			_flame.Gradient = new Color( 1.5f, 0.46f, 0.061f );
-			_flame.Alpha = new ParticleFloat
-			{
-				Type = ParticleFloat.ValueType.Curve, Evaluation = ParticleFloat.EvaluationType.Life,
-				CurveA = new Curve( new Curve.Frame( 0f, 0.78f ), new Curve.Frame( 0.64f, 0.57f ), new Curve.Frame( 1f, 0f ) )
-			};
-			var sprites = obj.Components.Create<ParticleSpriteRenderer>();
-			sprites.Sprite = Sprite.FromTexture( Texture.Load( "textures/particles/flame/flame_01_side.vtex" ) );
-			sprites.Additive = true;
-			sprites.DepthFeather = 3f;
-			_light = obj.Components.Create<PointLight>();
-			_light.Shadows = false;
-			obj.LocalPosition = Vector3.Up * 3f;
-			obj.Enabled = true;
+			if ( _fireRoot.IsValid() ) StopFire();
+			return;
 		}
-		_light.Radius = Radius * 3.6f;
-		_light.LightColor = new Color( 1.4f, 0.42f, 0.065f ) * (1f + 0.14f * MathF.Sin( Time.Now * 27f ));
-		_emissions += (33f + Radius * 1.18f) * MathF.Min( Time.Delta, 0.1f );
-		var count = (int)_emissions;
-		_emissions -= count;
-		for ( var i = 0; i < count && !_flame.IsFull; i++ )
+		if ( !_fireRoot.IsValid() )
 		{
-			var offset = new Vector3( Game.Random.Float( -0.62f, 0.62f ), Game.Random.Float( -0.62f, 0.62f ), 0f ) * Radius;
-			var puff = _flame.Emit( WorldPosition + WorldRotation * offset + Vector3.Up * 2f, 1f );
-			puff.Velocity += Vector3.Up * Game.Random.Float( 9f, 23f );
+			_fireRoot = Scene.CreateObject( false );
+			_fireRoot.Name = "Northline fuel fire";
+			_fireRoot.Flags |= GameObjectFlags.NotNetworked | GameObjectFlags.NotSaved;
+			_fireRoot.SetParent( GameObject, false );
+			_fireRoot.LocalPosition = Vector3.Up * 9f;
+			_light = _fireRoot.Components.Create<PointLight>();
+			_light.Shadows = false;
+			_flame = FireLayer( _fireRoot, false, 48, .63f, 32f );
+			_smoke = FireLayer( _fireRoot, true, 20, 1.95f, 41f );
+			_fireRoot.Enabled = true;
+		}
+		var radius = Radius;
+		var phase = Time.Now + WorldPosition.x * .03f;
+		var pulse = 1f + .11f * MathF.Sin( phase * 25f ) + .09f * MathF.Sin( phase * 14f );
+		var power = Math.Clamp( Fuel * 2.5f, .18f, 1f );
+		var scale = (.29f + radius * .029f) * (.5f + .5f * power);
+		var distant = Scene.Camera.WorldPosition.DistanceSquared( WorldPosition ) > 900f * 900f;
+		_light.Radius = radius * 4.8f * pulse;
+		_light.LightColor = new Color( 3.9f, 1.18f, .16f ) * (pulse * power);
+		_emissions += (19f + radius * 1.42f) * MathF.Min( Time.Delta, .1f ) * (distant ? .42f : 1f);
+		int count = (int)_emissions;
+		_emissions -= count;
+		for ( int i = 0; i < count; i++ )
+		{
+			var angle = Game.Random.Float( 0f, MathF.PI * 2f );
+			var r = MathF.Sqrt( Game.Random.Float( 0f, 1f ) );
+			var offset = new Vector3( MathF.Cos( angle ) * .72f, MathF.Sin( angle ) * .63f, 0f ) * (r * radius);
+			var point = WorldPosition + WorldRotation * offset;
+			var drift = Vector3.Forward * (9f * MathF.Sin( phase * 4f )) + Vector3.Random * 7f;
+			var rise = Vector3.Up * (Game.Random.Float( 30f, 75f ) * scale) + drift;
+			int k = _fireIndex++;
+			var hot = k % 3 == 0;
+			var tint = hot ? new Color( 3.1f, 1.4f, .28f ) : new Color( 2.05f, .39f, .045f );
+			Spark( _flame, point + Vector3.Up * (4f * scale), rise, tint, scale * (1.2f - .4f * r) );
+			if ( k % 6 == 0 )
+				Spark( _smoke, point + Vector3.Up * (18f * scale), Vector3.Up * 60f + drift * 1.6f,
+					new Color( .046f, .04f, .035f ), scale );
 		}
 	}
 
@@ -25933,8 +26131,7 @@ public sealed class NLWFuelSpill : Component
 	{
 		_surface?.Delete();
 		_surface = null;
-		if ( _flame.IsValid() ) _flame.GameObject.Destroy();
-		_flame = null;
+		StopFire();
 		_drawnFuel = -1f;
 		if ( _hitbox.IsValid() ) _hitbox.Enabled = false;
 	}

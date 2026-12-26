@@ -106,6 +106,10 @@ Only the host can change vehicle state. Each peer can listen for changes. Read t
 
 For headlights, use 0 for off, 1 for low beam and 2 for high beam. For signals, use 0 for off, 1 for left, 2 for right and 3 for hazards. The engine callback reports actual running state. Turning on the ignition alone cannot start an empty car.
 
+Road vehicles use the host's impact speed along the surface normal, limited by the collision impulse. A serious collision cuts the ignition. Check `CanStartEngine` before requesting a restart. A critical collision disables the engine until repair. A failed engine can catch fire when hit by another bullet. Test the placement of `NLWDamage.EngineCenter`, `EngineSize` and both pairs of wheel anchors on custom bodies. These positions determine where the flames and smoke appear.
+
+The current Northline Vehicles subscription supplies the fire and restart logic. Read `NLWDrive.StalledUntil` and `NLWDamage.DetonateAt` as host-controlled deadlines in scene seconds. A zero value means the corresponding timer is inactive. Compare deadlines with `Time.Now`. The built-in prompt uses the local driver's radial menu binding.
+
 Keep the action returned by each subscription. Call it when your component disconnects or changes vehicles. Call `Watch` with the new car when the driver changes vehicles.
 
 ```csharp

@@ -667,6 +667,26 @@ void SharpenChromeReflection( inout Material m, float coverage )
 	#endif
 }
 
+float NLWScorchCoverage( PixelInput i, float patches, float flakes )
+{
+	float4 r = float4( i.BodyPosition, 1.0 );
+	float3 p = float3( dot( r, SoilBasisX ), dot( r, SoilBasisY ), dot( r, SoilBasisZ ) );
+	float4 front = (SoilWheel0 + SoilWheel1) * 0.5;
+	float4 rear = (SoilWheel2 + SoilWheel3) * 0.5;
+	float3 hood = front.xyz + float3( 0, 0, front.w * 1.35 );
+	float hoodDistance = length( (p - hood) * float3( 0.84, 0.80, 1.0 ) );
+	front.y += abs( SoilWheel0.y - SoilWheel1.y ) * 0.5;
+	rear.y += abs( SoilWheel2.y - SoilWheel3.y ) * 0.5;
+	p.y = abs( p.y );
+	float frontDistance = length( p - front.xyz - float3( 0, 0, front.w * 0.72 ) );
+	float rearDistance = length( p - rear.xyz - float3( 0, 0, rear.w * 0.72 ) );
+	float span = max( abs( front.x - rear.x ) * 0.52, 36.0 );
+	float travel = saturate( min( hoodDistance, min( frontDistance, rearDistance ) ) / span );
+	float edge = (patches - 0.5) * 0.26 + (flakes - 0.5) * 0.12;
+	float onset = clamp( 0.07 + 0.68 * travel + edge, 0.055, 0.91 );
+	return smoothstep( -0.055, 0.085, NLWScorched - onset );
+}
+
 [shader( "pixel" )] float4 MainPs( PixelInput i ) : SV_Target0
 {
 	NorthlineClipOutlet( i.NorthlineCut );
@@ -680,24 +700,11 @@ void SharpenChromeReflection( inout Material m, float coverage )
 		bool badgeLocation = all( abs( i.RestPosition - float3( 0.0, 104.74, 19.7 ) ) < float3( 2.15, 1.83, 1.58 ) );
 		clip( badgeLocation ? -1.0 : 1.0 );
 	}
-	[branch] if ( NLWScorched > 0.5 )
+	[branch] if ( NLWScorched >= 1.0 )
 	{
 		if ( GrimeCutout > 0.5 ) clip( NorthlineSample( g_tColor, uv ).a - 0.45 );
-		float3 p = i.RestPosition;
-		float patchiness = Grain( p * 0.058 );
-		float flakes = Grain( p * 0.36 );
-		float grit = Grain( p * 1.65 );
-		float rust = smoothstep( 0.53, 0.82, patchiness * 0.7 + flakes * 0.3 );
-		float ash = smoothstep( 0.55, 0.82, flakes * 0.56 + grit * 0.44 ) * (1.0 - rust);
-		float3 soot = float3( 0.012, 0.011, 0.010 ) * (0.52 + patchiness);
-		m.Albedo = lerp( soot, float3( 0.097, 0.032, 0.012 ), rust * 0.82 );
-		m.Albedo = lerp( m.Albedo, float3( 0.153, 0.143, 0.130 ), ash * 0.38 );
-		m.Metalness = 0.08 + rust * 0.09;
-		m.Roughness = 0.76 + grit * 0.21;
-		m.Normal = FoldNormal( i.vPositionWithOffsetWs, normalize( i.vNormalWs ), (flakes + grit) * 0.035 );
-		return ShadingModelStandard::Shade( i, m );
 	}
-	if ( GrimeSurface > 0.5 || NLWWheel > 0.5 )
+	else if ( GrimeSurface > 0.5 || NLWWheel > 0.5 )
 	{
 		bool wheel = GrimeSurface > 1.5 || NLWWheel > 0.5;
 		bool rubber = GrimeSurface > 1.5 && GrimeSurface < 2.5;
@@ -755,65 +762,66 @@ void SharpenChromeReflection( inout Material m, float coverage )
 		ApplyMud( m, dirt );
 		m.Normal = FoldNormal( i.vPositionWithOffsetWs, m.Normal, dirt.Height + patina * (1.0 - dirt.Coverage) );
 		SharpenChromeReflection( m, chrome * (1.0 - dirt.Coverage) );
-		return ShadingModelStandard::Shade( i, m );
 	}
-	PaintDamage damage = EvaluateDamage( m.WorldPosition, normalize( i.vNormalWs ) );
-	bool metalTrim = MetalTrim > 0.5;
-	bool secondary = SecondaryPaint > 0.5;
-	float3 paint = NorthlineSample( g_tColor, uv ).rgb * i.vVertexColor.rgb;
-	// Printed panels share factory clear coat, film, soil and deformation.
-	// Keep the sheet's calibrated colours independent of the spawn palette.
-	bool printed = PrintedBody > 0.5;
-	if ( printed && GrimeColorIndex > 0.0 )
-		paint = NorthlineSample( Bindless::GetTexture2DSrgb( (int)GrimeColorIndex ), uv ).rgb;
-	// Police sign sheet 2 shares the roof with inset trunk and bumper faces.
-	// These are real panels, so keep them opaque and match the black body paint.
-	if ( PrintedBody > 1.5 && i.RestPosition.z < 1.0 )
-		paint = float3( 0.0052, 0.0056, 0.0086 );
-	float coatCoverage = 0.0;
-	float coatHeight = 0.0;
-	float flakes = 0.0;
-	if ( !metalTrim )
+	else
 	{
-		float3 pigment = NorthlineBodyPaintTint.rgb;
-		if ( NorthlineSurface > 0.5 )
+		PaintDamage damage = EvaluateDamage( m.WorldPosition, normalize( i.vNormalWs ) );
+		bool metalTrim = MetalTrim > 0.5;
+		bool secondary = SecondaryPaint > 0.5;
+		float3 paint = NorthlineSample( g_tColor, uv ).rgb * i.vVertexColor.rgb;
+		// Printed panels share factory clear coat, film, soil and deformation.
+		// Keep the sheet's calibrated colours independent of the spawn palette.
+		bool printed = PrintedBody > 0.5;
+		if ( printed && GrimeColorIndex > 0.0 )
+			paint = NorthlineSample( Bindless::GetTexture2DSrgb( (int)GrimeColorIndex ), uv ).rgb;
+		// Police sign sheet 2 shares the roof with inset trunk and bumper faces.
+		// These are real panels, so keep them opaque and match the black body paint.
+		if ( PrintedBody > 1.5 && i.RestPosition.z < 1.0 )
+			paint = float3( 0.0052, 0.0056, 0.0086 );
+		float coatCoverage = 0.0;
+		float coatHeight = 0.0;
+		float flakes = 0.0;
+		if ( !metalTrim )
 		{
-			// The palette is display RGB. Compress bright finishes uniformly to retain their hue.
-			float peak = max( pigment.r, max( pigment.g, pigment.b ) );
-			pigment = pow( saturate( pigment / (1.0 + 0.78 * peak * peak) ), 2.2 ) * 0.84 + 0.003;
+			float3 pigment = NorthlineBodyPaintTint.rgb;
+			if ( NorthlineSurface > 0.5 )
+			{
+				// The palette is display RGB. Compress bright finishes uniformly to retain their hue.
+				float peak = max( pigment.r, max( pigment.g, pigment.b ) );
+				pigment = pow( saturate( pigment / (1.0 + 0.78 * peak * peak) ), 2.2 ) * 0.84 + 0.003;
+			}
+			if ( !printed ) paint *= pigment;
+			else if ( NLWLettering > 4.5 )
+			{
+				// RUNE stores tint coverage in alpha. The artwork itself is opaque.
+				paint = lerp( paint, paint * pigment, NorthlineSample( g_tColor, uv ).a );
+			}
+			else if ( NLWLettering > 3.5 )
+			{
+				// Keep the green bands, dark markings and exposed metal through a respray.
+				float enamel = smoothstep( 0.1, 0.42, paint.r - paint.b ) * smoothstep( 0.04, 0.17, paint.g - paint.b );
+				if ( NorthlineBodyPaintTint.w < 0.5 ) paint = lerp( paint, pigment * (0.45 + paint.r), enamel );
+			}
+			else if ( NLWLettering > 0.5 && NorthlineBodyPaintTint.w < 0.5 )
+			{
+				float3 factory = NLWLettering < 1.5 ? float3( 1, 0.515, 0 ) :
+					(NLWLettering < 2.5 ? float3( 0.617, 0, 0 ) : float3( 0.863, 0.863, 0.863 ));
+				float mask = 1.0 - smoothstep( 0.065, 0.24, distance( paint, factory ) );
+				paint = lerp( paint, pigment, mask );
+			}
+			// Subpixel metal flakes converge to the mean of factory_finish.
+			float2 finish = float2( 0.502, 0.0315 );
+			[branch] if ( NorthlineDetail < 0.5 ) finish = SampleFactoryFinish( i.RestPosition );
+			coatCoverage = (1.0 - max( damage.Primer, damage.Steel )) * (1.0 - damage.Strain * 0.75)
+				* (1.0 - max( damage.Abrasion * 0.67, damage.Scratches * 0.44 ));
+			coatHeight = (finish.r - 0.5) * 0.008;
+			flakes = saturate( (finish.g - 0.015) * 1.3 );
+			float3 flakeColor = lerp( paint, float3( 0.67, 0.75, 0.86 ), 0.23 );
+			paint = lerp( paint, flakeColor, flakes * coatCoverage * 0.85 );
 		}
-		if ( !printed ) paint *= pigment;
-		else if ( NLWLettering > 4.5 )
-		{
-			// RUNE stores tint coverage in alpha. The artwork itself is opaque.
-			paint = lerp( paint, paint * pigment, NorthlineSample( g_tColor, uv ).a );
-		}
-		else if ( NLWLettering > 3.5 )
-		{
-			// Keep the green bands, dark markings and exposed metal through a respray.
-			float enamel = smoothstep( 0.1, 0.42, paint.r - paint.b ) * smoothstep( 0.04, 0.17, paint.g - paint.b );
-			if ( NorthlineBodyPaintTint.w < 0.5 ) paint = lerp( paint, pigment * (0.45 + paint.r), enamel );
-		}
-		else if ( NLWLettering > 0.5 && NorthlineBodyPaintTint.w < 0.5 )
-		{
-			float3 factory = NLWLettering < 1.5 ? float3( 1, 0.515, 0 ) :
-				(NLWLettering < 2.5 ? float3( 0.617, 0, 0 ) : float3( 0.863, 0.863, 0.863 ));
-			float mask = 1.0 - smoothstep( 0.065, 0.24, distance( paint, factory ) );
-			paint = lerp( paint, pigment, mask );
-		}
-		// Subpixel metal flakes converge to the mean of factory_finish.
-		float2 finish = float2( 0.502, 0.0315 );
-		[branch] if ( NorthlineDetail < 0.5 ) finish = SampleFactoryFinish( i.RestPosition );
-		coatCoverage = (1.0 - max( damage.Primer, damage.Steel )) * (1.0 - damage.Strain * 0.75)
-			* (1.0 - max( damage.Abrasion * 0.67, damage.Scratches * 0.44 ));
-		coatHeight = (finish.r - 0.5) * 0.008;
-		flakes = saturate( (finish.g - 0.015) * 1.3 );
-		float3 flakeColor = lerp( paint, float3( 0.67, 0.75, 0.86 ), 0.23 );
-		paint = lerp( paint, flakeColor, flakes * coatCoverage * 0.85 );
-	}
-	float paintMetalness = 0.10 + flakes * coatCoverage * 0.32;
-	float paintRoughness = 0.30 - flakes * coatCoverage * 0.07;
-	// Uniform per renderer. An unmodified car has no vinyl or badge
+		float paintMetalness = 0.10 + flakes * coatCoverage * 0.32;
+		float paintRoughness = 0.30 - flakes * coatCoverage * 0.07;
+		// Uniform per renderer. An unmodified car has no vinyl or badge
 	// projections, even when its cavity atlas is present.
 	bool decorated = NLWFinish.x > 0.5 || NLWWrap.x > 0.0 || NLWWrap2.x > 0.0 || NLWLivery.x >= 0.5
 		|| NLWCutA.x + NLWCutB.x + NLWCutC.x + NLWCutD.x + NLWCutE.x
@@ -821,117 +829,139 @@ void SharpenChromeReflection( inout Material m, float coverage )
 		|| NLWMark0.w + NLWMark1.w + NLWMark2.w + NLWMark3.w
 			+ NLWMark4.w + NLWMark5.w + NLWMark6.w + NLWMark7.w >= 0.1;
 	[branch] if ( decorated && !metalTrim && WeatherBounds.w > 0.5 )
-	{
-		// x selects the finish. Pearl shifts towards the accent at grazing angles.
-		float3 local = float3( i.BodyPosition.y, -i.BodyPosition.x, i.BodyPosition.z );
-		float3 q = (local - WeatherOrigin) / max( WeatherBounds.xyz, 1.0 ) - float3( 0.5, 0.5, 0.0 );
-		if ( NLWWrap.w < -0.5 ) q.xy = -q.xy;
-		float3 fw = abs( ddx(q) ) + abs( ddy(q) );
-		if (NLWFinish.x > 0.5)
 		{
-			paintRoughness = NLWFinish.y;
-			paintMetalness = saturate( NLWFinish.z + flakes * NLWFinish.z * 0.18 );
-			coatCoverage *= NLWFinish.w;
-			if (NLWFinish.x > 4.5)
+			// x selects the finish. Pearl shifts towards the accent at grazing angles.
+			float3 local = float3( i.BodyPosition.y, -i.BodyPosition.x, i.BodyPosition.z );
+			float3 q = (local - WeatherOrigin) / max( WeatherBounds.xyz, 1.0 ) - float3( 0.5, 0.5, 0.0 );
+			if ( NLWWrap.w < -0.5 ) q.xy = -q.xy;
+		float3 fw = abs( ddx(q) ) + abs( ddy(q) );
+			if (NLWFinish.x > 0.5)
 			{
-				float facing = abs( dot( normalize(i.vNormalWs), CalculatePositionToCameraDirWs( m.WorldPosition ) ) );
-				paint += pow(1.0-saturate(facing), 2.0) * NLWInkA.rgb * 0.24;
+				paintRoughness = NLWFinish.y;
+				paintMetalness = saturate( NLWFinish.z + flakes * NLWFinish.z * 0.18 );
+				coatCoverage *= NLWFinish.w;
+				if (NLWFinish.x > 4.5)
+				{
+					float facing = abs( dot( normalize(i.vNormalWs), CalculatePositionToCameraDirWs( m.WorldPosition ) ) );
+					paint += pow(1.0-saturate(facing), 2.0) * NLWInkA.rgb * 0.24;
+				}
+			}
+			NorthlineWrap( paint, paintRoughness, paintMetalness, q * WeatherBounds.xyz );
+			NorthlineLivery( paint, paintRoughness, paintMetalness, q );
+			NorthlineVinyl( paint, paintRoughness, paintMetalness, q, fw, NLWCutA, NLWInkA, NLWPlaceA, NLWPrintA );
+			NorthlineVinyl( paint, paintRoughness, paintMetalness, q, fw, NLWCutB, NLWInkB, NLWPlaceB, NLWPrintB );
+			NorthlineVinyl( paint, paintRoughness, paintMetalness, q, fw, NLWCutC, NLWInkC, NLWPlaceC, NLWPrintC );
+			NorthlineVinyl( paint, paintRoughness, paintMetalness, q, fw, NLWCutD, NLWInkD, NLWPlaceD, NLWPrintD );
+			NorthlineVinyl( paint, paintRoughness, paintMetalness, q, fw, NLWCutE, NLWInkE, NLWPlaceE, NLWPrintE );
+			NorthlineVinyl( paint, paintRoughness, paintMetalness, q, fw, NLWCutF, NLWInkF, NLWPlaceF, NLWPrintF );
+			NorthlineVinyl( paint, paintRoughness, paintMetalness, q, fw, NLWCutG, NLWInkG, NLWPlaceG, NLWPrintG );
+			NorthlineVinyl( paint, paintRoughness, paintMetalness, q, fw, NLWCutH, NLWInkH, NLWPlaceH, NLWPrintH );
+			NorthlineVinyl( paint, paintRoughness, paintMetalness, q, fw, NLWCutI, NLWInkI, NLWPlaceI, NLWPrintI );
+			NorthlineVinyl( paint, paintRoughness, paintMetalness, q, fw, NLWCutJ, NLWInkJ, NLWPlaceJ, NLWPrintJ );
+			NorthlineBadge( paint, paintRoughness, paintMetalness, i.BodyPosition, NLWMark0, NLWFace0, NLWBadge0 );
+			NorthlineBadge( paint, paintRoughness, paintMetalness, i.BodyPosition, NLWMark1, NLWFace1, NLWBadge1 );
+			NorthlineBadge( paint, paintRoughness, paintMetalness, i.BodyPosition, NLWMark2, NLWFace2, NLWBadge2 );
+			NorthlineBadge( paint, paintRoughness, paintMetalness, i.BodyPosition, NLWMark3, NLWFace3, NLWBadge3 );
+			NorthlineBadge( paint, paintRoughness, paintMetalness, i.BodyPosition, NLWMark4, NLWFace4, NLWBadge4 );
+			NorthlineBadge( paint, paintRoughness, paintMetalness, i.BodyPosition, NLWMark5, NLWFace5, NLWBadge5 );
+			NorthlineBadge( paint, paintRoughness, paintMetalness, i.BodyPosition, NLWMark6, NLWFace6, NLWBadge6 );
+			NorthlineBadge( paint, paintRoughness, paintMetalness, i.BodyPosition, NLWMark7, NLWFace7, NLWBadge7 );
+		}
+		if ( metalTrim )
+		{
+			ApplyChrome( m, float4( paint, 1.0 ), 1.0 );
+			paint = m.Albedo;
+			paintMetalness = m.Metalness;
+			paintRoughness = m.Roughness;
+		}
+		float3 primerColor = lerp( float3( 0.20, 0.19, 0.17 ), paint * 0.46, 0.26 );
+		float abrasion = saturate( damage.Scratches * 0.59 + damage.Abrasion * 0.39 );
+		float3 abradedPaint = lerp( paint, sqrt( saturate( paint ) ), abrasion );
+		float3 steelColor = lerp( float3( 0.41, 0.42, 0.43 ), float3( 0.67, 0.68, 0.69 ), max( damage.Scratches, damage.ExposedCrease ) );
+		m.Albedo = lerp( lerp( abradedPaint, primerColor, damage.Primer ), steelColor, damage.Steel );
+		m.Metalness = lerp( lerp( paintMetalness, 0.0, damage.Primer ), lerp( 0.99, 0.52, damage.ExposedCrease ), damage.Steel );
+		m.Roughness = lerp( paintRoughness, 0.35, damage.Strain );
+		m.Roughness = lerp( m.Roughness, 0.62, abrasion );
+		m.Roughness = lerp( m.Roughness, 0.57, damage.Primer );
+		m.Roughness = lerp( m.Roughness, lerp( 0.32, 0.19, damage.Scratches ), damage.Steel );
+		m.Albedo *= 1.0 - saturate( damage.FoldShadow ) * 0.43;
+		m.AmbientOcclusion = 1.0 - saturate( damage.FoldShadow ) * 0.64;
+		float patina = 0.0;
+		if ( !metalTrim && (WeatherBounds.w > 0.5 || WeatherFinish.x > 0.0) )
+			patina = NorthlinePatina( m, i, damage, coatCoverage );
+		MudLayer dirt = BodyMud( i );
+		coatCoverage *= 1.0 - dirt.Coverage;
+		ApplyMud( m, dirt );
+	
+		float3 baseNormal = float3( 0.0, 0.0, 1.0 );
+		[branch] if ( NorthlineDetail < 1.5 )
+		{
+			baseNormal = DecodeVehicleNormal( NorthlineSample( g_tNormal, uv ).rgb );
+			if ( printed && GrimeNormalIndex > 0.0 )
+				baseNormal = DecodeVehicleNormal( NorthlineSample( Bindless::GetTexture2D( (int)GrimeNormalIndex ), uv ).rgb );
+		}
+		[branch] if ( NorthlineDetail < 0.5 && PaintDamageMapsReady > 0.5 && PaintDentCount > 0.0 )
+		{
+			float2 coarse = DecodeNormal( CrumpledMetalNormal.Sample( g_sAniso, damage.PatternUv ).rgb ).xy;
+			float2 impact = DecodeNormal( CarDamageNormal.Sample( g_sAniso, damage.PatternUv * 1.36 + 0.19 ).rgb ).xy;
+			float2 wrinkle = DecodeNormal( MetalWrinkleNormal.Sample( g_sAniso, damage.WrinkleUv ).rgb ).xy;
+			float2 dent = DecodeNormal( DentNormal.Sample( g_sBilinearClamp, damage.PatternUv * 0.70 + 0.15 ).rgb ).xy;
+			float height = CrumpledMetalHeight.Sample( g_sAniso, damage.PatternUv ).r - 0.5;
+			float2 slopes = coarse * 0.22 + impact * 0.14 + wrinkle * 0.33 + dent * 0.14;
+			baseNormal = normalize( baseNormal + float3( slopes * damage.MapWeight, 0.0 ) );
+			damage.Height += height * damage.MapWeight * 0.57;
+		}
+		float3 shadedNormal = TransformNormal( baseNormal, i.vNormalWs, i.vTangentUWs, i.vTangentVWs );
+		if ( metalTrim )
+		{
+			float polish = (1.0 - max( damage.Primer, damage.Steel )) * (1.0 - dirt.Coverage);
+			shadedNormal = normalize( lerp( shadedNormal, i.vNormalWs, polish * 0.76 ) );
+		}
+		m.Normal = FoldNormal( i.vPositionWithOffsetWs, shadedNormal, damage.Height + patina * (1.0 - dirt.Coverage) + dirt.Height + flakes * coatCoverage * 0.004 );
+	
+		#if ( S_MODE_DEPTH == 0 )
+		if ( metalTrim )
+			SharpenChromeReflection( m, (1.0 - max( damage.Primer, damage.Steel )) * (1.0 - dirt.Coverage) );
+		if ( !metalTrim && !ToolsVis::WantsToolsVis() )
+		{
+			// A smooth dielectric coat reflects the environment independently of the pigmented base.
+			float3 coatNormal = FoldNormal( i.vPositionWithOffsetWs, normalize( i.vNormalWs ),
+				damage.Height + coatHeight );
+			[branch] if ( coatCoverage > 0.001 )
+			{
+				float3 toEye = CalculatePositionToCameraDirWs( m.WorldPosition );
+				float grazing = 1.0 - saturate( dot( coatNormal, toEye ) );
+				float fresnel = 0.04 + 0.96 * pow( grazing, 5.0 );
+				float coat = fresnel * coatCoverage * 0.25;
+				float coatRoughness = lerp( 0.18, 0.31, max( damage.Strain, dirt.Coverage ) );
+				m.Albedo *= 1.0 - coat;
+				m.Emission += EnvMap::From( m.WorldPosition, i.vPositionSs, coatNormal, coatRoughness.xx )
+					* coat * m.AmbientOcclusion;
 			}
 		}
-		NorthlineWrap( paint, paintRoughness, paintMetalness, q * WeatherBounds.xyz );
-		NorthlineLivery( paint, paintRoughness, paintMetalness, q );
-		NorthlineVinyl( paint, paintRoughness, paintMetalness, q, fw, NLWCutA, NLWInkA, NLWPlaceA, NLWPrintA );
-		NorthlineVinyl( paint, paintRoughness, paintMetalness, q, fw, NLWCutB, NLWInkB, NLWPlaceB, NLWPrintB );
-		NorthlineVinyl( paint, paintRoughness, paintMetalness, q, fw, NLWCutC, NLWInkC, NLWPlaceC, NLWPrintC );
-		NorthlineVinyl( paint, paintRoughness, paintMetalness, q, fw, NLWCutD, NLWInkD, NLWPlaceD, NLWPrintD );
-		NorthlineVinyl( paint, paintRoughness, paintMetalness, q, fw, NLWCutE, NLWInkE, NLWPlaceE, NLWPrintE );
-		NorthlineVinyl( paint, paintRoughness, paintMetalness, q, fw, NLWCutF, NLWInkF, NLWPlaceF, NLWPrintF );
-		NorthlineVinyl( paint, paintRoughness, paintMetalness, q, fw, NLWCutG, NLWInkG, NLWPlaceG, NLWPrintG );
-		NorthlineVinyl( paint, paintRoughness, paintMetalness, q, fw, NLWCutH, NLWInkH, NLWPlaceH, NLWPrintH );
-		NorthlineVinyl( paint, paintRoughness, paintMetalness, q, fw, NLWCutI, NLWInkI, NLWPlaceI, NLWPrintI );
-		NorthlineVinyl( paint, paintRoughness, paintMetalness, q, fw, NLWCutJ, NLWInkJ, NLWPlaceJ, NLWPrintJ );
-		NorthlineBadge( paint, paintRoughness, paintMetalness, i.BodyPosition, NLWMark0, NLWFace0, NLWBadge0 );
-		NorthlineBadge( paint, paintRoughness, paintMetalness, i.BodyPosition, NLWMark1, NLWFace1, NLWBadge1 );
-		NorthlineBadge( paint, paintRoughness, paintMetalness, i.BodyPosition, NLWMark2, NLWFace2, NLWBadge2 );
-		NorthlineBadge( paint, paintRoughness, paintMetalness, i.BodyPosition, NLWMark3, NLWFace3, NLWBadge3 );
-		NorthlineBadge( paint, paintRoughness, paintMetalness, i.BodyPosition, NLWMark4, NLWFace4, NLWBadge4 );
-		NorthlineBadge( paint, paintRoughness, paintMetalness, i.BodyPosition, NLWMark5, NLWFace5, NLWBadge5 );
-		NorthlineBadge( paint, paintRoughness, paintMetalness, i.BodyPosition, NLWMark6, NLWFace6, NLWBadge6 );
-		NorthlineBadge( paint, paintRoughness, paintMetalness, i.BodyPosition, NLWMark7, NLWFace7, NLWBadge7 );
+		#endif
 	}
-	if ( metalTrim )
+	[branch] if ( NLWScorched > 0.0 )
 	{
-		ApplyChrome( m, float4( paint, 1.0 ), 1.0 );
-		paint = m.Albedo;
-		paintMetalness = m.Metalness;
-		paintRoughness = m.Roughness;
+		float3 p = i.RestPosition;
+		float patchiness = Grain( p * 0.058 );
+		float flakes = Grain( p * 0.36 );
+		float grit = Grain( p * 1.65 );
+		float coverage = 1.0;
+		[branch] if ( NLWScorched < 1.0 ) coverage = NLWScorchCoverage( i, patchiness, flakes );
+		float rust = smoothstep( 0.53, 0.82, patchiness * 0.7 + flakes * 0.3 );
+		float ash = smoothstep( 0.55, 0.82, flakes * 0.56 + grit * 0.44 ) * (1.0 - rust);
+		float3 soot = float3( 0.012, 0.011, 0.010 ) * (0.52 + patchiness);
+		soot = lerp( soot, float3( 0.097, 0.032, 0.012 ), rust * 0.82 );
+		soot = lerp( soot, float3( 0.153, 0.143, 0.130 ), ash * 0.38 );
+		float3 blistered = FoldNormal( i.vPositionWithOffsetWs, normalize( i.vNormalWs ), (flakes + grit) * 0.035 );
+		float embers = 4.0 * coverage * (1.0 - coverage) * smoothstep( 0.55, 0.85, flakes * 0.40 + grit * 0.60 );
+		m.Albedo = lerp( m.Albedo, soot, coverage );
+		m.Metalness = lerp( m.Metalness, 0.08 + rust * 0.09, coverage );
+		m.Roughness = lerp( m.Roughness, 0.76 + grit * 0.21, coverage );
+		m.Normal = normalize( lerp( m.Normal, blistered, coverage ) );
+		m.Emission = m.Emission * (1.0 - coverage) + float3( 0.46, 0.058, 0.005 ) * embers;
 	}
-	float3 primerColor = lerp( float3( 0.20, 0.19, 0.17 ), paint * 0.46, 0.26 );
-	float abrasion = saturate( damage.Scratches * 0.59 + damage.Abrasion * 0.39 );
-	float3 abradedPaint = lerp( paint, sqrt( saturate( paint ) ), abrasion );
-	float3 steelColor = lerp( float3( 0.41, 0.42, 0.43 ), float3( 0.67, 0.68, 0.69 ), max( damage.Scratches, damage.ExposedCrease ) );
-	m.Albedo = lerp( lerp( abradedPaint, primerColor, damage.Primer ), steelColor, damage.Steel );
-	m.Metalness = lerp( lerp( paintMetalness, 0.0, damage.Primer ), lerp( 0.99, 0.52, damage.ExposedCrease ), damage.Steel );
-	m.Roughness = lerp( paintRoughness, 0.35, damage.Strain );
-	m.Roughness = lerp( m.Roughness, 0.62, abrasion );
-	m.Roughness = lerp( m.Roughness, 0.57, damage.Primer );
-	m.Roughness = lerp( m.Roughness, lerp( 0.32, 0.19, damage.Scratches ), damage.Steel );
-	m.Albedo *= 1.0 - saturate( damage.FoldShadow ) * 0.43;
-	m.AmbientOcclusion = 1.0 - saturate( damage.FoldShadow ) * 0.64;
-	float patina = 0.0;
-	if ( !metalTrim && (WeatherBounds.w > 0.5 || WeatherFinish.x > 0.0) )
-		patina = NorthlinePatina( m, i, damage, coatCoverage );
-	MudLayer dirt = BodyMud( i );
-	coatCoverage *= 1.0 - dirt.Coverage;
-	ApplyMud( m, dirt );
-
-	float3 baseNormal = float3( 0.0, 0.0, 1.0 );
-	[branch] if ( NorthlineDetail < 1.5 )
-	{
-		baseNormal = DecodeVehicleNormal( NorthlineSample( g_tNormal, uv ).rgb );
-		if ( printed && GrimeNormalIndex > 0.0 )
-			baseNormal = DecodeVehicleNormal( NorthlineSample( Bindless::GetTexture2D( (int)GrimeNormalIndex ), uv ).rgb );
-	}
-	[branch] if ( NorthlineDetail < 0.5 && PaintDamageMapsReady > 0.5 && PaintDentCount > 0.0 )
-	{
-		float2 coarse = DecodeNormal( CrumpledMetalNormal.Sample( g_sAniso, damage.PatternUv ).rgb ).xy;
-		float2 impact = DecodeNormal( CarDamageNormal.Sample( g_sAniso, damage.PatternUv * 1.36 + 0.19 ).rgb ).xy;
-		float2 wrinkle = DecodeNormal( MetalWrinkleNormal.Sample( g_sAniso, damage.WrinkleUv ).rgb ).xy;
-		float2 dent = DecodeNormal( DentNormal.Sample( g_sBilinearClamp, damage.PatternUv * 0.70 + 0.15 ).rgb ).xy;
-		float height = CrumpledMetalHeight.Sample( g_sAniso, damage.PatternUv ).r - 0.5;
-		float2 slopes = coarse * 0.22 + impact * 0.14 + wrinkle * 0.33 + dent * 0.14;
-		baseNormal = normalize( baseNormal + float3( slopes * damage.MapWeight, 0.0 ) );
-		damage.Height += height * damage.MapWeight * 0.57;
-	}
-	float3 shadedNormal = TransformNormal( baseNormal, i.vNormalWs, i.vTangentUWs, i.vTangentVWs );
-	if ( metalTrim )
-	{
-		float polish = (1.0 - max( damage.Primer, damage.Steel )) * (1.0 - dirt.Coverage);
-		shadedNormal = normalize( lerp( shadedNormal, i.vNormalWs, polish * 0.76 ) );
-	}
-	m.Normal = FoldNormal( i.vPositionWithOffsetWs, shadedNormal, damage.Height + patina * (1.0 - dirt.Coverage) + dirt.Height + flakes * coatCoverage * 0.004 );
-
-	#if ( S_MODE_DEPTH == 0 )
-	if ( metalTrim )
-		SharpenChromeReflection( m, (1.0 - max( damage.Primer, damage.Steel )) * (1.0 - dirt.Coverage) );
-	if ( !metalTrim && !ToolsVis::WantsToolsVis() )
-	{
-		// A smooth dielectric coat reflects the environment independently of the pigmented base.
-		float3 coatNormal = FoldNormal( i.vPositionWithOffsetWs, normalize( i.vNormalWs ),
-			damage.Height + coatHeight );
-		[branch] if ( coatCoverage > 0.001 )
-		{
-			float3 toEye = CalculatePositionToCameraDirWs( m.WorldPosition );
-			float grazing = 1.0 - saturate( dot( coatNormal, toEye ) );
-			float fresnel = 0.04 + 0.96 * pow( grazing, 5.0 );
-			float coat = fresnel * coatCoverage * 0.25;
-			float coatRoughness = lerp( 0.18, 0.31, max( damage.Strain, dirt.Coverage ) );
-			m.Albedo *= 1.0 - coat;
-			m.Emission += EnvMap::From( m.WorldPosition, i.vPositionSs, coatNormal, coatRoughness.xx )
-				* coat * m.AmbientOcclusion;
-		}
-	}
-	#endif
 	return ShadingModelStandard::Shade( i, m );
 }
 

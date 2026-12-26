@@ -6,7 +6,11 @@ Northline adds 170 vehicles, a fuel pump and two service lifts to Sandbox in s&b
 
 ## Source snapshot
 
-**Workshop release 2026-12-26** (UTC+03:00) · Steam manifest `371162303676626633` · Tested with s&box 26.12.26
+**Workshop release 2026-12-26** (UTC+03:00) · Steam manifest `4624895600256394378` · Tested with s&box 26.12.26
+
+Serious collisions now cut the ignition and display the driver's radial menu key for a restart. Critical collisions disable the engine until repair. Burning fuel can ignite a nearby car. Each subsequent shot to a failed engine has a 50% chance of starting a fire. The body chars before the explosion, which shakes cameras within 20 metres.
+
+**Chase camera speed effects** · Steam manifest `371162303676626633`
 
 The chase camera now pulls back and widens its field of view as you accelerate from 120 to 200 km/h. Nitro and hard acceleration intensify the effect. It holds at steady speed and fades as you slow down. Open **Q → Northline → Settings → Camera → Speed effect** to adjust the view, motion blur, colors and camera shake.
 
@@ -172,6 +176,10 @@ Rotate the chase camera through 360° with the mouse. It holds its angle while p
 From 120 to 200 km/h (75 to 124 mph), the chase camera gradually pulls back and widens its field of view. Motion blur builds around the edges of the screen, colors gain contrast and saturation, and the camera shakes slightly. The effect levels off above 200 km/h. Hard acceleration and nitro intensify it. Lifting off the throttle or releasing nitro preserves the effect at a steady speed. It fades as you slow down and disappears at 120 km/h. Under **Q → Northline → Settings → Camera → Speed effect**, adjust camera pullback and FOV, motion blur, contrast and saturation, and camera shake separately. Set any slider to 0% to disable that part of the effect.
 
 A new car starts with a full tank. The center of the round speedometer shows speed and gear. The left side shows engine and fuel indicators, RPM and seat prompts. A nitro gauge appears when equipped. Tires leave marks on the road. Loose ground and mud change traction and dirty the body. Collisions can dent panels, break glass and lights, move wheel mounts or cause a fuel leak.
+
+A serious impact cuts the ignition. Hold the radial menu button shown in the prompt (middle mouse by default) and select **Start engine**. A critical impact disables the engine until it is repaired. Each subsequent bullet that hits the failed engine has a 50% chance of starting a fire.
+
+Burning fuel on the ground can ignite nearby cars. If you see flames and smoke coming from the engine compartment and wheel arches, get out and move away. The paint chars over about ten seconds before the vehicle explodes. The blast shakes the camera within 20 metres.
 
 Install nitro at the workshop. Hold **Alt** while accelerating forward. At high speed the camera rises and pulls back slightly. After two seconds of continuous use, two jets of vapor escape from the edges of the engine cover. Release **Alt** to stop injection. It stops automatically when the bottle is empty.
 

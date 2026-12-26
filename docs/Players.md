@@ -50,6 +50,10 @@ Use **General** for driving controls, **Keymap** for shortcuts, **Camera** for t
 
 For compatible road vehicles, place a fuel pump or lift from **Service** on level ground. Stop beside a pump and press **R**. Press **R** again to stop refueling. Repair a leaking tank first. Raise the vehicle on the workshop lift to customize it.
 
+A serious collision cuts the ignition. Hold the radial menu button shown on screen and choose **Start engine**. A critical collision disables the motor until you repair it. Each subsequent bullet that hits the disabled motor has a 50% chance of igniting the car. Burning fuel on the ground can ignite nearby vehicles too.
+
+If flames appear at the engine cover and wheel arches, get out and move away. The car explodes after about ten seconds of burning. Players within 20 metres feel the blast through a brief camera shake.
+
 Whole-body designs follow the doors, hood and trunk lid as they open. The artwork faces the front of the vehicle even when the imported model uses reversed axes.
 
 On supported cars, choose a gear lever or handbrake under **Body and interior → Wheels and levers**. Choose the stock option to undo a swap. Factory handles animate only when the model has a separate movable part. Shifting, pulling the handbrake and swapping controls leave the body panels in place.

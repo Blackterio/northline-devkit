@@ -50,7 +50,11 @@ Whole-body designs follow the doors, hood and trunk lid as they open. The artwor
 
 On supported cars, choose a gear lever or handbrake under **Body and interior → Wheels and levers**. Choose the stock option to undo a swap. Factory handles animate only when the model has a separate movable part. Shifting, pulling the handbrake and swapping controls leave the body panels in place.
 
-On the lift, open **Engine and gearbox → Swap engine**. Click an engine or use **W/S** to preview it under the hood. Press **Enter** to install it or **Backspace** to leave the current engine in place. If you have a supercharger fitted, the preview includes the matching manifold and belt drive. Removing the supercharger restores the stock intake.
+On the lift, open **Engine and gearbox → Swap engine**. Click an engine or use **W/S** to preview it under the hood. Press **Enter** to install it or **Backspace** to leave the current engine in place. A replacement has its own torque curve, rev limit and mass. With the same parts and boost, it produces the same power in every car. Compare power per tonne to see the effect of vehicle weight. If you have a supercharger fitted, the preview includes the matching manifold and belt drive. Removing the supercharger restores the stock intake.
+
+Under **Engine parts**, use **A/D** or **−/+** to change the intake, fuel system, cams, pistons, block and cooling. Porting, rotors and housing take the place of cams, pistons and block on a rotary. A complete Pro set doubles engine power before boost and nitrous. Grades carry over to a replacement engine. Reset parts to remove these upgrades.
+
+Under **Gearbox**, choose Stock, Sport, Race, Long or Custom. Custom supports one to six forward gears. Adjust the final drive and individual ratios in steps of 0.01, or hold the full-throttle key for 0.10. Converting a seven- or eight-speed box keeps the first five and the highest gear. Stock restores all original gears. Save a vehicle preset to keep your parts and gearbox together.
 
 Use **Listen to engine** on the lift to preview a swap. The 12 car engines and three stock motorcycle profiles blend the original Northline loops with field recordings. The original tone leads at idle and on deceleration. The field recordings come forward as the engine revs higher. Each profile has six rev ranges, two deceleration layers, intake and mechanical detail. Engine swaps carry the same mix onto the road. The sound credits are in LICENSE.
 

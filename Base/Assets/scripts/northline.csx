@@ -3526,7 +3526,7 @@ private void RoadJets()
 		if ( EngineRunning )
 		{
 			var load = Math.Clamp( ThrottleAmount * (0.45f + 0.55f * EngineRpm / RedlineRpm), 0f, 1f );
-			var litersPerHour = MathX.Lerp( Handling.IdleLitersPerHour, Handling.FullThrottleLitersPerHour, load );
+			var litersPerHour = Service.IsValid() && Service.HasSwap ? Service.SwapFuel(load) : MathX.Lerp( Handling.IdleLitersPerHour, Handling.FullThrottleLitersPerHour, load );
 			if ( Service.IsValid() ) litersPerHour *= MathX.Lerp( 1f, Service.PowerFactor(), load );
 			_fuelUse += MathF.Max( 0f, litersPerHour ) * dt / 3600f;
 		}
@@ -3780,8 +3780,8 @@ private void RoadJets()
 	float[] _wheelSpin = new float[WheelCount];
 	Vector4 _visualDrops = Vector4.One;
 
-	public float IdleRpm => MathF.Max( 1f, Handling.IdleRpm );
-	public float RedlineRpm => MathF.Max( Handling.IdleRpm + 1f, Service.IsValid()?Service.Limit(Handling.RedlineRpm):Handling.RedlineRpm );
+	public float IdleRpm => Service.IsValid() && Service.HasSwap ? Service.MotorIdle(Service.Cylinders) : MathF.Max( 1f, Handling.IdleRpm );
+	public float RedlineRpm => MathF.Max( IdleRpm + 1f, Service.IsValid()?Service.Limit(Handling.RedlineRpm):Handling.RedlineRpm );
 	public float EffectiveSteerAngle => Math.Clamp( MaxSteerAngle + ExtraSteeringLock, 1f, 75f );
 	[Property, Sync( SyncFlags.FromHost )] public Vector4 WindowTint { get; private set; }
 
@@ -4660,7 +4660,7 @@ private void ScheduleVisuals()
 		BrakeAmount = BurnoutActive ? 1f : serviceBrake;
 		_serviceBrakePressure = ServiceBrakePressed ? _serviceBrakePressure.Approach( serviceBrake, 12f * dt ) : 0f;
 		var brake = parked ? 1f : _serviceBrakePressure;
-		if ( !parked && (Gear == 1 || Gear == -1) && MathF.Abs( pedal ) < 0.05f && EngineRpm < Handling.IdleRpm * 1.2f )
+		if ( !parked && (Gear == 1 || Gear == -1) && MathF.Abs( pedal ) < 0.05f && EngineRpm < IdleRpm * 1.2f )
 			brake = 0.2f;
 
 		if ( Handling.DragArea > 0f )
@@ -4843,9 +4843,10 @@ private float WorkingStroke(float stroke,float travel,float reach)
 private float RideBias()
 {
     var center=Body.MassCenter;
-    float rake=(StockWheelRadius(2)-WheelRadius-Handling.FrontRideHeight)/Wheelbase;
-    float height=center.z-WheelAnchorOffset.z+Handling.RideHeightOffset+SuspensionLength*.5f+WheelRadius;
-    return Math.Clamp(2f*(center.x-WheelAnchorOffset.x+rake*height)/Wheelbase,-.3f,.3f);
+    float span=MathF.Max(1f,Wheelbase);
+    float rake=(_rearRadius-_frontRadius-Handling.FrontRideHeight)/span;
+    float height=center.z-WheelAnchorOffset.z+Handling.RideHeightOffset+SuspensionLength*.5f+_frontRadius;
+    return Math.Clamp(2f*(center.x-WheelAnchorOffset.x+rake*height)/span,-.3f,.3f);
 }
 
 private static float RideBlend(float rest,float rate)
@@ -5216,7 +5217,9 @@ private void LoadUnderWheel(int i,PhysicsBody other,Vector3 point,Vector3 normal
 	private Vector4 _wheelRollingSpeeds;
 
 	private float _lowRange = 1f;
-	private float FinalDriveRatio => MathF.Max( 0.01f, Handling.FinalDrive ) * _lowRange * TrackReduction;
+	internal float GearSpeedBasis() => RedlineRpm * MathF.Max( 0.1f, MathF.Abs( WorldScale.z ) ) /
+		(MathX.Lerp( 1f / ConfiguredWheelRadius( 0 ), 1f / ConfiguredWheelRadius( 2 ), RearDriveShare ) * TrackReduction * RadiansToRpm);
+	private float FinalDriveRatio => MathF.Max( 0.01f, Service.IsValid() && Service.CustomGearbox ? Service.CustomFinal : Handling.FinalDrive ) * _lowRange * TrackReduction;
 	private NLWDifferential RearDifferentialType => RearDifferentialLocked ? NLWDifferential.Locked : Handling.RearDifferential;
 
 	private float DriveShaftAngularSpeed => MathX.Lerp(
@@ -5477,9 +5480,15 @@ private void LoadUnderWheel(int i,PhysicsBody other,Vector3 point,Vector3 normal
 	private float UpdateTransmission( float pedal, bool parked, bool fullThrottle, bool analogAccelerator, float lateralSpeed, float dt )
 	{
 		var tuning = Handling;
-		var idle = MathF.Max( 1f, tuning.IdleRpm );
+		var idle = IdleRpm;
 		var redline = MathX.Lerp( idle + 450f, RedlineRpm, EnginePower );
-		var gears = tuning.ForwardRatios;
+		var gears = Service.IsValid() && Service.CustomGearbox ? Service.CustomRatios : tuning.ForwardRatios;
+		if ( gears != null && (Gear > gears.Length || ShiftTarget > gears.Length) )
+		{
+			ResetGearChange();
+			_shiftRemaining = 0f;
+			Gear = 0;
+		}
 		_launchWheelSpinLimit = 0f;
 		_launchGripLoss = 0f;
 		_burnoutSpin = 0f;
@@ -5637,10 +5646,12 @@ private void LoadUnderWheel(int i,PhysicsBody other,Vector3 point,Vector3 normal
 		var overspeed = Math.Clamp( (coupledRpm / redline - 0.985f) / 0.045f, 0f, 1f );
 		var limiter = HandbrakeEngaged ? 1f : 1f - overspeed * MathX.Lerp( 1f, 0.32f, clutchSlip );
 		var rpmFraction = (EngineRpm - idle) / MathF.Max( 1f, RedlineRpm - idle );
-		var curve = tuning.CrankTorque( EngineRpm, MathX.Lerp( tuning.IdleTorque, tuning.RedlineTorque, rpmFraction ) );
+		bool swapped = Service.IsValid() && Service.HasSwap;
+		var brakeTorque = swapped ? Service.SwapBrake : tuning.EngineBrakeTorque;
+		var curve = swapped ? Service.SwapTorque(Service.Cylinders, EngineRpm) : tuning.CrankTorque( EngineRpm, MathX.Lerp( tuning.IdleTorque, tuning.RedlineTorque, rpmFraction ) );
 		var torque = curve * ThrottleAmount * EnginePower * EngineTorqueScale * WorkshopPower * limiter
 			* NitroTorqueScale( rpmFraction )
-			- (1f - ThrottleAmount) * tuning.EngineBrakeTorque * MathX.Lerp( 0.28f, 1f, rpmFraction );
+			- (1f - ThrottleAmount) * brakeTorque * MathX.Lerp( 0.28f, 1f, rpmFraction );
 		return MathF.Abs( ForwardSpeed ) < 5f ? MathF.Max( 0f, torque ) : torque;
 	}
 
@@ -6330,6 +6341,9 @@ protected override void OnDestroy()
         float tireRating=MathF.Max(1f,ratedTireLoad);
         float stiffnessF=tireRating/(radiusF*RatedTireDeflection)+MathF.Max(0f,springRate*_frontSpring);
         float stiffnessR=tireRating/(radiusR*RatedTireDeflection)+MathF.Max(0f,springRate*_rearSpring);
+        var priorCompression=TireCompression;
+        int priorSupport=roadSprings?WheelContactMask:0;
+        float velocityMargin=gravity.Length*dt;
         float peakForce=tuning.PeakCorneringForce;
         var nominalForce=MathF.Max(1f,nominalLoad);
 
@@ -6619,7 +6633,16 @@ protected override void OnDestroy()
 				else if(extraAxles)loadPoint=pointAtWheel;
                 var lever=(pointAtWheel-massCenter)*localAxes;
                 
+                bool rolling=(priorSupport & (1<<i))!=0 && fixedGround && !loose &&
+                    !flat && !sharedSpring && !raised && sunk==0f;
+                if(rolling && MathF.Abs(verticalSpeed)>velocityMargin)
+                {
+                    float measured=((distanceAtWheel-radius-lastDrop[i]*travel)*upDot+priorCompression[i]*radius)/dt;
+                    verticalSpeed=Math.Clamp(verticalSpeed,MathF.Min(0f,measured)-velocityMargin,
+                        MathF.Max(0f,measured)+velocityMargin);
+                }
                 float shockSpeed=verticalSpeed;
+                float shockGain=1f;
                 if(stabilize)
                 {
                     float rate=ContactRate(lever,inertiaNormal,invInertia,mass,dt);
@@ -6630,7 +6653,8 @@ protected override void OnDestroy()
                         float impact=MathF.Max((-verticalSpeed-52f)/110f,(verticalSpeed-15f)/26f);
                         feedback=MathX.Lerp(rideDamping,1f,Math.Clamp(impact,0f,1f));
                     }
-                    shockSpeed*=MathF.Min(feedback,1.8f*rate/MathF.Max(1f,damper));
+                    shockGain=MathF.Min(feedback,1.8f*rate/MathF.Max(1f,damper));
+                    shockSpeed*=shockGain;
                 }
 				if ( loose )
 				{
@@ -6655,6 +6679,15 @@ protected override void OnDestroy()
                     : SuspensionLoad( tuning, spring, mass, travel, springStroke, shockSpeed, support, damper );
                     float deflection=Math.Clamp(elasticLoad/(front?stiffnessF:stiffnessR),0f,
                         MathF.Min(radius*MaxTireDeflection,springStroke*support));
+                    if(rolling && priorCompression[i]>0f && deflection>0f)
+                    {
+                        float previous=MathF.Min(priorCompression[i]*radius,springStroke*support);
+                        float stiffness=front?stiffnessF:stiffnessR;
+                        float response=shockGain/dt;
+                        float change=(deflection-previous)*stiffness/(stiffness+damper*support*response);
+                        deflection=previous+change;
+                        shockSpeed+=.5f*change*response;
+                    }
 					var travelOffset = deflection / support;
 					distanceAtWheel += travelOffset;
 					compression -= travelOffset;
@@ -14974,6 +15007,7 @@ public sealed class NorthlineService : Component
 		NLWMaterialCache.Begin( Scene );
 		InitializeCar();
 		ConfigureBay();
+		if(Networking.IsHost)WeighMotor();
 		_beads=new int[]{76,76,64,64,60,64,71,71,79,77,75,71,71,78,72,70,68,82,61,70,85,76,68,63,60,63,60,83,83,76,76,72,68,61,70,76,68,75,63,68,67,71,67,67,64,82,61,64,59,63,72,68,66,66,64,76,61,62,62,61,75,74,71,66,63,69,68,76,80,78,72,76,79,61,61,65,74,80,58,58,75,66,56,66,78,59,74,82,68,81,74,74,82,81,78,82,82,80,82,70,61,64,74,64,61,72,66,76,64,56,56,65,65,72,57,64,67,74,60,60,60,58,63,66,79,80,66,81,81,81,83,80,80,81,83,69,61,61,61,64,64,61,60,61,70};
 		_rimSlots=new int[]{0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125,126,127,128,129,130,131,132,133,134,135,136,137,138,139,140,141,142,143,144,145};
 		RimNames=new string[] {
@@ -15212,6 +15246,7 @@ public sealed class NorthlineService : Component
 	protected override void OnFixedUpdate()
 	{
 		if (!Networking.IsHost || !_car.IsValid()) return;
+		if(_weighedMotor!=Cylinders || _weighedParts!=EngineParts)WeighMotor();
 		if (_car.Parked && !_locked && !_car.EngineRunning && !Dock.IsValid()) return;
 		float dt=Time.Delta;
 		ShowCover(_locked && Inspection);
@@ -15276,6 +15311,19 @@ public sealed class NorthlineService : Component
 		if(!WorkshopReady)return;
 		if(section!=Section || row<0 || (row>=Rows() && !(Section==2 && (action==16 || action==24) && row==Layer)))return;
 		if(HiddenBikeSetting(row))return;
+		if(Section==27 && action==9 && row==0 && color!=0)
+		{
+			if(color<1 || color>_gears.Length)return;
+			Page=0;
+			EditGearbox(0,color-1-Transmission);
+			return;
+		}
+		if(Section==27 && row>=2 && (action==3 || action==4) && color==10)
+		{
+			Page=row;
+			EditGearbox(row,action==3?-10:10);
+			return;
+		}
 		if(action==61)
 		{
 			if(Section!=1 || color<0 || color>0xffffff)return;
@@ -16306,6 +16354,8 @@ public sealed class NorthlineService : Component
 
 	private int Rows()
 	{
+		if(Section==28)return PartCount+1;
+		if(Section==27)return 3+Math.Min(MaxCustomGears,GearCount(Transmission));
 		if(Section==26)return 4;
 		if(Section>=22 && Section<=25)return FieldRows();
 		if(Section==0)return HomeSections.Length;
@@ -16343,6 +16393,7 @@ public sealed class NorthlineService : Component
 		MaterialFocus=false;
 		Section=n;
 		Page=0;
+		if(n==6 && last==27)Page=3;
 		if(n==26)Page=Math.Clamp(IndicatorSpot,0,3);
 		if(CabinPage)Page=Math.Clamp(InstalledControl,0,Rows()-1);
 		if(n==21)Page=_car.RearEquipment;
@@ -16361,6 +16412,7 @@ public sealed class NorthlineService : Component
 	}
 	private void MenuCommand(int action)
 	{
+		if((Section==27 || Section==28) && action==10){OpenSection(6);return;}
 		if(Section==26 && action==10){OpenSection(3);return;}
 		if(action==10){OpenSection(Section==19 || CabinPage?3:Section==15?14:Section==13 || Section==14?3:Section==9?(TireCatalog?11:10):Section==12?11:Section==10 || Section==11?5:0);return;}
 		if(action==5 || action==6)
@@ -16377,7 +16429,7 @@ public sealed class NorthlineService : Component
 				Page=Math.Clamp(Page+jump*3,0,Rows()-1);
 			}
 			else if(Section==10 || Section==11)OpenSection(Section==10?11:10);
-			else if(Section!=12)OpenSection(HomeSections[Wrap((Section==0?Page:HomeIndex(Section))+jump,HomeSections.Length)]);
+			else if(Section!=12)OpenSection(HomeSections[Wrap((Section==0?Page:HomeIndex(Section==27 || Section==28?6:Section))+jump,HomeSections.Length)]);
 			return;
 		}
 		if(action==1 || action==2)
@@ -16392,6 +16444,16 @@ public sealed class NorthlineService : Component
 		}
 		if(action!=3 && action!=4 && action!=9)return;
 		int d=action==3?-1:1;
+		if(Section==28)
+		{
+			if(Page==PartCount)
+			{
+				if(action==9)ApplyParts(0);
+			}
+			else if(PartStep(Page,d)!=PartLevel(Page))ApplyParts(PartProposal(Page,d));
+			return;
+		}
+		if(Section==27){EditGearbox(Page,d);return;}
 		if(Section==26 && HasDashboard)
 		{
 			if(action!=9)Page=Wrap(Page+d,4);
@@ -16478,9 +16540,9 @@ public sealed class NorthlineService : Component
 		}
 		if(Section==6)
 		{
-			if(Page==0)TuneEngine(d);
+			if(Page==0){OpenSection(28);return;}
 			if(Page==1){Induction=Wrap(Induction+d,4);_boost=0f;}
-			if(Page==3)Transmission=Wrap(Transmission+d,4);
+			if(Page==3){OpenSection(27);return;}
 			if(Page==4)ToggleNitro();
 			if(Page==7)Muffler=Wrap(ToneIndex+d,_pipes.Length);
 			if(Page==5)TuneFire(Wrap(FireMode()+d,3),0);
@@ -17907,7 +17969,14 @@ public sealed class NorthlineService : Component
 		data+="|"+StampCount();
 		for(int i=0;i<StampCount();i++)data+="|"+StampIcons[i]+PackVector(StampPoints[i])+PackVector(StampFaces[i]);
 		string indicator=IndicatorSpot>0?"|I1|"+IndicatorSpot:"";
-		return data+"|"+_car.RearEquipment+"|"+FrontTire+"|"+RearTire+indicator+FieldPreset();
+		string upgrades=EngineParts!=0?"|E1|"+EngineParts:"";
+		string gearbox="";
+		if(CustomGearbox)
+		{
+			gearbox="|G1|"+CustomRatios.Length+"|"+RatioSteps(CustomFinal);
+			for(int i=0;i<CustomRatios.Length;i++)gearbox+="|"+RatioSteps(CustomRatios[i]);
+		}
+		return data+"|"+_car.RearEquipment+"|"+FrontTire+"|"+RearTire+indicator+upgrades+gearbox+FieldPreset();
     }
 	internal bool ValidPreset(string data) => RestorePreset(data,false);
 	private bool RestorePreset(string data,bool apply)
@@ -17921,7 +17990,8 @@ public sealed class NorthlineService : Component
 	{
 		int kitSlots=Kits==null?0:Kits.Length;
 		int minFields=2+189+12+kitSlots+32+1;
-		if(fields.Length<minFields || fields.Length>minFields+88+8*ArmorLimit || fields[0]!="NLW1" || fields[1]!=PresetModel)return false;
+		int maxFields=minFields+8*9+3+2+2+(3+MaxCustomGears)+11+8*ArmorLimit;
+		if(fields.Length<minFields || fields.Length>maxFields || fields[0]!="NLW1" || fields[1]!=PresetModel)return false;
 		var v=new int[189];
 		int pos=2;
 		for(int i=0;i<v.Length;i++)v[i]=int.Parse(fields[pos++]);
@@ -18098,7 +18168,7 @@ public sealed class NorthlineService : Component
 		if(v[170]<0 || v[170]>3)return false;
 		if(v[171]<0 || v[171]>_blowerModels.Length-1)return false;
 		if(v[172]<1 || v[172]>3)return false;
-		if(v[173]<0 || v[173]>3)return false;
+		if(v[173]<0 || v[173]>4)return false;
 		if(v[174]<0 || v[174]>_pipes.Length-1)return false;
 		if(v[175]<0 || v[175]>2)return false;
 		if(v[176]<0 || v[176]>PaletteSize())return false;
@@ -18179,19 +18249,51 @@ public sealed class NorthlineService : Component
             if(indicator<1 || indicator>3)return false;
             tail+=2;
         }
+		int savedScale=v[4];
+		int savedParts=0;
+		if(fields.Length>tail+3 && fields[tail+3]=="E1")
+		{
+			if(fields.Length<tail+5)return false;
+			savedParts=int.Parse(fields[tail+4]);
+			if(savedParts<1 || savedParts>4095 || savedScale!=(int)MathF.Round(PartsScale(savedParts)*1000f))return false;
+			tail+=2;
+		}
+		float[] ratios=null;
+		float final=0f;
+		if(v[173]==4)
+		{
+			int start=tail+3;
+			if(fields.Length<start+3 || fields[start]!="G1")return false;
+			int size=int.Parse(fields[start+1]);
+			int drive=int.Parse(fields[start+2]);
+			if(size<1 || size>MaxCustomGears || fields.Length<start+3+size || drive<100 || drive>2000)return false;
+			ratios=new float[size];
+			final=drive/100f;
+			int previous=801;
+			for(int i=0;i<size;i++)
+			{
+				int steps=int.Parse(fields[start+3+i]);
+				if(steps<SmallestRatio(i+1) || steps>=previous)return false;
+				ratios[i]=steps/100f;
+				previous=steps;
+			}
+			tail+=3+size;
+		}
         if(!ParseField(fields,tail+3,apply))return false;
 		if(!apply)return true;
+		CustomRatios=ratios;
+		CustomFinal=final;
         IndicatorSpot=indicator;
         _car.RearEquipment=equipment;
         FrontTire=frontTire;
         RearTire=rearTire;
         Repaint(new Color(v[0]/10000f,v[1]/10000f,v[2]/10000f));
 		Cylinders=v[3];
-		_car.EngineTorqueScale=v[4]/1000f;
+		if(savedParts==0 && savedScale!=1000)RestoreLegacyParts(v[4]/1000f);else ApplyParts(savedParts);
 		Paint=v[5];
 		FinishMode=v[6];
 		_car.SetWindowTint(new Vector4(v[7]/10000f,v[8]/10000f,v[9]/10000f,v[10]/10000f));
-		SetBodyWeather(new Vector4(v[11]/10000f,v[12]/10000f,v[13]/10000f,v[14]));
+		SetBodyWeather(new Vector4(v[11]/10000f,v[12]/10000f,v[13]/10000f,(float)v[14]));
 		HoodFinish=v[15];
 		WrapStyle=v[16];
 		WrapBase=v[17];
@@ -18302,7 +18404,7 @@ public sealed class NorthlineService : Component
 		PlushSpot=v[124];
 		PlushSize=v[125];
 		PlushYaw=v[126];
-		PlushOffsetCm=new Vector3(v[127],v[128],v[129]/2f);
+		PlushOffsetCm=new Vector3((float)v[127],(float)v[128],v[129]/2f);
 		ReceiverInstalled=v[130]==1;
 		DoorAudio=v[131]==1;
 		ShelfAudio=v[132]==1;
@@ -18313,16 +18415,16 @@ public sealed class NorthlineService : Component
 		TuneStation(v[137]);
 		Rims=v[138];
 		RearRims=v[139];
-		FrontSpec=new Vector4(v[140],v[141],v[142],v[143]);
-		FrontInk=new Vector4(v[144],v[145],v[146],v[147]);
-		RearSpec=new Vector4(v[148],v[149],v[150],v[151]);
-		RearInk=new Vector4(v[152],v[153],v[154],v[155]);
+		FrontSpec=new Vector4((float)v[140],(float)v[141],(float)v[142],(float)v[143]);
+		FrontInk=new Vector4((float)v[144],(float)v[145],(float)v[146],(float)v[147]);
+		RearSpec=new Vector4((float)v[148],(float)v[149],(float)v[150],(float)v[151]);
+		RearInk=new Vector4((float)v[152],(float)v[153],(float)v[154],(float)v[155]);
 		RimRadius=new Vector2(v[156]/1000f,v[157]/1000f);
 		_car.WheelRadiusScales=new Vector2(v[158]/1000f,v[159]/1000f);
 		_car.WheelSpacers=new Vector2(v[160]/1000f,v[161]/1000f);
 		_car.AxleGrip=new Vector2(v[162]/1000f,v[163]/1000f);
 		_car.SpringScale=new Vector2(v[164]/1000f,v[165]/1000f);
-		Ride=v[166];
+		Ride=(float)v[166];
 		_car.TireGripScale=v[167]/1000f;
 		_car.SetHydraulicKit(v[168]/1000f,v[169]/1000f,v[168]/1000f==0f);
 		Induction=v[170];
@@ -18475,7 +18577,59 @@ public sealed class NorthlineService : Component
 		UpdatePicker();
 	}
 
-		[Property, Hide, Sync(SyncFlags.FromHost)] public int Muffler {get;set;}
+	[Sync(SyncFlags.FromHost)] public int EngineParts {get;private set;}
+	private const int PartCount=6;
+	private static readonly int[] _partOutput=new int[]{
+		0,4,8,12,   0,5,10,16,   0,8,16,24,
+		0,6,13,20,  0,6,12,18,   0,3,6,10};
+	private static readonly int[] _partWeight=new int[]{
+		0,-1,-2,-3,  0,1,2,3,      0,0,-1,-2,
+		0,-1,-2,-3,  0,-8,-16,-24, 0,2,4,6};
+	private int PartLevel(int row) => (EngineParts>>(2*row))&3;
+	private int PartStep(int row,int step) => Math.Clamp(PartLevel(row)+step,0,3);
+	private int PartProposal(int row,int step)
+	{
+		if(row==PartCount)return 0;
+		int offset=2*row;
+		return (EngineParts & ~(3<<offset)) | (PartStep(row,step)<<offset);
+	}
+	private int PartPower(int row,int level) => _partOutput[row*4+level];
+	private float PartsScale(int parts)
+	{
+		int percent=100;
+		for(int i=0;i<PartCount;i++)percent+=PartPower(i,(parts>>(2*i))&3);
+		return percent/100f;
+	}
+	private int PartWeight(int row,int level,float kg) =>
+		(int)MathF.Round(_partWeight[row*4+level]*MathF.Min(1f,kg/145f));
+	private int PartKg(int row,int level) => PartWeight(row,level,BareMotorKg(Cylinders));
+	private float BuiltMotorKg(int id,int parts)
+	{
+		float bare=BareMotorKg(id);
+		float kg=bare;
+		for(int i=0;i<PartCount;i++)kg+=PartWeight(i,(parts>>(2*i))&3,bare);
+		return kg;
+	}
+	private void ApplyParts(int parts)
+	{
+		if(!Networking.IsHost || parts<0 || parts>4095)return;
+		EngineParts=parts;
+		_car.EngineTorqueScale=PartsScale(parts);
+	}
+	private static readonly int[] _legacyParts=new int[]{0,65,73,330,1418,1675,2763,3791};
+	private void RestoreLegacyParts(float scale)
+	{
+		int step=(int)MathF.Round((scale-1f)*10f);
+		if(step>0 && step<_legacyParts.Length && MathF.Abs(scale-PartsScale(_legacyParts[step]))<.0001f)
+		{
+			ApplyParts(_legacyParts[step]);
+			return;
+		}
+		EngineParts=0;
+		_car.EngineTorqueScale=scale;
+	}
+
+	[Property, Hide, Sync(SyncFlags.FromHost)] public int Muffler {get;set;}
 	private static readonly string[] _pipes=new string[]{"","straight","bass","sport","chamber"};
 	private static readonly string[] _tones=new string[]{NLWText.Get("nlw.ui.f7f01cf016b5"),NLWText.Get("nlw.ui.6ffa06302b84"),NLWText.Get("nlw.ui.8a6f33dc9270"),NLWText.Get("nlw.ui.1c190e0122a9"),NLWText.Get("nlw.ui.ce6b678dc218")};
 	private static readonly string[] _toneNotes=new string[]{
@@ -18554,6 +18708,8 @@ public sealed class NorthlineService : Component
 	[Property, Hide, Sync(SyncFlags.FromHost)] public int Induction {get;set;}
 	[Property, Hide, Sync(SyncFlags.FromHost)] public int Cylinders {get;set;}
 	[Sync(SyncFlags.FromHost)] public int Transmission {get;set;}
+	[Sync(SyncFlags.FromHost)] public float[] CustomRatios {get;private set;}
+	[Sync(SyncFlags.FromHost)] public float CustomFinal {get;private set;}
 	[Sync(SyncFlags.FromHost)] public int DriftStage {get;set;}
 	[Sync(SyncFlags.FromHost)] public float Pressure {get;set;}
 	[Property, Hide, Sync(SyncFlags.FromHost)] public int BlowerStage {get;set;} = 1;
@@ -18584,18 +18740,58 @@ public sealed class NorthlineService : Component
 	[Sync(SyncFlags.FromHost)] public float _priorResponse {get;set;} = 1f;
 	[Sync(SyncFlags.FromHost)] public float _priorCamber {get;set;}
 
-	internal float PowerFactor()
-    {
-        if(Cylinders<=0 && Induction==0)return 1f;
-        float r=Math.Clamp(_car.EngineRpm/_car.RedlineRpm,0f,1f);
-		return MotorFactor(Cylinders,r,Induction,StageNumber,_boost);
-	}
-	private float MotorFactor(int motor,float r,int induction,int stage,float boost)
+	private int _weighedMotor;
+	private int _weighedParts;
+	private float _factoryMass;
+	private float FactoryMotorKg()
 	{
-		int i=motor-1;
-		float displacement=i<0 || i>=_blocks.Length?1f:MathX.Lerp(_lowTorque[i],_topTorque[i],r);
+		if(_fit<=0f && _stockSoundProfile>=12)return _stockSoundProfile==14?35f:70f;
+		if(_fit<=0f && _stockSoundProfile>=0)return _motorKg[_stockSoundProfile];
+		return _motorKg[_factory];
+	}
+	private float BareMotorKg(int id) => id>0 && id<=_blocks.Length?_motorKg[id-1]:FactoryMotorKg();
+	private float MotorKg(int id) => BuiltMotorKg(id,EngineParts);
+	private float VehicleKg(int id)
+	{
+		float stock=_car.CurbMass>0f?_car.CurbMass:_factoryMass;
+		if(stock<=0f || (id==0 && EngineParts==0))return stock;
+		return MathF.Max(1f,stock-FactoryMotorKg()+MotorKg(id));
+	}
+	private void WeighMotor()
+	{
+		var body=_car.Body;
+		if(!body.IsValid())return;
+		if(_factoryMass<=0f)
+		{
+			_factoryMass=body.MassOverride;
+			if(_factoryMass<=0f && body.PhysicsBody!=null)_factoryMass=body.PhysicsBody.Mass;
+		}
+		if(Cylinders==_weighedMotor && EngineParts==_weighedParts)return;
+		float kg=VehicleKg(Cylinders);
+		if(kg<=0f)return;
+		body.MassOverride=kg;
+		_weighedMotor=Cylinders;
+		_weighedParts=EngineParts;
+	}
+
+	private const float TorqueToNm=.0254f*.0254f;
+	internal bool HasSwap => Cylinders>0 && Cylinders<=_blocks.Length;
+	internal float MotorIdle(int id) => id>0 && id<=_blocks.Length?_motorIdle[id-1]:MathF.Max(1f,_car.Handling.IdleRpm);
+	internal float SwapTorque(int id,float rpm)
+	{
+		int i=id-1;
+		bool low=rpm<_peakRpm[i];
+		float end=low?_motorIdle[i]:_limit[i];
+		float t=Math.Clamp((rpm-_peakRpm[i])/(end-_peakRpm[i]),0f,1f);
+		return MathX.Lerp(_peakNm[i],low?_idleNm[i]:_limitNm[i],t*t)/TorqueToNm;
+	}
+	internal float SwapBrake => .11f*_peakNm[EngineIndex]/TorqueToNm;
+	internal float SwapFuel(float load) => MathX.Lerp(_idleFuel[EngineIndex],_fullFuel[EngineIndex],load);
+	internal float PowerFactor() => Induction==0?1f:BoostFactor(Induction,StageNumber,_boost);
+	private float BoostFactor(int induction,int stage,float boost)
+	{
 		float gain=induction==1?StageGain(stage):induction==2?0.44f:induction==3?0.56f:0f;
-		return displacement*(1f+boost*gain);
+		return 1f+boost*gain;
 	}
 	private float FullBoost(float rpm,int induction,int stage)
 	{
@@ -18608,14 +18804,89 @@ public sealed class NorthlineService : Component
 		if(induction==3)return Math.Clamp((rpm-0.19f)*1.95f,0f,1f);
 		return 0f;
 	}
-	private float ShiftScale(int box) => box==1?0.69f:box==2?0.41f:box==3?0.80f:1f;
+	private float ShiftScale(int box) => box==1 || box==4?0.69f:box==2?0.41f:box==3?0.80f:1f;
 	internal float ShiftFactor() => ShiftScale(Transmission);
-	internal float RatioFactor(int gear)
+	internal float RatioFactor(int gear) => PresetRatio(Transmission,gear);
+	private float PresetRatio(int box,int gear)
 	{
-		if(Transmission==1) return 1.07f;
-		if(Transmission==2) return gear==1?1.03f:gear==2?1.10f:1.16f;
-		if(Transmission==3) return 0.88f;
+		if(box==1) return 1.07f;
+		if(box==2) return gear==1?1.03f:gear==2?1.10f:1.16f;
+		if(box==3) return 0.88f;
 		return 1f;
+	}
+	private const int MaxCustomGears=6;
+	internal bool CustomGearbox => Transmission==4 && CustomRatios!=null && CustomRatios.Length>0 && CustomFinal>0f;
+	private int GearCount(int box)
+	{
+		int stock=_car.Handling.ForwardRatios?.Length??0;
+		return box==4?(CustomRatios==null?Math.Min(stock,MaxCustomGears):CustomRatios.Length):stock;
+	}
+	private float GearFinal(int box) => box==4 && CustomFinal>0f?CustomFinal:_car.Handling.FinalDrive;
+	private float GearValue(int box,int gear)
+	{
+		if(gear<1 || gear>GearCount(box))return 0f;
+		if(box==4)
+		{
+			if(CustomRatios!=null)return CustomRatios[gear-1];
+			if(gear==MaxCustomGears)gear=GearCount(0);
+			box=Transmission;
+		}
+		return _car.Handling.ForwardRatios[gear-1]*PresetRatio(box,gear);
+	}
+	private int RatioSteps(float value) => (int)MathF.Round(value*100f);
+	private int SmallestRatio(int gear) => 30+MaxCustomGears-gear;
+	private float[] PreviewRatios(int row,int delta)
+	{
+		int available=GearCount(Transmission);
+		int box=row==0?Wrap(Transmission+Math.Clamp(delta,-4,4),5):Transmission;
+		int count=Math.Min(available,MaxCustomGears);
+		bool edit=row>0 && row<=2+count && delta!=0;
+		if(edit && row==1)
+		{
+			if((delta<0 && available<=1) || (delta>0 && available>=MaxCustomGears))edit=false;
+			else count=Math.Min(available+(delta>0?1:-1),MaxCustomGears);
+		}
+		if(!edit && (box!=4 || CustomRatios!=null))
+		{
+			var ready=new float[2+GearCount(box)];
+			ready[0]=box;
+			ready[1]=GearFinal(box);
+			for(int i=2;i<ready.Length;i++)ready[i]=GearValue(box,i-1);
+			return ready;
+		}
+		var ratios=new float[2+count];
+		int step=Math.Clamp(delta,-10,10);
+		ratios[0]=4;
+		ratios[1]=Math.Clamp(RatioSteps(GearFinal(Transmission))+(row==2?step:0),100,2000)/100f;
+		int previous=801;
+		for(int i=1;i<=count;i++)
+		{
+			int source=i==MaxCustomGears && available>i?available:i;
+			int steps=i<=available?RatioSteps(GearValue(Transmission,source)):(int)MathF.Round(previous*.8f);
+			previous=Math.Clamp(steps,SmallestRatio(i),previous-1);
+			ratios[i+1]=previous/100f;
+		}
+		if(edit && row>=3)
+		{
+			int i=row-1;
+			int low=i+1<ratios.Length?RatioSteps(ratios[i+1])+1:SmallestRatio(i-1);
+			int high=i>2?RatioSteps(ratios[i-1])-1:800;
+			ratios[i]=Math.Clamp(RatioSteps(ratios[i])+step,low,high)/100f;
+		}
+		return ratios;
+	}
+	private void EditGearbox(int row,int delta)
+	{
+		if(!Networking.IsHost || delta==0 || row<0 || GearCount(Transmission)<1)return;
+		var proposed=PreviewRatios(row,delta);
+		if(proposed[0]==4)
+		{
+			var gears=new float[proposed.Length-2];
+			for(int i=0;i<gears.Length;i++)gears[i]=proposed[i+2];
+			CustomRatios=gears;
+			CustomFinal=proposed[1];
+		}
+		Transmission=(int)proposed[0];
 	}
 	internal float RearHold() => DriftStage==1?0.84f:DriftStage==2?0.68f:1f;
 	internal float SlideGrip(float profile) => DriftStage==2?MathF.Min(profile,0.39f):profile;
@@ -18796,7 +19067,11 @@ public sealed class NorthlineService : Component
 		int profile=LayerProfile;
 		var original=profile>=12?1f:_pitch[profile]*(OpenDukes && EngineIndex==2 ? .84f : 1f);
 		if(!_car.IsValid() || _car.Handling==null || (Cylinders==0 && Induction==0 && _car.EngineTorqueScale<=1f))return original;
-		if(_stockHp<=0f)_stockHp=MathF.Max(1f,Rating(0,1f,0,1).x);
+		if(_stockHp<=0f || _pitchMotor!=Cylinders)
+		{
+			_pitchMotor=Cylinders;
+			_stockHp=MathF.Max(1f,Rating(Cylinders,1f,0,1).x);
+		}
 		var gain=1f-_stockHp/MathF.Max(_stockHp,TunedHorsepower());
 		return original*(1f+gain*(.055f+.205f*Math.Clamp(rev,0f,1f)));
 	}
@@ -19002,11 +19277,17 @@ public sealed class NorthlineService : Component
 	private static readonly string[] _clips=new string[] { "sedans/warrener", "sedans/tailgater", "streams/dukes", "sports/infernus", "sedans/granger", "streams/gauntlet_classic", "sports/rotary", "sports/monstrociti", "streams/marshall", "streams/hauler", "streams/impaler_lx", "streams/stallion" };
 	private static readonly string[] _coastClips=new string[] { "throttle_low", "throttle_low", "throttle_low", "throttle_low", "throttle_low", "throttle_low", "throttle_low", "throttle_low", "throttle_low", "mid", "throttle_low", "throttle_low" };
 	private static readonly float[] _pitch=new float[] { 1.06f, 0.96f, 0.96f, 1.08f, 1.09f, 1.03f, 1f, 0.89f, 1.17f, 0.98f, 1.19f, 1.29f };
-	private static readonly float[] _lowTorque=new float[] { 0.88f, 1.02f, 1.21f, 1.18f, 1f, 1.11f, 0.75f, 0.94f, 1.24f, 1.37f, 1.08f, 1.26f };
-	private static readonly float[] _topTorque=new float[] { 1f, 1.085f, 1.155f, 1.285f, 0.98f, 1.24f, 1.16f, 1.04f, 1.34f, 0.85f, 1.36f, 1.46f };
+	private static readonly float[] _motorKg=new float[] { 145f, 190f, 260f, 230f, 175f, 215f, 115f, 165f, 295f, 480f, 200f, 270f };
+	private static readonly float[] _peakNm=new float[] { 205f, 360f, 630f, 575f, 345f, 560f, 217f, 310f, 685f, 1120f, 465f, 740f };
 	private static readonly float[] _inertia=new float[] { 0.84f, 1f, 1.24f, 0.91f, 0.98f, 1.02f, 0.65f, 0.92f, 1.08f, 1.55f, 0.87f, 1.01f };
 	private static readonly float[] _shake=new float[] { 1f, 0.61f, 1.17f, 0.76f, 0.85f, 0.92f, 0.48f, 0.89f, 0.54f, 1.41f, 0.82f, 0.51f };
 	private static readonly float[] _limit=new float[] { 7400f, 7100f, 5900f, 8350f, 6700f, 7500f, 9000f, 6800f, 7900f, 4200f, 8400f, 8950f };
+	private static readonly float[] _motorIdle=new float[] { 800f, 760f, 690f, 860f, 750f, 780f, 950f, 790f, 800f, 680f, 840f, 880f };
+	private static readonly float[] _peakRpm=new float[] { 5100f, 4000f, 3900f, 6400f, 4500f, 4900f, 6000f, 3950f, 5500f, 2000f, 6100f, 6750f };
+	private static readonly float[] _idleNm=new float[] { 112f, 215f, 344f, 270f, 196f, 301f, 92f, 166f, 375f, 711f, 220f, 358f };
+	private static readonly float[] _limitNm=new float[] { 175f, 298f, 520f, 507f, 292f, 469f, 181f, 247f, 594f, 610f, 407f, 662f };
+	private static readonly float[] _idleFuel=new float[] { 1.3f, 1.8f, 2.6f, 2.5f, 1.9f, 2.3f, 1.6f, 1.7f, 3.2f, 2.5f, 2.1f, 3.4f };
+	private static readonly float[] _fullFuel=new float[] { 45f, 62f, 88f, 119f, 57f, 99f, 61f, 55f, 139f, 78f, 100f, 164f };
 	private static readonly Vector3[] _shaftPivots=new Vector3[]{new Vector3(14.55f,0f,-9f),new Vector3(17.55f,0f,-9f),new Vector3(14.55f,0f,-9f),new Vector3(15.55f,0f,-9f),new Vector3(12.55f,0f,-9f),new Vector3(14.55f,0f,-9f),new Vector3(10.55f,0f,-9f),new Vector3(12.05f,0f,-9f),new Vector3(17.55f,0f,-9f),new Vector3(17.55f,0f,-9f),new Vector3(14.55f,0f,-9f),new Vector3(17.55f,0f,-9f)};
 	private static readonly Vector2[] _turboSeats=new Vector2[]{new Vector2(14f,12.6f),new Vector2(16.4f,12.6f),new Vector2(12f,12f),new Vector2(13.2f,12f),new Vector2(10.7f,12f),new Vector2(12f,12f),new Vector2(8.5f,9.3f),new Vector2(9.2f,11.8f),new Vector2(15f,12f),new Vector2(14.5f,11f),new Vector2(12f,12f),new Vector2(15f,12f)};
 	[Property, Hide, Sync(SyncFlags.FromHost)] public int BlowerStyle {get;set;}
@@ -19042,9 +19323,9 @@ public sealed class NorthlineService : Component
 
 	internal int EngineIndex => Cylinders>0 && Cylinders<=_blocks.Length ? Cylinders-1 : _factory;
 	internal float Inertia => _inertia[EngineIndex];
-	internal float Limit(float original) => Cylinders==0 ? original : _limit[EngineIndex];
+	internal float Limit(float original) => HasSwap ? _limit[EngineIndex] : original;
 	internal float Resilience => MathF.Sqrt(Inertia);
-	private bool Inspection => Dock.IsValid() && !Dock.Pump && Section==6 && Page<=2 && !Lowering;
+	private bool Inspection => Dock.IsValid() && !Dock.Pump && (Section==28 || Section==6 && Page<=2) && !Lowering;
 	private bool OpenDukes => PresetModel=="dukes_jalopy";
 	private bool DisplayOutside => !OpenDukes && !_cover.IsValid() && _factory!=7 && Inspection && _panel.IsValid();
 	private Vector3 DisplayPoint => _mount+Vector3.Up*(DisplayOutside?(_mount.x<0f?48f:85f):0f);
@@ -21789,6 +22070,7 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 		if(Section==4)return slot==0?NLWText.Get("nlw.ui.128b7e6e907e"):slot==2?NLWText.Get("nlw.ui.2b3ea28c54b7"):"";
 		if(Section==5)return slot==0?NLWText.Get("nlw.ui.5a4d934b7cbc"):slot==6?NLWText.Get("nlw.ui.2e8f3b96f29c"):slot==9?NLWText.Get("nlw.ui.ad21dac6a51e"):"";
 		if(Section==6)return slot==0?NLWText.Get("nlw.ui.dfe8fa5625b7"):slot==4?NLWText.Get("nlw.ui.274218cc48b4"):slot==5?NLWText.Get("nlw.ui.dea09c177c88"):"";
+		if(Section==27)return slot==0?NLWText.Get("nlw.ui.837fc2f9240b"):slot==3?NLWText.Get("nlw.ui.08c96114b19c"):"";
 		if(Section==7)return slot==0?NLWText.Get("nlw.ui.0853dbc9c265"):slot==1?NLWText.Get("nlw.ui.2b586e5cc2b4"):slot==3?NLWText.Get("nlw.ui.f3ab011a8d43"):"";
 		if(Section==10)return slot==0?NLWText.Get("nlw.ui.71895ab77779"):slot==2?NLWText.Get("nlw.ui.bb7a17f45e81"):slot==4?NLWText.Get("nlw.ui.ad21dac6a51e"):"";
 		if(Section==11)return slot==0?NLWText.Get("nlw.ui.1a09732f457a"):slot==2?NLWText.Get("nlw.ui.46a6d9c2b7e8"):slot==5?NLWText.Get("nlw.ui.bb2002f9551f"):slot==8?NLWText.Get("nlw.ui.ad21dac6a51e"):"";
@@ -21801,9 +22083,46 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 		if(Section==11)return k==8?15:k==0 || k==7?9:12;
 		if(Section==5)return k==1?10:k==2 || k==5?9:k==3?18:k==6?11:k==8?15:8;
 		if(Section==6)return k==0?2:k==1?1:k==2?0:k==3?3:k==4?4:k==5 || k==7?5:19;
+		if(Section==27)return k==1?8:k==2?6:3;
 		if(Section==7)return k==0?9:k<=2?6:k==4?8:7;
 		if(Section==8)return k==0?15:17;
 		return Section==4?14:12;
+	}
+	private void PartButton(Panel row,int index,int delta)
+	{
+		string sign=delta<0?"−":"+";
+		if(PartStep(index,delta)!=PartLevel(index))
+			Control(row,"step",sign,delta<0?3:4,index);
+		else
+		{
+			var button=Box(row,"step");
+			button.AddClass("atlimit");
+			Line(button,"buttontext",sign);
+		}
+	}
+	private void DrawEnginePart(Panel row,int index)
+	{
+		if(index==PartCount)
+		{
+			BindControl(row,9,index,0);
+			Line(row,"symbol","restart_alt");
+			Line(row,"keylabel",PartName(index));
+			Line(row,"value",Setting(index));
+			return;
+		}
+		BindControl(row,12,index,0);
+		row.AddClass("enginepart");
+		int level=PartLevel(index);
+		Line(row,"symbol",index==0?"air":index==1?"local_gas_station":index==2?"settings":index==3?"swap_vert":index==4?"settings_input_component":"ac_unit");
+		var copy=Box(row,"copy");
+		Line(copy,"catname",PartName(index));
+		Line(copy,"explain",PartDescription(index,level));
+		PartButton(row,index,-1);
+		var grade=Box(row,"partgrade");
+		Line(grade,"gradename",PartGrade(level));
+		var bars=Box(grade,"gradebars");
+		for(int i=1;i<=3;i++)Box(bars,"gradebar").SetClass("filled",i<=level);
+		PartButton(row,index,1);
 	}
 	private void DrawSettings(Panel menu)
 	{
@@ -21815,8 +22134,21 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 			string group=GroupTitle(slot);
 			if(group!="")Line(menu,"category",group);
 			if(Section==5 && k==0){DrawAxes(menu);continue;}
+			if(Section==27 && k==0)
+			{
+				var presets=Box(menu,"options");
+				presets.AddClass("gearsets");
+				if(Page==0)presets.AddClass("focus");
+				for(int i=0;i<_gears.Length;i++)
+				{
+					string caption=i==1?NLWText.Get("nlw.ui.1c190e0122a9"):i==2?NLWText.Get("nlw.ui.ff63ced8af7a"):i==3?NLWText.Get("nlw.ui.c3e4edf56367"):_gears[i];
+					_targets[GearPresetTarget+i]=Option(presets,caption,Transmission==i,9,0,i+1);
+				}
+				continue;
+			}
 			var row=Box(menu,"choice");
 			if(k==Page)row.AddClass("focus");
+			if(Section==28){DrawEnginePart(row,k);continue;}
 			if((Section==22 && Tracks>0 && (k==2 || k==3)) || (Section==23 && k==0 && !HasWindows))
 			{
 				Line(row,"symbol",FieldIcon(Section));
@@ -21840,9 +22172,9 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 				Line(row,"arrow","›");
 				continue;
 			}
-			bool direct=(Section==25 && k>=3) || Section==21 || Section==8 || (Section==5 && (k==1 || k==8 || k==9)) || (Section==10 && (k==0 || k==4)) || (Section==11 && (k==4 || k==7 || k==8)) || (Section==1 && k==5);
+			bool direct=(Section==6 && (k==0 || k==3)) || (Section==25 && k>=3) || Section==21 || Section==8 || (Section==5 && (k==1 || k==8 || k==9)) || (Section==10 && (k==0 || k==4)) || (Section==11 && (k==4 || k==7 || k==8)) || (Section==1 && k==5);
 			BindControl(row,direct?9:12,k,0);
-			if(Section>=22)Line(row,"symbol",FieldIcon(Section));
+			if(Section>=22 && Section<=25)Line(row,"symbol",FieldIcon(Section));
 			else if(Section==21)Line(row,"symbol",k==0?"close":k==1?"rv_hookup":"link");
             else if(Section!=1 && Section!=4 && Section!=15)Line(row,"symbol",_symbols[SettingIcon(k)]);
 			Line(row,"keylabel",Caption(k));
@@ -22147,7 +22479,6 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 		_car.ResetWheels();
 		_lights.RepairLamps();
 	}
-	private void TuneEngine(int delta) { _car.EngineTorqueScale=Math.Clamp(_car.EngineTorqueScale+delta*0.1f,0.8f,1.7f); }
 	private void TuneDrive(int delta) { _car.DriveOverride=(NLWDriveMode)(((int)_car.DriveOverride+4+delta)%4); }
 	private void TuneHeight() { _shownRide=Ride+FieldHeight; _car.WheelAnchorOffset=_baseAnchor+Vector3.Down*_shownRide; }
 	private Vector2 NextTireSizes(int step)
@@ -22344,13 +22675,15 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 		}
 		if(Section==1 && Page==2 && (cmd==9 || cmd==3 || cmd==4)){PickerClick(30);return;}
 		if(Section==20 && cmd==9){PresetClick(20,Page);return;}
-		if (cmd>=0) Request(user,cmd,Section,Page,0,"");
+		if (cmd>=0) Request(user,cmd,Section,Page,GearboxCoarse && (cmd==3 || cmd==4)?10:0,"");
 	}
+	private bool GearboxCoarse => Section==27 && NLWKeys.Down(NLWKeys.Throttle);
 	private void PointerCommand(int action,int section,int row,int color)
 	{
 		if(!_car.IsValid() || !_car.DriverSeat.IsValid() || !Dock.IsValid())return;
 		var user=_car.DriverSeat.GetOccupant();
 		if(!user.IsValid() || user.IsProxy)return;
+		if(GearboxCoarse && (action==3 || action==4))color=10;
 		Request(user,action,section,row,color,"");
 	}
 	public void WheelInput(float amount,bool overMenu)
@@ -22373,7 +22706,11 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 		int section=Section;
 		if(_targets!=null)
 		{
-			if(action==12)_targets[2*row+1]=button;
+			if(Section==27 || Section==28)
+			{
+				if(action==4 || (Section==28 && action==9))_targets[2*row+1]=button;
+			}
+			else if(action==12)_targets[2*row+1]=button;
 			if(action==3)_targets[2*row]=button;
 			if(action==27)_targets[20+color]=button;
 		}
@@ -22468,7 +22805,7 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 	private void SetupNames()
 	{
 		_symbols=new string[]{"settings_input_component","air","speed","settings","bolt","local_fire_department","account_tree","sports_motorsports","tune","tire_repair","tire_repair","height","format_paint","layers","lightbulb","build","directions_car","water_drop","straighten","palette"};
-		_descriptions=new string[]{NLWText.Get("nlw.ui.47136eb764f0"),NLWText.Get("nlw.ui.b372837fdf4d"),NLWText.Get("nlw.ui.33ef528d8d3d"),NLWText.Get("nlw.ui.ba66bccb0680"),NLWText.Get("nlw.ui.db028fc6cff9"),NLWText.Get("nlw.ui.60f25b543848"),NLWText.Get("nlw.ui.98e07dd071df"),NLWText.Get("nlw.ui.37a2b08c059c")};
+		_descriptions=new string[]{NLWText.Get("nlw.ui.47136eb764f0"),NLWText.Get("nlw.ui.b372837fdf4d"),NLWText.Get("nlw.ui.33ef528d8d3d"),NLWText.Get("nlw.ui.ba66bccb0680"),NLWText.Get("nlw.ui.db028fc6cff9"),NLWText.Get("nlw.ui.412fd7b8293d"),NLWText.Get("nlw.ui.98e07dd071df"),NLWText.Get("nlw.ui.37a2b08c059c")};
 		_sections=new string[] {NLWText.Get("nlw.ui.2df9fb79ecc4"),NLWText.Get("nlw.ui.06d63f038612"),NLWText.Get("nlw.ui.9d6ab5b1947c"),NLWText.Get("nlw.ui.06ce5f7949fc"),NLWText.Get("nlw.ui.506ed611e29e"),NLWText.Get("nlw.ui.4edeab672ff3"),NLWText.Get("nlw.ui.d10b5cf87cf6"),NLWText.Get("nlw.ui.2c781b543593")};
 		_paintRows=new string[] {NLWText.Get("nlw.ui.c5f0893afd67"),NLWText.Get("nlw.ui.1c8d132bd332"),NLWText.Get("nlw.ui.13a08bf55e28"),NLWText.Get("nlw.ui.0a73bb5ce30c"),NLWText.Get("nlw.ui.43e1f38a808d"),NLWText.Get("nlw.ui.d09ed41c4267"),NLWText.Get("nlw.ui.8f06595993ae"),NLWText.Get("nlw.ui.bf557c323d41")};
 		_vinylRows=new string[] {NLWText.Get("nlw.ui.17267b36fffa"),NLWText.Get("nlw.ui.6c5aedae811e"),NLWText.Get("nlw.ui.92ab62ad6f3c"),NLWText.Get("nlw.ui.a97d46cdfee7"),NLWText.Get("nlw.ui.18bd68c0420e"),NLWText.Get("nlw.ui.bdfce027ccfb"),NLWText.Get("nlw.ui.1fdda81c6144"),NLWText.Get("nlw.ui.fa39a5d45536")};
@@ -22478,7 +22815,7 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 		_wrapNames=new string[] {NLWText.Get("nlw.ui.c85d81c31814"),NLWText.Get("nlw.ui.a6adf45fd9fc"),NLWText.Get("nlw.ui.78eeeec20c69"),NLWText.Get("nlw.ui.48b420f14851"),NLWText.Get("nlw.ui.7fe4546150ef"),NLWText.Get("nlw.ui.049476dc445e"),NLWText.Get("nlw.ui.1adc3724445e"),NLWText.Get("nlw.ui.f6ccc495aa83"),NLWText.Get("nlw.ui.8a15c4949500"),NLWText.Get("nlw.ui.792604cb96aa"),NLWText.Get("nlw.ui.92cb6e7d1667"),NLWText.Get("nlw.ui.faa7545d8daa"),NLWText.Get("nlw.ui.095f3747f907"),NLWText.Get("nlw.ui.646d8283ed2f"),NLWText.Get("nlw.ui.704ff52b196b"),NLWText.Get("nlw.ui.b2ddfa059488"),NLWText.Get("nlw.ui.83f6cce08550"),NLWText.Get("nlw.ui.ec048f34f659"),NLWText.Get("nlw.ui.f7e019d98396"),NLWText.Get("nlw.ui.95187a53fb03"),NLWText.Get("nlw.ui.66950be0e88a"),NLWText.Get("nlw.ui.d3757c9fd5fa"),NLWText.Get("nlw.ui.2497aee30b56"),NLWText.Get("nlw.ui.3b915528359d")};
 		_lightRows=new string[] {NLWText.Get("nlw.ui.6c767fcd96fb"),NLWText.Get("nlw.ui.2175a27f9fb1"),NLWText.Get("nlw.ui.4f0654e56d1c"),NLWText.Get("nlw.ui.d04bade075d7"),NLWText.Get("nlw.ui.5246a3aade66"),NLWText.Get("nlw.ui.efd68341ec86")};
 		_wheelRows=new string[] {NLWText.Get("nlw.ui.a95642d636d1"),NLWText.Get("nlw.ui.e9cd5d2dc6ab"),NLWText.Get("nlw.ui.a06ce0c448bb"),NLWText.Get("nlw.ui.634870be6b14"),NLWText.Get("nlw.ui.c9621937e02f"),NLWText.Get("nlw.ui.04ab68ea86c6"),NLWText.Get("nlw.ui.c3ad92311975"),NLWText.Get("nlw.ui.43a55b4c4d16"),NLWText.Get("nlw.ui.0b0d4d63395a"),NLWText.Get("nlw.ui.6d971982f744")};
-		_motorRows=new string[] {NLWText.Get("nlw.ui.59a75409797e"),NLWText.Get("nlw.ui.343aebb40617"),NLWText.Get("nlw.ui.c0160cd5159c"),NLWText.Get("nlw.ui.16bf414e4cd1"),NLWText.Get("nlw.ui.127449d3c910"),NLWText.Get("nlw.ui.eed6b4777b60"),NLWText.Get("nlw.ui.485116bcfd60"),NLWText.Get("nlw.ui.490fdadd2e8b")};
+		_motorRows=new string[] {NLWText.Get("nlw.ui.1ec255473c81"),NLWText.Get("nlw.ui.343aebb40617"),NLWText.Get("nlw.ui.c0160cd5159c"),NLWText.Get("nlw.ui.16bf414e4cd1"),NLWText.Get("nlw.ui.127449d3c910"),NLWText.Get("nlw.ui.eed6b4777b60"),NLWText.Get("nlw.ui.485116bcfd60"),NLWText.Get("nlw.ui.490fdadd2e8b")};
 		_driftRows=new string[] {NLWText.Get("nlw.ui.034ddbeca2a2"),NLWText.Get("nlw.ui.6c865f007868"),NLWText.Get("nlw.ui.848485b6b0db"),NLWText.Get("nlw.ui.8ba518b24ff9"),NLWText.Get("nlw.ui.a7c6d593416e"),NLWText.Get("nlw.ui.216a801f6c76")};
 		_spectrum=new string[] {NLWText.Get("nlw.ui.6648eaa738db"),NLWText.Get("nlw.ui.8cb7d50be286"),NLWText.Get("nlw.ui.e4551c6fa716"),NLWText.Get("nlw.ui.d852f5b83bce"),NLWText.Get("nlw.ui.7052f2c8c01e"),NLWText.Get("nlw.ui.4eb488f9f2d8"),NLWText.Get("nlw.ui.1b3d1b3d47c0"),NLWText.Get("nlw.ui.fa8e72e051df"),NLWText.Get("nlw.ui.dae79ba6b9f9"),NLWText.Get("nlw.ui.5cb618fa2275"),NLWText.Get("nlw.ui.112f481fa27e"),NLWText.Get("nlw.ui.1386864720e0"),NLWText.Get("nlw.ui.4831c44fb727"),NLWText.Get("nlw.ui.bf1ad9ce68fa"),NLWText.Get("nlw.ui.726cf42f6e9e"),NLWText.Get("nlw.ui.ba3a132306a7")};
 		_colors=new string[] {NLWText.Get("nlw.ui.e8766421803f"),NLWText.Get("nlw.ui.5187a60ac4e5"),NLWText.Get("nlw.ui.b383bb86589b"),NLWText.Get("nlw.ui.2536e7322c89"),NLWText.Get("nlw.ui.7052f2c8c01e"),NLWText.Get("nlw.ui.9051128298a0"),NLWText.Get("nlw.ui.e164921995d5"),NLWText.Get("nlw.ui.2b81ef18b730"),NLWText.Get("nlw.ui.575e3bf5053a"),NLWText.Get("nlw.ui.1f219c684b04"),NLWText.Get("nlw.ui.96a53fec3e50"),NLWText.Get("nlw.ui.1e0e7c1fc2c8"),NLWText.Get("nlw.ui.ec0cd3d5027e"),NLWText.Get("nlw.ui.31b9e38df6f1"),NLWText.Get("nlw.ui.9d587a9b8397"),NLWText.Get("nlw.ui.77b6de5757ca"),NLWText.Get("nlw.ui.ae5f69f06ec5"),NLWText.Get("nlw.ui.5eecf105d9c6")};
@@ -22489,7 +22826,7 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 		_rear=new string[] {NLWText.Get("nlw.ui.b46132a71280"),NLWText.Get("nlw.ui.d4d1e632e3ff"),NLWText.Get("nlw.ui.e8aa18fe30da"),NLWText.Get("nlw.ui.4354ce88bd12"),NLWText.Get("nlw.ui.3855be82d117")};
 		_stages=new string[] {NLWText.Get("nlw.ui.f8b5d4511551"),NLWText.Get("nlw.ui.c0fde5377739"),NLWText.Get("nlw.ui.de02c9ef4265"),NLWText.Get("nlw.ui.bbced9f0570a")};
 		
-		_gears=new string[] {NLWText.Get("nlw.ui.e8766421803f"),NLWText.Get("nlw.ui.8394ed36dbb8"),NLWText.Get("nlw.ui.c297309a50ff"),NLWText.Get("nlw.ui.bebeba22e5d0")};
+		_gears=new string[] {NLWText.Get("nlw.ui.e8766421803f"),NLWText.Get("nlw.ui.8394ed36dbb8"),NLWText.Get("nlw.ui.c297309a50ff"),NLWText.Get("nlw.ui.bebeba22e5d0"),NLWText.Get("nlw.ui.f23ce7058e1a")};
 		_drives=new string[] {NLWText.Get("nlw.ui.5a9421821e33"),"FWD","RWD","AWD"};
 	}
 	private string Part(string s)
@@ -22599,8 +22936,39 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 		if(s=="Tank")return NLWText.Get("nlw.ui.504c23484fa5");
 		return s;
 	}
+	private int GearAtRow(int row) => row==MaxCustomGears+2?GearCount(Transmission):row-2;
+	private string GearNumber(float number) => number.ToString("0.00");
+	private string PartGrade(int level) => level==0?NLWText.Get("nlw.ui.e8766421803f"):level==1?NLWText.Get("nlw.ui.1c190e0122a9"):level==2?NLWText.Get("nlw.ui.ff63ced8af7a"):NLWText.Get("nlw.ui.239e6b4272de");
+	private string PartName(int row)
+	{
+		if(row==0)return NLWText.Get("nlw.ui.e286fc28014d");
+		if(row==1)return NLWText.Get("nlw.ui.404b147514cc");
+		bool rotary=_blocks[EngineIndex]=="rotary";
+		if(row==2)return rotary?NLWText.Get("nlw.ui.dcc338bf8169"):NLWText.Get("nlw.ui.f4516f77b741");
+		if(row==3)return rotary?NLWText.Get("nlw.ui.f74c5195b606"):NLWText.Get("nlw.ui.08712cb2ef12");
+		if(row==4)return rotary?NLWText.Get("nlw.ui.4cb0da3049eb"):NLWText.Get("nlw.ui.8bb7f4bf69ba");
+		if(row==5)return NLWText.Get("nlw.ui.aa01caa870cd");
+		return NLWText.Get("nlw.ui.6b18f66cb346");
+	}
+	private string PartDescription(int row,int level)
+	{
+		if(row==0)return level==0?NLWText.Get("nlw.ui.6453708028b0"):level==1?NLWText.Get("nlw.ui.4eb5ee2664bb"):level==2?NLWText.Get("nlw.ui.a0c575827c14"):NLWText.Get("nlw.ui.dff02077194f");
+		if(row==1)return level==0?NLWText.Get("nlw.ui.4c77498890a6"):level==1?NLWText.Get("nlw.ui.fc6486d40873"):level==2?NLWText.Get("nlw.ui.d032ea25231b"):NLWText.Get("nlw.ui.be9ae71ef567");
+		if(_blocks[EngineIndex]=="rotary")
+		{
+			if(row==2)return level==0?NLWText.Get("nlw.ui.a8726af38519"):level==1?NLWText.Get("nlw.ui.551e0019b81a"):level==2?NLWText.Get("nlw.ui.fb07edcf1b2b"):NLWText.Get("nlw.ui.b49f6ae7fec5");
+			if(row==3)return level==0?NLWText.Get("nlw.ui.668a52d0237d"):level==1?NLWText.Get("nlw.ui.ec2f7c7439f2"):level==2?NLWText.Get("nlw.ui.feae2897435e"):NLWText.Get("nlw.ui.e324640c68f7");
+			if(row==4)return level==0?NLWText.Get("nlw.ui.412d7ebd1190"):level==1?NLWText.Get("nlw.ui.b864df48cd90"):level==2?NLWText.Get("nlw.ui.bd778929c88d"):NLWText.Get("nlw.ui.6d235c23e196");
+		}
+		if(row==2)return level==0?NLWText.Get("nlw.ui.c028dc48fae2"):level==1?NLWText.Get("nlw.ui.d21f42b5a8f1"):level==2?NLWText.Get("nlw.ui.d04eabeeb173"):NLWText.Get("nlw.ui.158bab1af7e5");
+		if(row==3)return level==0?NLWText.Get("nlw.ui.da7544d02f03"):level==1?NLWText.Get("nlw.ui.2d0213694f74"):level==2?NLWText.Get("nlw.ui.c856c75007d5"):NLWText.Get("nlw.ui.160a1fd04f0a");
+		if(row==4)return level==0?NLWText.Get("nlw.ui.eef4fea0fa66"):level==1?NLWText.Get("nlw.ui.6fdedef774d8"):level==2?NLWText.Get("nlw.ui.92b3169e7efd"):NLWText.Get("nlw.ui.9493b5ab10e0");
+		return level==0?NLWText.Get("nlw.ui.ade31e6199e6"):level==1?NLWText.Get("nlw.ui.dc0bfbb54add"):level==2?NLWText.Get("nlw.ui.a45e17d25e0c"):NLWText.Get("nlw.ui.20e62554e11f");
+	}
 	private string Caption(int j)
 	{
+		if(Section==28)return PartName(j);
+		if(Section==27)return j==0?NLWText.Get("nlw.ui.faaa59ea728f"):j==1?NLWText.Get("nlw.ui.578e5fa94d36"):j==2?NLWText.Get("nlw.ui.3ad400cfe08f"):NLWText.Get("nlw.ui.2d707bda1215")+GearAtRow(j);
 		if(Section==19)return StereoCaption(j);
 		if(Section==15)return j==0?NLWText.Get("nlw.ui.572095d4a787"):j==1?NLWText.Get("nlw.ui.0bb6cfb53ccc"):j==2?NLWText.Get("nlw.ui.820f6ec4ee0a"):j==3?NLWText.Get("nlw.ui.cc8385071149"):NLWText.Get("nlw.ui.2d4cea926054");
 		if(Section==13)return j==0?NLWText.Get("nlw.ui.d450787ce632"):NLWText.Get("nlw.ui.ffef3dd9de73");
@@ -22637,6 +23005,13 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 	}
 	private string Setting(int j)
 	{
+		if(Section==28)return j==PartCount?NLWText.Get("nlw.ui.407f871778d3"):PartGrade(PartLevel(j));
+		if(Section==27)
+		{
+			if(j==0)return _gears[Transmission];
+			if(j==1)return GearCount(Transmission).ToString();
+			return GearNumber(j==2?GearFinal(Transmission):GearValue(Transmission,GearAtRow(j)));
+		}
 		if(Section==21)return _car.RearEquipment==j?"✓":"";
 		if(Section==26)return IndicatorSpot==j?"✓":"";
 		if(Section>=22)return FieldValue(j);
@@ -22722,10 +23097,10 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 		}
 		if(Section==6)
 		{
-			if(j==0)return Pct(_car.EngineTorqueScale);
+			if(j==0)return Pct(_car.EngineTorqueScale)+"   ›";
 			if(j==1)return _stages[Induction];
 			if(j==2)return (Cylinders==0?NLWText.Get("nlw.ui.914c0184a534"):"")+_banks[EngineIndex];
-			if(j==3)return _gears[Transmission];
+			if(j==3)return _gears[Transmission]+"   ›";
 			if(j==7)return _tones[ToneIndex];
 			if(j==5)return FireMode()==0?NLWText.Get("nlw.ui.8dc774fff2a9"):FireMode()==1?NLWText.Get("nlw.ui.1c190e0122a9"):NLWText.Get("nlw.ui.70f71197033b");
 			if(j==6)return FlameIndex()>0?Shade(FlameIndex()):NLWText.Get("nlw.ui.b6be617028a5");
@@ -22747,6 +23122,9 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 	}
 	private string Help()
 	{
+		if(Section==28)return Page==PartCount?NLWText.Get("nlw.ui.13133aa44642"):NLWText.Get("nlw.ui.195c47fa63b9").Replace("{Forward}",NLWKeys.Display(NLWKeys.Forward)).Replace("{Reverse}",NLWKeys.Display(NLWKeys.Reverse)).Replace("{Left}",NLWKeys.Display(NLWKeys.Left)).Replace("{Right}",NLWKeys.Display(NLWKeys.Right));
+		if(Section==27 && Page>=2)return NLWText.Get("nlw.ui.ce59b050a055").Replace("{Forward}",NLWKeys.Display(NLWKeys.Forward)).Replace("{Reverse}",NLWKeys.Display(NLWKeys.Reverse)).Replace("{Left}",NLWKeys.Display(NLWKeys.Left)).Replace("{Right}",NLWKeys.Display(NLWKeys.Right))+NLWKeys.Display(NLWKeys.Throttle)+"   ×10";
+		if(Section==27)return NLWText.Get("nlw.ui.195c47fa63b9").Replace("{Forward}",NLWKeys.Display(NLWKeys.Forward)).Replace("{Reverse}",NLWKeys.Display(NLWKeys.Reverse)).Replace("{Left}",NLWKeys.Display(NLWKeys.Left)).Replace("{Right}",NLWKeys.Display(NLWKeys.Right));
 		if(Section==26)return NLWText.Get("nlw.ui.90e07b14b0d0").Replace("{Left}",NLWKeys.Display(NLWKeys.Left)).Replace("{Right}",NLWKeys.Display(NLWKeys.Right));
 		if(Section==20)return NLWText.Get("nlw.ui.0c4da36c56a8").Replace("{Forward}",NLWKeys.Display(NLWKeys.Forward)).Replace("{Reverse}",NLWKeys.Display(NLWKeys.Reverse));
 		if(Section>=22)return Section==25?NLWText.Get("nlw.ui.5e190dec9d99"):NLWText.Get("nlw.ui.e530ca091611").Replace("{Left}",NLWKeys.Display(NLWKeys.Left)).Replace("{Right}",NLWKeys.Display(NLWKeys.Right));
@@ -22767,13 +23145,30 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 		if(Section==2 && BackgroundLayer)return NLWText.Get("nlw.ui.b11bc024595d");
 		if(Section==2 && !FullColor())return NLWText.Get("nlw.ui.3c163e76176d");
 		if(Section==4)return Page==4?NLWText.Get("nlw.ui.b6fb02fcf907"):Page==2 || Page==3?NLWText.Get("nlw.ui.6ee75c504dde"):NLWText.Get("nlw.ui.0e258d0d26ee");
+		if(Section==6 && Page==0)return NLWText.Get("nlw.ui.2f595dea4308");
 		if(Section==6 && Page==2)return NLWText.Get("nlw.ui.53c3b779ebf2");
+		if(Section==6 && Page==3)return NLWText.Get("nlw.ui.cbc88969df18");
 		if(Section==6 && Page==7)return NLWText.Get("nlw.ui.076039d0e1ae").Replace("{Left}",NLWKeys.Display(NLWKeys.Left)).Replace("{Right}",NLWKeys.Display(NLWKeys.Right));
 		if(Section==6 && Page>=5)return NLWText.Get("nlw.ui.a5f7a829e0b3");
 		return NLWText.Get("nlw.ui.195c47fa63b9").Replace("{Forward}",NLWKeys.Display(NLWKeys.Forward)).Replace("{Reverse}",NLWKeys.Display(NLWKeys.Reverse)).Replace("{Left}",NLWKeys.Display(NLWKeys.Left)).Replace("{Right}",NLWKeys.Display(NLWKeys.Right));
 	}
 	private string Information()
 	{
+		if(Section==28)
+		{
+			if(Page>=PartCount)return NLWText.Get("nlw.ui.9f36a4e35f5c");
+			int level=PartLevel(Page);
+			int kg=PartKg(Page,level);
+			return PartName(Page)+"   ·   +"+PartPower(Page,level)+"%   ·   "+(kg>0?"+":"")+kg+NLWText.Get("nlw.ui.05fefc02a294");
+		}
+		if(Section==27)
+		{
+			if(GearCount(Transmission)>MaxCustomGears)return NLWText.Get("nlw.ui.969fa27e2e1f");
+			if(Page==0)return NLWText.Get("nlw.ui.aa8dc5117e4d");
+			if(Page==1)return NLWText.Get("nlw.ui.a869501796ab");
+			if(Page==2)return NLWText.Get("nlw.ui.675d629116b1");
+			return NLWText.Get("nlw.ui.9492eeddd0dc");
+		}
 		if(Section==26)return IndicatorSpot>0?NLWText.Get("nlw.ui.02e33cbb5b16")+IndicatorLabel(IndicatorSpot):NLWText.Get("nlw.ui.74c756f40ca8");
 		if(Section==21)return _car.FifthWheel?NLWText.Get("nlw.ui.bfd61cffdd7a"):Page==2?NLWText.Get("nlw.ui.c4fe4b54073b").Replace("{Service}",NLWKeys.Display(NLWKeys.Service)):NLWText.Get("nlw.ui.8b112e2f7129").Replace("{Service}",NLWKeys.Display(NLWKeys.Service));
 		if(Section>=22)return FieldInfo();
@@ -22814,7 +23209,7 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 			if(Page==1)return Induction==1?"Stage "+StageNumber+NLWText.Get("nlw.ui.08b0c63000cd")+Pct(BlowerGain)+NLWText.Get("nlw.ui.fc5d32b90698"):Induction==2?NLWText.Get("nlw.ui.a2c0d53790e1"):Induction==3?NLWText.Get("nlw.ui.c5bedc416e97"):NLWText.Get("nlw.ui.a7ea9b53c7fb");
 			if(Page==3)return NLWText.Get("nlw.ui.953106595005")+Pct(ShiftFactor())+NLWText.Get("nlw.ui.ffac5ceef294");
 			if(Page==2)return _banks[EngineIndex]+"  ·  "+(int)_car.RedlineRpm+NLWText.Get("nlw.ui.f90417fd9df5")+Pct(1f-Math.Clamp(MountDamage.Length,0f,1f));
-			return NLWText.Get("nlw.ui.c8e137fae50e");
+			return NLWText.Get("nlw.ui.1a9a593880ac");
 		}
 		if(Section==7 && Page==0 && DriftStage!=0)return NLWText.Get("nlw.ui.f771d01ff80d");
 		if(Section==7 && Page==0)return NLWText.Get("nlw.ui.9113abeefbf1");
@@ -22840,21 +23235,23 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 		_targets=null;
 		_stats=null;
 	}
-	private float RatedLimit(int motor) => MathF.Max(_car.IdleRpm+1f,motor==0?_car.Handling.RedlineRpm:_limit[motor-1]);
+	private float RatedLimit(int motor) => MathF.Max(MotorIdle(motor)+1f,motor==0?_car.Handling.RedlineRpm:_limit[motor-1]);
 	private Vector3 Rating(int motor,float scale,int induction,int stage)
 	{
 		var tuning=_car.Handling;
-		float idle=_car.IdleRpm;
+		if(motor<0 || motor>_blocks.Length)motor=0;
+		float idle=MotorIdle(motor);
 		float limit=RatedLimit(motor);
+		float peak=motor==0?tuning.PeakTorqueRpm:_peakRpm[motor-1];
 		float end=MathF.Max(idle,limit*.985f);
 		var peaks=Vector3.Zero;
 		for(int j=0;j<=65;j++)
 		{
-			float rpm=j==65?Math.Clamp(tuning.PeakTorqueRpm,idle,end):MathX.Lerp(idle,end,j/64f);
+			float rpm=j==65?Math.Clamp(peak,idle,end):MathX.Lerp(idle,end,j/64f);
 			float r=rpm/limit;
 			float fraction=(rpm-idle)/(limit-idle);
-			float curve=tuning.CrankTorque(rpm,MathX.Lerp(tuning.IdleTorque,tuning.RedlineTorque,fraction));
-			float torque=curve*(.0254f*.0254f)*scale*MotorFactor(motor,r,induction,stage,FullBoost(r,induction,stage));
+			float curve=motor>0?SwapTorque(motor,rpm):tuning.CrankTorque(rpm,MathX.Lerp(tuning.IdleTorque,tuning.RedlineTorque,fraction));
+			float torque=curve*TorqueToNm*scale*BoostFactor(induction,stage,FullBoost(r,induction,stage));
 			float power=torque*rpm/7023.5f;
 			peaks.x=MathF.Max(peaks.x,power);
 			peaks.y=MathF.Max(peaks.y,torque);
@@ -22866,6 +23263,7 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 	private Vector4 _ratedTune;
 	private float _ratedHp;
 	private float _stockHp;
+	private int _pitchMotor;
 	internal float TunedHorsepower()
 	{
 		var tune=new Vector4(Cylinders,_car.EngineTorqueScale,Induction,StageNumber);
@@ -22972,7 +23370,7 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 		int key=-1;
 		if(_targets!=null && !_swapOpen)
 		{
-			if(Page>=0 && Page<10 && _targets[Page*2+1].IsValid())key=Page*2+1;
+			if(Section!=27 && Section!=28 && Page>=0 && Page<10 && _targets[Page*2+1].IsValid())key=Page*2+1;
 			for(int i=0;i<_targets.Length;i++)
 				if(_targets[i].IsValid() && _targets[i].IsInside(Mouse.Position)){key=i;break;}
 		}
@@ -22993,8 +23391,16 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 		bool better=lower?change<0:change>0;
 		var legend=Box(_stats,"legend");
 		Line(legend,"keylabel",title);
-		Line(legend,"reading",value+unit);
-		if(change!=0)Line(legend,better?"positive":"negative",(change>0?"+":"")+change);
+		if((_swapOpen || Section==28) && change!=0)
+		{
+			Line(legend,"reading",value+" →");
+			Line(legend,better?"positive":"negative",target+unit);
+		}
+		else
+		{
+			Line(legend,"reading",value+unit);
+			if(change!=0)Line(legend,better?"positive":"negative",(change>0?"+":"")+change);
+		}
 		var rail=Box(_stats,"track");
 		float min=unit==NLWText.Get("nlw.ui.77b68095e9e7") || (unit=="°" && range==10f)?-range:0f;
 		float max=MathF.Max(range,MathF.Max(value,target)*1.06f);
@@ -23012,10 +23418,69 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 		Meter(name+NLWText.Get("nlw.ui.920f79895202"),"%",now.x*100f,after.x*100f,max,false);
 		Meter(name+NLWText.Get("nlw.ui.728dc6c2470d"),"%",now.y*100f,after.y*100f,max,false);
 	}
+	private const int GearPresetTarget=2*(3+MaxCustomGears);
+	private void DrawGearSheet(int key)
+	{
+		int row=key<0?-1:key>=GearPresetTarget?0:key/2;
+		int delta=row==0?key-GearPresetTarget-Transmission:(key%2==0?-1:1)*(row>=2 && GearboxCoarse?10:1);
+		var ratios=PreviewRatios(row,delta);
+		int box=(int)ratios[0];
+		var strip=Box(_stats,"compare");
+		Line(strip,"keylabel",row<0?NLWText.Get("nlw.ui.100bcc298d3e"):NLWText.Get("nlw.ui.2b13c2ebe58f"));
+		Line(strip,"candidate",_gears[box]);
+		var final=Box(_stats,"legend");
+		Line(final,"keylabel",NLWText.Get("nlw.ui.3ad400cfe08f"));
+		Line(final,"reading",GearNumber(ratios[1]));
+		float shift=_car.Handling.ShiftTime*1000f;
+		Meter(NLWText.Get("nlw.ui.4ce62ba6c445"),NLWText.Get("nlw.ui.3d28ff50f586"),shift*ShiftFactor(),shift*ShiftScale(box),500f,true);
+		var header=Box(_stats,"compare");
+		Line(header,"keylabel",NLWText.Get("nlw.ui.d8c43ee4c8d3"));
+		Line(header,"candidate",RoundStat(_car.RedlineRpm)+NLWText.Get("nlw.ui.e41a659f05eb"));
+		bool miles=NLWPreferences.Miles();
+		float basis=_car.GearSpeedBasis()/MathF.Max(.01f,ratios[1]);
+		int selectedGear=row<0?GearAtRow(Page):row-2;
+		float peak=1f;
+		for(int i=2;i<ratios.Length;i++)peak=MathF.Max(peak,basis/MathF.Max(.01f,ratios[i]));
+		for(int i=2;i<ratios.Length;i++)
+		{
+			float speed=basis/MathF.Max(.01f,ratios[i]);
+			var gear=Box(_stats,"gearline");
+			if(i-1==selectedGear)gear.AddClass("focus");
+			Line(gear,"gearindex",(i-1).ToString());
+			Line(gear,"gearratio",GearNumber(ratios[i]));
+			var rail=Box(gear,"track");
+			Box(rail,"base").Style.Set("width",Pct(speed/peak));
+			Line(gear,"gearspeed",NLWPreferences.Speed(speed,miles)+(miles?" mph":NLWText.Get("nlw.ui.ea49235b0aa1")));
+		}
+		Line(_stats,"basis",NLWText.Get("nlw.ui.70c5ea01d705"));
+	}
+	private void DrawPartsSheet(int row,int step,float mass)
+	{
+		bool preview=row>=0 && row<=PartCount;
+		int proposed=preview?PartProposal(row,step):EngineParts;
+		float scale=preview?PartsScale(proposed):_car.EngineTorqueScale;
+		float nowKg=MotorKg(Cylinders);
+		float nextKg=BuiltMotorKg(Cylinders,proposed);
+		float nextMass=mass-nowKg+nextKg;
+		var current=MotorRating(Cylinders);
+		var next=Rating(Cylinders,scale,Induction,StageNumber);
+		var strip=Box(_stats,"compare");
+		Line(strip,"keylabel",preview?NLWText.Get("nlw.ui.2b13c2ebe58f"):NLWText.Get("nlw.ui.9decf76672ab"));
+		Line(strip,"candidate",row==PartCount?NLWText.Get("nlw.ui.6f3f5e001407"):preview?PartGrade(PartStep(row,step)):RoundStat(Rating(Cylinders,1f,0,1).x)+NLWText.Get("nlw.ui.aa3cb4b9a36b"));
+		Meter(NLWText.Get("nlw.ui.e4d19bcd6f0d"),"%",_car.EngineTorqueScale*100f,scale*100f,200f,false);
+		Meter(NLWText.Get("nlw.ui.636a8acc121c"),NLWText.Get("nlw.ui.aa3cb4b9a36b"),current.x,next.x,MathF.Max(1f,2f*next.x/scale),false);
+		Meter(NLWText.Get("nlw.ui.581583bd89f5"),NLWText.Get("nlw.ui.8554de262fd8"),current.y,next.y,MathF.Max(1f,2f*next.y/scale),false);
+		Meter(NLWText.Get("nlw.ui.c0b78e071a2c"),NLWText.Get("nlw.ui.05fefc02a294"),nowKg,nextKg,nowKg*1.25f,true);
+		Meter(NLWText.Get("nlw.ui.4ecd43da7ef8"),NLWText.Get("nlw.ui.05fefc02a294"),mass,nextMass,mass*1.25f,true);
+		if(mass>0f && nextMass>0f)
+			Meter(NLWText.Get("nlw.ui.f7d70b578554"),NLWText.Get("nlw.ui.aa3cb4b9a36b"),current.x*1000f/mass,next.x*1000f/nextMass,2000f*next.x/(nextMass*scale),false);
+		if(NitroFitted())Meter(NLWText.Get("nlw.ui.264c53092a58"),NLWText.Get("nlw.ui.aa3cb4b9a36b"),current.z,next.z,2f*next.z/scale,false);
+		Line(_stats,"basis",NLWText.Get("nlw.ui.6f35a645e5dc"));
+	}
 	private void DrawComparison(int row,int step,int stage)
 	{
 		var tuning=_car.Handling;
-		float mass=_car.CurbMass;
+		float mass=VehicleKg(Cylinders);
 		if(mass<=0f && _car.Body.IsValid() && _car.Body.PhysicsBody!=null)mass=_car.Body.PhysicsBody.Mass;
 		int drive=(int)_car.DriveOverride;
 		if(drive==0)drive=tuning.RearDriveBias<=0f?1:tuning.RearDriveBias>=1f?2:3;
@@ -23024,12 +23489,13 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
         var identity=Line(title,"model",modelName);
         if(modelName.Length>16)identity.Style.FontSize=Length.Pixels(Math.Clamp(492f/modelName.Length,15f,27f));
 		Line(title,"drive",_drives[drive]);
-		int gears=tuning.ForwardRatios==null?0:tuning.ForwardRatios.Length;
+		int gears=GearCount(Transmission);
 		Line(_stats,"summary",RoundStat(mass)+NLWText.Get("nlw.ui.ef94a4e0dd88")+gears+NLWText.Get("nlw.ui.3267bf250cfa")+(_swapOpen?"":"     /     "+_banks[EngineIndex]));
+		if(Section==27){DrawGearSheet(_comparison);return;}
+		if(Section==28){DrawPartsSheet(row,step,mass);return;}
 		var current=MotorRating(Cylinders);
 		var next=current;
 		int motor=Cylinders;
-		int box=Transmission;
 		bool nitro=NitroFitted();
 		string label="";
 		if(_swapOpen)
@@ -23040,12 +23506,6 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 		}
 		else if(Section==6)
 		{
-			if(row==0)
-			{
-				float scale=Math.Clamp(_car.EngineTorqueScale+step*.1f,.8f,1.7f);
-				next=Rating(motor,scale,Induction,StageNumber);
-				label=NLWText.Get("nlw.ui.1a57dcc02dee")+Pct(scale);
-			}
 			if(row==1)
 			{
 				int intake=stage>0?1:Wrap(Induction+step,4);
@@ -23053,7 +23513,6 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 				next=Rating(motor,_car.EngineTorqueScale,intake,level);
 				label=_stages[intake]+(intake==1?" S"+level:"");
 			}
-			if(row==3){box=Wrap(box+step,4);label=_gears[box];}
 			if(row==4){nitro=!nitro;label=nitro?NLWText.Get("nlw.ui.1f0f9552e645"):NLWText.Get("nlw.ui.079e763cdb45");}
 		}
 		if(Section==5 && row>=2 && row<=7)label=Caption(row)+(step>0?"  +":"  −");
@@ -23077,9 +23536,15 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 		else
 		{
 			Meter(NLWText.Get("nlw.ui.ce8f028f95fa"),NLWText.Get("nlw.ui.e41a659f05eb"),_car.RedlineRpm,RatedLimit(motor),9500f,false);
-			Meter(NLWText.Get("nlw.ui.4ce62ba6c445"),NLWText.Get("nlw.ui.3d28ff50f586"),tuning.ShiftTime*1000f*ShiftFactor(),tuning.ShiftTime*1000f*ShiftScale(box),500f,true);
+			float afterMass=_swapOpen?VehicleKg(motor):mass;
+			if(_swapOpen)
+			{
+				Meter(NLWText.Get("nlw.ui.c0b78e071a2c"),NLWText.Get("nlw.ui.05fefc02a294"),MotorKg(Cylinders),MotorKg(motor),500f,true);
+				Meter(NLWText.Get("nlw.ui.4ecd43da7ef8"),NLWText.Get("nlw.ui.05fefc02a294"),mass,afterMass,mass*1.25f,true);
+			}
+			else Meter(NLWText.Get("nlw.ui.4ce62ba6c445"),NLWText.Get("nlw.ui.3d28ff50f586"),tuning.ShiftTime*1000f*ShiftFactor(),tuning.ShiftTime*1000f*ShiftFactor(),500f,true);
 			if(NitroFitted() || nitro)Meter(NLWText.Get("nlw.ui.264c53092a58"),NLWText.Get("nlw.ui.aa3cb4b9a36b"),NitroFitted()?current.z:current.x,nitro?next.z:next.x,MathF.Max(1050f,ceiling.z),false);
-			else if(mass>0f)Meter(NLWText.Get("nlw.ui.f7d70b578554"),NLWText.Get("nlw.ui.aa3cb4b9a36b"),current.x*1000f/mass,next.x*1000f/mass,MathF.Max(500f,ceiling.x*1000f/mass),false);
+			if(mass>0f && afterMass>0f && (_swapOpen || (!NitroFitted() && !nitro)))Meter(NLWText.Get("nlw.ui.f7d70b578554"),NLWText.Get("nlw.ui.aa3cb4b9a36b"),current.x*1000f/mass,next.x*1000f/afterMass,MathF.Max(500f,ceiling.x*1000f/mass),false);
 		}
 		Line(_stats,"basis",NLWText.Get("nlw.ui.6f35a645e5dc"));
 		var health=Box(_stats,"condition");
@@ -23195,6 +23660,8 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 			if(!placing && !CabinPage && Section!=9 && Section!=3 && Section!=20)for(int k=0;k<Rows();k++)stamp+="|"+Setting(k);
 			if(Section==6 && Induction==1)stamp+="|"+StageNumber+"|"+BlowerStyle;
 			if(Section==6)stamp+="|"+Cylinders+"|"+_swapOpen+"|"+_swapSlot;
+			if(Section==28)stamp+="|"+Cylinders+"|"+EngineParts+"|"+_car.EngineTorqueScale;
+			if(Section==27)stamp+="|"+GearboxCoarse+"|"+NLWPreferences.Miles();
 			if(Section>=10 || Section==5)stamp+="|"+Axle+"|"+Rims+"|"+RearRims+"|"+FrontTire+"|"+RearTire;
 			if(Section==10)stamp+="|"+RimRadius;
 			if(Section>=10)stamp+="|"+FrontSpec+"|"+RearSpec+"|"+FrontInk+"|"+RearInk+"|"+FrontLettering+"|"+RearLettering;
@@ -23247,7 +23714,7 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 		}
 		menu.AddClass("studio");
 		menu.SetClass("fieldkit",FieldBay);
-		menu.SetClass("compactmenu",Section==1 || Section==6 && !_swapOpen);
+		menu.SetClass("compactmenu",Section==1 || Section==27 || Section==6 && !_swapOpen);
 		menu.SetClass("paintmenu",Section==1);
 		var brand=Box(menu,"wordmark");
 		var emblem=Box(brand,"emblem");
@@ -23260,8 +23727,8 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 		if(_pickerOpen)Local(tab,NLWText.Get("nlw.ui.e6906afb840c"),false,32,0);
 		else if(_swapOpen)SwapButton(Box(tab,"back"),NLWText.Get("nlw.ui.e6906afb840c"),-1);
 		else if(Section!=0)Control(tab,"back",NLWText.Get("nlw.ui.e6906afb840c"),10,safe);
-		Line(tab,"section",Section==26?NLWText.Get("nlw.ui.fced2a0a4c35"):Section>=22?FieldTitle(Section):FieldBay && Section==0?NLWText.Get("nlw.ui.d760940dddd2"):_swapOpen?NLWText.Get("nlw.ui.634b56ce6ef9"):Section==0?NLWText.Get("nlw.ui.6c50317db885"):Section==20?NLWText.Get("nlw.ui.d9c756b17e54"):Section==21?NLWText.Get("nlw.ui.f02d1b2ab8ac"):Section==9?(TireCatalog?NLWText.Get("nlw.ui.635b17342232"):NLWText.Get("nlw.ui.a1b5e339c8c8")):Section==10?NLWText.Get("nlw.ui.e9cd5d2dc6ab"):Section==11?NLWText.Get("nlw.ui.6d971982f744"):Section==12?NLWText.Get("nlw.ui.b5ea3d56c1f2"):Section==13?NLWText.Get("nlw.ui.faff0a8c9d3a"):Section==14?NLWText.Get("nlw.ui.aa6f31db8ba8"):Section==15?NLWText.Get("nlw.ui.bb99c6ab6099"):Section==19?NLWText.Get("nlw.ui.3b6e2b4c31bd"):CabinPage?NLWText.Get("nlw.ui.5068174074d2"):_sections[Section-1]);
-		if(Section==5 || Section==6 || Section==7 || Section==11)_targets=new Panel[24];
+		Line(tab,"section",Section==28?NLWText.Get("nlw.ui.1ec255473c81"):Section==27?NLWText.Get("nlw.ui.693f9d6ee465"):Section==26?NLWText.Get("nlw.ui.fced2a0a4c35"):Section>=22?FieldTitle(Section):FieldBay && Section==0?NLWText.Get("nlw.ui.d760940dddd2"):_swapOpen?NLWText.Get("nlw.ui.634b56ce6ef9"):Section==0?NLWText.Get("nlw.ui.6c50317db885"):Section==20?NLWText.Get("nlw.ui.d9c756b17e54"):Section==21?NLWText.Get("nlw.ui.f02d1b2ab8ac"):Section==9?(TireCatalog?NLWText.Get("nlw.ui.635b17342232"):NLWText.Get("nlw.ui.a1b5e339c8c8")):Section==10?NLWText.Get("nlw.ui.e9cd5d2dc6ab"):Section==11?NLWText.Get("nlw.ui.6d971982f744"):Section==12?NLWText.Get("nlw.ui.b5ea3d56c1f2"):Section==13?NLWText.Get("nlw.ui.faff0a8c9d3a"):Section==14?NLWText.Get("nlw.ui.aa6f31db8ba8"):Section==15?NLWText.Get("nlw.ui.bb99c6ab6099"):Section==19?NLWText.Get("nlw.ui.3b6e2b4c31bd"):CabinPage?NLWText.Get("nlw.ui.5068174074d2"):_sections[Section-1]);
+		if(Section==5 || Section==6 || Section==7 || Section==11 || Section==27 || Section==28)_targets=new Panel[24];
 		menu.SetClass("wheelmenu",Section==5 || Section>=10);
 		if(_pickerOpen)DrawPicker(menu);
 		else if(_swapOpen)DrawMotors(menu);
@@ -23566,7 +24033,7 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 			gear=3;
 			rpm=.63f-.35f*MathF.Cos(Time.Now*1.65f);
 		}
-		var ratios=_car.Handling.ForwardRatios;
+		var ratios=CustomGearbox?CustomRatios:_car.Handling.ForwardRatios;
 		bool shift=preview || (_car.EngineRunning && gear>0 && ratios!=null && gear<ratios.Length);
 		if(!shift || rpm<.87f)_shiftStart=-1f;
 		else if(rpm>=.90f && _shiftStart<0f)_shiftStart=Time.Now;
@@ -24009,6 +24476,8 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 
 	private int DetailView()
 	{
+		if(Section==28)return 60;
+		if(Section==27)return 6;
 		if(Section==26)return 120+IndicatorSpot;
 		if(Section>=22)return 90+Section;
 		if(Section==21)return 85;

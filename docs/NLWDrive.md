@@ -39,6 +39,14 @@ The example below uses Sky Six. All paths are relative to `Assets/`.
 | `NLWAppearance` | `FactoryPaint` uses RGBA values from 0 to 1. `Chassis` links to the body. Use `AtlasKey` for a shared map or `AtlasPath` for your own PNG. | Paint, dirt and decals |
 | `NorthlineService` | Match `CarTitle` to the registration title and `PresetModel` to the unique root name. | Verify that different vehicles keep separate presets |
 
+### Engine and gearbox tuning
+
+The tuning menus require a subscription to [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766) with the 2026-12-26 update (Steam manifest `5578865794999421788`) or later. Existing vehicles with `NorthlineService` can use them without changing their prefabs.
+
+Set `CurbMass` and `MassOverride` to the vehicle's total mass **including the factory engine**. On a swap, the host subtracts the factory engine mass and adds the replacement and its upgrades. Keep `EngineTorqueScale` at 1 for standard ratings. Selecting parts sets the scale from their combined grades. A full Pro set gives 2.0 before boost and nitrous.
+
+Keep the factory ratios in `Handling.ForwardRatios` and `Handling.FinalDrive`. The host stores a driver's custom settings separately in `NorthlineService.CustomRatios` and `CustomFinal`. The six-gear limit applies to the custom setup. Selecting Stock restores the complete factory gearbox. Test a swap, save the vehicle preset, reload it and check both mass and shift speeds.
+
 ## Equipment compatibility
 
 | Base | Third axle | Hover flight | Fixed forward guns |

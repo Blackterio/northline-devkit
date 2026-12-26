@@ -6,7 +6,13 @@ Northline adds 170 vehicles, a fuel pump and two service lifts to Sandbox in s&b
 
 ## Source snapshot
 
-**Workshop release 2026-12-26** (UTC+03:00) · Steam manifest `7533949821466174556` · Tested with s&box 26.12.18
+**Workshop release 2026-12-26** (UTC+03:00) · Steam manifest `5578865794999421788` · Tested with s&box 26.12.18
+
+On the service lift, open **Engine and gearbox** to upgrade six groups of engine parts or tune a gearbox with up to six forward gears. Engine swaps use the replacement's torque curve and mass. With the same unmodified V12 6.5 R, the Futo and Gauntlet Facelift both produce 843 hp. Their different weights give them 717 and 430 hp per tonne, respectively.
+
+The suspension now uses measured wheel travel to control damper forces at road joints. In a local test at a fixed 120 km/h, the stock Dukes Jalopy's peak vertical displacement over 3 mm joints fell from 13.2 cm to 0.4 cm.
+
+**Earlier wheel physics benchmark** · Steam manifest `7533949821466174556`
 
 Wheel and suspension calculations took **72% less CPU time** in a local test with 24 moving vehicles and 144 wheels. The fleet included eight cars, eight six-wheel trucks and eight trucks with an additional axle. Each wheel still checks for ground contact on every physics step at 50 Hz.
 
@@ -229,11 +235,15 @@ Motorcycles have separate front and rear wheel settings. Spacers and hydraulics 
 
 ### Engine, transmission and handling
 
+- **Engine swaps.** Each replacement has its own torque curve, idle speed, rev limit, fuel consumption and mass. With the same parts and boost, the same engine produces the same power in every car. The new vehicle mass equals the original curb mass minus the factory engine plus the replacement and its upgrades. Compare power per tonne before installing. Part grades carry over to the next engine. To restore the original power and mass, reinstall the factory engine, reset its parts and remove any added boost.
+- **Engine and gearbox → Engine parts.** Use **A/D** or **−/+** to upgrade the intake, fuel system, cams, pistons, block and cooling. Rotary engines use ports, rotors and a housing. A complete Pro set doubles the chosen engine’s output before boost and nitrous. Parts also change the vehicle’s mass. Resetting parts keeps the engine, induction and gearbox. Save the build in a vehicle preset.
+- **Engine and gearbox → Gearbox.** Pick Stock, Sport, Race, Long or Custom. Custom allows one to six forward gears plus reverse. Editing a seven- or eight-speed box keeps the first five gears and the highest gear. Returning to Stock restores every original ratio.
+- **Gear ratios.** Use **A/D** or **−/+** to change the final drive or a gear ratio by 0.01. Hold the full-throttle key (default **Shift**) for steps of 0.10. A higher ratio gives more wheel torque and less speed at the rev limit. The speed chart assumes no slip or air resistance. Save the active custom gearbox in a vehicle preset.
 - **Engine sound.** Use **Listen to engine** on the lift to preview a swap. The 12 car engines and three stock motorcycle profiles blend the original Northline loops with field recordings. The original tone leads at idle and on deceleration. The field recordings come forward as the engine revs higher. Each profile has six rev ranges, two deceleration layers, intake and mechanical detail. Engine swaps carry the same mix onto the road. The sound credits are in LICENSE.
 - **Gear changes.** The driver reaches for the lever as a shift approaches. Power pauses while the lever crosses neutral. The gear display changes when the new gear engages. The driver and passengers hear the click in first person. The installed gearbox sets the duration of the throw, and the engine volume control also adjusts the click.
 - **Revving.** While stationary, hold **Space** and repeatedly press and release the throttle. The body rocks on the suspension, especially with a powerful engine. The rocking settles at steady RPM. The engine and accessories also rock around the crankshaft axis. Increasing power above stock raises engine pitch, especially at high RPM. You can hear this under **Listen to engine**.
 - **Drag launch.** Use rear-wheel drive, at least 820 hp without nitro and a Stage 3 supercharger. Under **Wheels and suspension → Tires → Tread**, select **Drag slick** on the rear. Set **Tire size** to 100% at the front and at least 112% at the rear. For other sizes, use a rear percentage at least 12% larger than the front. At rest, hold **Space** and apply full throttle, normally **Shift + W**. At 90–100% of the rev limit, release only **Space**. More RPM and power lift the front higher. More power sustains the wheelie longer. Easing off the throttle brings the front down sooner.
-- **Engine and gearbox.** Adjust torque and fit a supercharger, a single turbo or twin turbos. An engine swap changes the torque curve, rev limit and sound. **Listen to engine** plays a short rev. Enable sport backfires and choose a flame color. **Test backfire** previews it while parked. On the road, it triggers at high RPM on throttle lift, upshifts and the limiter. Sport, racing and long-ratio gearboxes change ratios and shift speed. For nitro, install the kit and hold **Alt** while accelerating forward.
+- **Engine and gearbox.** Fit a supercharger, a single turbo or twin turbos. An engine swap changes the torque curve, rev limit and sound. **Listen to engine** plays a short rev. Enable sport backfires and choose a flame color. **Test backfire** previews it while parked. On the road, it triggers at high RPM on throttle lift, upshifts and the limiter. Sport, racing and long-ratio gearboxes change ratios and shift speed. For nitro, install the kit and hold **Alt** while accelerating forward.
 - **Drivetrain and steering.** Street and Pro drift modes engage rear-wheel drive and differential locking. They adjust steering lock, camber, steering response and rear lateral grip. **Off** restores the settings from before drift mode was enabled.
 - **Maintenance.** Click repair or wash, or select a service with the keyboard and press **Enter**.
 

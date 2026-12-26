@@ -261,6 +261,10 @@ public sealed class NLWVehiclePage : Sandbox.BaseSpawnMenu
         audio.Target=new NLWAudioSettings();
         tabs.AddTab( NLWText.Get("nlw.ui.6a40ca96136a"), sound, "volume_up" );
 
+        var hud=new NLWHudMenu();
+        tabs.AddTab( "HUD", hud, "speed" );
+        hud.Setup();
+
         if ( Networking.IsHost )
         {
             NLWSpawnRules.Install();
@@ -467,6 +471,234 @@ public sealed class NLWAudioSettings
     public int Signals { get => (int)NLWPreferences.Read( 26 ); set => NLWPreferences.Set( 26, value ); }
     [Property, Title( "#nlw.ui.25dc2971dd07" ), Range( 0, 150 ), Step( 5 ), Group("#nlw.ui.87df770954ef"), Order(10)]
     public int Impact { get => (int)NLWPreferences.Read( 27 ); set => NLWPreferences.Set( 27, value ); }
+}
+
+public sealed class NLWHudControls
+{
+    internal int Category;
+    internal NLWHudMenu Page;
+    private Color Ink() => NLWHudProfiles.Tint(Category);
+    private void Adjust(Color color,float scale)
+    {
+        NLWHudProfiles.Edit(Category,color,scale);
+        Page.Adjusted();
+    }
+
+    [Property, Title("#nlw.ui.21b4d916f326"), Range(0,255), Step(1), Order(0)]
+    public int Red
+    {
+        get => (int)MathF.Round(Ink().r*255f);
+        set => Adjust(new Color(value/255f,Ink().g,Ink().b),NLWHudProfiles.Scale(Category));
+    }
+    [Property, Title("#nlw.ui.a4bb19e1436f"), Range(0,255), Step(1), Order(1)]
+    public int Green
+    {
+        get => (int)MathF.Round(Ink().g*255f);
+        set => Adjust(new Color(Ink().r,value/255f,Ink().b),NLWHudProfiles.Scale(Category));
+    }
+    [Property, Title("#nlw.ui.66d12fb99282"), Range(0,255), Step(1), Order(2)]
+    public int Blue
+    {
+        get => (int)MathF.Round(Ink().b*255f);
+        set => Adjust(new Color(Ink().r,Ink().g,value/255f),NLWHudProfiles.Scale(Category));
+    }
+    [Property, Title("#nlw.ui.95ad688607f5"), Range(65,150), Step(1), Order(3)]
+    public int Scale
+    {
+        get => (int)MathF.Round(NLWHudProfiles.Scale(Category)*100f);
+        set => Adjust(Ink(),value/100f);
+    }
+}
+
+public sealed class NLWHudButton : Panel
+{
+    public NLWHudMenu Page;
+    public string Command;
+    public int Slot;
+    public Label Caption;
+
+    protected override void OnClick(MousePanelEvent e)
+    {
+        e.StopPropagation();
+        if(e.MouseButton==MouseButtons.Left)Page.Choose(Command,Slot);
+    }
+}
+
+public sealed class NLWHudMenu : Panel
+{
+    private int _group;
+    private Panel[] _groups;
+    private Label[] _summaries;
+    private Panel[] _dots;
+    private Color[] _palette;
+    private Panel[] _swatches;
+    private Panel[] _modes;
+    private Panel _cluster;
+    private NLWInstruments _preview;
+    private Label _values;
+    private Label _disabled;
+    private Panel _sample;
+    private Sandbox.UISheet _sheet;
+    private NLWHudControls _controls;
+    private bool _dirty;
+    private bool _miles;
+    private float _width;
+
+    private Label Line(Panel parent,string css,string title)
+    {
+        var text=parent.AddChild<Label>();
+        text.AddClass(css);
+        text.Text=title;
+        return text;
+    }
+
+    private NLWHudButton Button(Panel parent,string command,int slot,string title)
+    {
+        var button=parent.AddChild<NLWHudButton>();
+        button.AddClass("hm-button");
+        button.AddClass("hm-"+command);
+        button.Page=this;
+        button.Command=command;
+        button.Slot=slot;
+        if(title!=null)button.Caption=Line(button,"hm-caption",title);
+        return button;
+    }
+
+    public void Setup()
+    {
+        AddClass("nlw-hud-menu");
+        var categories=new string[]{NLWText.Get("nlw.ui.7bf65e1dd4c5"),NLWText.Get("nlw.ui.5cfa24ab8dd8"),NLWText.Get("nlw.ui.96ef91a8f312"),NLWText.Get("nlw.ui.4d4685c40631")};
+        var icons=new string[]{"directions_car","flight","directions_boat","shield"};
+        var bar=AddChild<Panel>("hm-bar");
+        _groups=new Panel[categories.Length];
+        _summaries=new Label[categories.Length];
+        _dots=new Panel[categories.Length];
+        for(int i=0;i<categories.Length;i++)
+        {
+            var group=Button(bar,"group",i,null);
+            _groups[i]=group;
+            group.AddChild<IconPanel>("hm-icon").Text=icons[i];
+            var details=group.AddChild<Panel>("hm-details");
+            group.Caption=Line(details,"hm-caption",categories[i]);
+            var state=details.AddChild<Panel>("hm-state");
+            _dots[i]=state.AddChild<Panel>("hm-dot");
+            _summaries[i]=Line(state,"hm-summary","");
+            Summary(i);
+        }
+
+        var body=AddChild<Panel>("hm-body");
+        var viewport=body.AddChild<Panel>("hm-viewport");
+        var info=viewport.AddChild<Panel>("hm-info");
+        Line(info,"hm-heading",NLWText.Get("nlw.ui.2b13c2ebe58f"));
+        _sample=info.AddChild<Panel>("hm-sample");
+        _values=Line(info,"hm-values","");
+        var preview=viewport.AddChild<Panel>("hm-preview");
+        _cluster=preview.AddChild<Panel>("hm-stage").AddChild<Panel>("cluster");
+        _disabled=Line(viewport,"hm-disabled",NLWText.Get("nlw.ui.d8262400bc94"));
+
+        var edit=body.AddChild<Panel>("hm-edit");
+        var modes=edit.AddChild<Panel>("hm-modes");
+        _modes=new Panel[3];
+        _modes[0]=Button(modes,"mode",0,"Northline");
+        _modes[1]=Button(modes,"mode",1,"Tactical");
+        _modes[1].Tooltip=NLWText.Get("nlw.ui.ddd0de74ebf2");
+        _modes[2]=Button(modes,"mode",2,"Mesa");
+        var header=edit.AddChild<Panel>("hm-section");
+        Line(header,"hm-title",NLWText.Get("nlw.ui.717f571b7b58"));
+        Button(header,"reset",0,NLWText.Get("nlw.ui.407f871778d3"));
+        var colors=edit.AddChild<Panel>("hm-palette");
+        _palette=new Color[]{
+            new Color(1f,1f,1f),new Color(247f/255f,196f/255f,77f/255f),new Color(1f,.41f,.14f),
+            new Color(1f,.22f,.33f),new Color(1f,.27f,.73f),new Color(.72f,.42f,1f),
+            new Color(.30f,.58f,1f),new Color(.16f,.86f,1f),
+            new Color(83f/255f,230f/255f,207f/255f),new Color(96f/255f,1f,144f/255f)
+        };
+        _swatches=new Panel[_palette.Length];
+        for(int i=0;i<_palette.Length;i++)
+        {
+            var swatch=Button(colors,"swatch",i,null);
+            swatch.AddChild<Panel>("hm-chip").Style.BackgroundColor=_palette[i];
+            _swatches[i]=swatch;
+        }
+        _sheet=edit.AddChild<Sandbox.UISheet>();
+        Refresh();
+    }
+
+    private void Summary(int group)
+    {
+        _dots[group].Style.BackgroundColor=NLWHudProfiles.Tint(group);
+        _summaries[group].Text=$"{NLWHudProfiles.Scale(group):0%}";
+    }
+
+    public override void Tick()
+    {
+        base.Tick();
+        if(!IsVisible || !_cluster.IsValid())return;
+        float width=Box.Rect.Width*ScaleFromScreen;
+        if(width!=_width)
+        {
+            _width=width;
+            SetClass("compact",width<850f);
+            SetClass("stacked",width<700f);
+            SetClass("narrow",width<540f);
+        }
+        _disabled.SetClass("hm-hidden",NLWPreferences.ShowHud());
+        if(!_dirty && _miles==NLWPreferences.Miles())return;
+        _dirty=false;
+        _miles=NLWPreferences.Miles();
+        Summary(_group);
+        var color=NLWHudProfiles.Tint(_group);
+        _sample.Style.BackgroundColor=color;
+        int r=_controls.Red,g=_controls.Green,b=_controls.Blue;
+        _values.Text=$"{_controls.Scale}%   /   #{r:X2}{g:X2}{b:X2}";
+        for(int i=0;i<_palette.Length;i++)
+        {
+            var swatch=_palette[i];
+            _swatches[i].SetClass("selected",MathF.Round(swatch.r*255f)==r &&
+                MathF.Round(swatch.g*255f)==g && MathF.Round(swatch.b*255f)==b);
+        }
+        if(_preview==null)_preview=new NLWInstruments();
+        _preview.Preview(_cluster,_group);
+    }
+
+    public override void OnDeleted()
+    {
+        _preview?.Release();
+        base.OnDeleted();
+    }
+
+    public void Adjusted() => _dirty=true;
+
+    private void Refresh()
+    {
+        for(int i=0;i<_groups.Length;i++)_groups[i].SetClass("selected",i==_group);
+        int mode=NLWHudProfiles.Mode(_group);
+        _modes[NLWHudProfiles.Tactical].SetClass("hm-hidden",_group!=1 && _group!=2);
+        for(int i=0;i<_modes.Length;i++)_modes[i].SetClass("selected",i==mode);
+
+        var height=Length.Pixels(mode==NLWHudProfiles.Tactical?344f:mode==NLWHudProfiles.Mesa?(_group==0?212f:242f):202f);
+        var width=Length.Pixels(mode==NLWHudProfiles.Tactical?454f:304f);
+        _cluster.Parent.Style.Width=width;
+        _cluster.Style.Width=width;
+        _cluster.Parent.Style.Height=height;
+        _cluster.Style.Height=height;
+
+        _controls=new NLWHudControls();
+        _controls.Category=_group;
+        _controls.Page=this;
+        _sheet.Target=_controls;
+        _dirty=true;
+    }
+
+    public void Choose(string action,int slot)
+    {
+        if(action=="group")_group=slot;
+        else if(action=="reset")NLWHudProfiles.Reset(_group);
+        else if(action=="swatch")NLWHudProfiles.Edit(_group,_palette[slot],NLWHudProfiles.Scale(_group));
+        else if(action=="mode")NLWHudProfiles.Choose(_group,slot);
+        else return;
+        Refresh();
+    }
 }
 
 public sealed class NLWKeyButton : Panel

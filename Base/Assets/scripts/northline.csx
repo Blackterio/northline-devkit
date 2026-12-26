@@ -552,7 +552,7 @@ public sealed class NLWDrive : Component
     private Rotation _flightAim;
     private Vector2 _ringOffset;
     public bool FlightView => AirborneType;
-    public bool CraftCluster => FlightView || Kind==NLWVehicleKind.Tank;
+    public bool CraftCluster => FlightView || Kind==NLWVehicleKind.Tank || Kind==NLWVehicleKind.Water;
     private bool AssistedFlight => Kind==NLWVehicleKind.Pack || Kind==NLWVehicleKind.Airship;
     private float _lastLook;
     private float _throttle;
@@ -563,7 +563,6 @@ public sealed class NLWDrive : Component
     private NLWRiderView _pilotView;
     private bool _ground;
     private GameObject _display;
-    private Sandbox.UI.Label _status;
     private Sandbox.UI.Label _aim;
     private Sandbox.UI.Label _pipper;
     private float _readout;
@@ -927,7 +926,7 @@ public sealed class NLWDrive : Component
     private const float ShellSpeed=8400f;
     internal const float ShellCycle=3.1f;
     internal float ShellProgress=>Limit(1f-Reload/ShellCycle);
-    private void SightDisplay()
+    private void SightDisplay(Color ink)
     {
         if(!_sightFrame.IsValid())
         {
@@ -939,13 +938,13 @@ public sealed class NLWDrive : Component
         _sightFrame.Style.Opacity=_wheelOpen?0f:SightOpacity;
         _aim.Style.Opacity=0f;
         _pipper.Style.Opacity=_cockpit || _wheelOpen?0f:SightOpacity;
-        _pipper.Style.FontColor=_flightTint;
+        _pipper.Style.FontColor=ink;
         if(!_cockpit || _wheelOpen || SafeGun)_impactMark.Style.Opacity=0f;
         if(_wheelOpen)return;
         if(Time.Now<_readout && _sightFrame.Style.BackgroundImage.IsValid() && _sightFrame.HasClass("compact")==!_cockpit)return;
         if(_cockpit)MeasureSight();
         var azimuth=_cockpit?(int)MathF.Round(360f-AimRotation().Angles().yaw)%360:0;
-        _sightInstruments.ShowSight(_sightFrame,this,_flightTint,_flightEffects,!_cockpit,_sightRange,azimuth);
+        _sightInstruments.ShowSight(_sightFrame,this,ink,_flightEffects,!_cockpit,_sightRange,azimuth);
     }
     private void MeasureSight()
     {
@@ -3253,6 +3252,7 @@ private void RoadJets()
         return handle;
     }
     private NLWInstruments _flightInstruments;
+    private NLWTacticalHud _tactical;
     private Panel _craftHud;
     private bool _gameHudVisible=true;
     private Sandbox.UI.Panel _flightCluster;
@@ -3279,17 +3279,7 @@ private void RoadJets()
             pane.StyleSheet.Load("ui/nlw_craft.scss");
             if(!_local)return;
             _craftHud=Box(pane,"nlw-hud");
-            if(CraftCluster)
-            {
-                _flightInstruments?.Release();
-                _flightInstruments=new NLWInstruments();
-                _flightCluster=Box(_craftHud,"cluster");
-            }
-            else
-            {
-                _status=_craftHud.AddChild<Label>();
-                _status.AddClass("readout");
-            }
+            _flightCluster=Box(_craftHud,"cluster");
             _aim=_craftHud.AddChild<Label>();
             _aim.AddClass("aim");
             _aim.Text=FlightView || Armament!=0?"○":"";
@@ -3303,24 +3293,38 @@ private void RoadJets()
         bool visible=_gameHudVisible && NLWPreferences.ShowHud();
         _craftHud.Style.Opacity=visible?1f:0f;
         if(!visible){_readout=0f;return;}
-        if(Kind==NLWVehicleKind.Tank)SightDisplay();
+        int group=NLWHudProfiles.Group(this);
+        var ink=NLWHudProfiles.Resolve(group,_flightTint);
+        if(Kind==NLWVehicleKind.Tank)SightDisplay(ink);
         else if(_aim.IsValid() && _pipper.IsValid())
         {
             _aim.Style.Opacity=_wheelOpen?0f:1f;
             _pipper.Style.Opacity=_wheelOpen?0f:1f;
+            _aim.Style.FontColor=ink;
+            _pipper.Style.FontColor=ink;
         }
         if(Time.Now<_readout)return;
-        if(CraftCluster)
+        _readout=Time.Now+1f/24f;
+        if(NLWHudProfiles.Mode(group)==NLWHudProfiles.Tactical)
         {
-            _readout=Time.Now+1f/24f;
-            _flightInstruments.ShowFlight(_flightCluster,this,_flightTint,_flightEffects);
+            if(_tactical==null)
+            {
+                _flightInstruments?.Release();
+                _flightInstruments=null;
+                _flightCluster.Style.Opacity=0f;
+                _tactical=new NLWTacticalHud();
+            }
+            _tactical.Show(_craftHud,this,ink,NLWHudProfiles.Scale(group));
             return;
         }
-        _readout=Time.Now+0.08f;
-        var speed=NLWPreferences.Speed(Body.Velocity.Length,NLWPreferences.Read(28)>0.5f);
-        var units=NLWPreferences.Read(28)>0.5f?" mph":NLWText.Get("nlw.ui.ea49235b0aa1");
-        var text=$"{speed:0}"+units+"    •    "+$"{Power:P0}    •    {FuelLiters:0} L";
-        _status.Text=text;
+        if(_flightInstruments==null)
+        {
+            _tactical?.Release();
+            _tactical=null;
+            _flightCluster.Style.Opacity=1f;
+            _flightInstruments=new NLWInstruments();
+        }
+        _flightInstruments.ShowFlight(_flightCluster,this,ink,_flightEffects);
     }
     private float _chaseRoll;
     private void MoveFlightAim(float pitch,float yaw,Vector4 axes)
@@ -3413,6 +3417,8 @@ private void RoadJets()
         _impactMark=null;
         _sightInstruments?.Release();
         _sightInstruments=null;
+        _tactical?.Release();
+        _tactical=null;
         _craftPanel=null;
         _craftHud=null;
         _local=false;
@@ -17339,6 +17345,7 @@ public sealed class NorthlineService : Component
     private int ArmorCount => ArmorPoints==null || ArmorNormals==null?0:Math.Min(ArmorPoints.Length,ArmorNormals.Length);
     internal int Hardpoint(int i) => (Hardpoints>>(3*i))&7;
     internal bool Armed => (Hardpoints & 0x6db6)!=0;
+    internal bool MilitaryHud => Armed || Tracks!=0 || ArmoredGlass || ArmorCount>0;
     internal float FieldRadius => Tracks>0?1f:1f+.10f*TireSteps;
     internal float FieldWidth => Tracks>0?1.64f:1f+.15f*WidthSteps;
     internal float FieldHeight => MathF.Max(RaiseSteps*8f,Tracks>0?9f:TireSteps*2.7f);
@@ -27391,8 +27398,8 @@ public sealed class NLWInstruments
 {
     private Bitmap _bitmap;
     private Panel _owner;
-    private Label[] _labels = new Label[24];
-    private Rect[] _boxes = new Rect[24];
+    private Label[] _labels = new Label[32];
+    private Rect[] _boxes = new Rect[32];
     private Texture[] _backs = new Texture[3];
     private int _speed;
     private bool _miles;
@@ -27415,9 +27422,16 @@ public sealed class NLWInstruments
     private bool _blink;
     private Color _tint;
     private Vector4 _effects;
+    private int _mode;
+    private float _hudScale;
+    private int _previewGroup=-1;
+    private NLWTacticalHud _sampleHud;
 
     public void Release()
     {
+        _sampleHud?.Release();
+        _sampleHud=null;
+        if(_owner.IsValid())_owner.Style.BackgroundImage=null;
         if(_scan.IsValid())_scan.Delete();
         _scan=null;
         if(_lines!=null)_lines.Dispose();
@@ -27461,7 +27475,7 @@ public sealed class NLWInstruments
     {
         _bitmap.DrawArc(new Rect(center.x-r,center.y-r,r*2f,r*2f),start,length,false);
     }
-    private Label Text( string text, Rect rect, float size, Color color, TextFlag alignment )
+    private Label Text( string text, Rect rect, float size, Color color, TextFlag alignment, bool speed=false )
     {
         int i=_used++;
         var label=_labels[i];
@@ -27471,9 +27485,11 @@ public sealed class NLWInstruments
             label=_owner.AddChild<Label>();
             _labels[i]=label;
         }
-        bool moved=create || _boxes[i]!=rect;
+        bool moved=create || _boxes[i]!=rect || label.HasClass("nlw-speed")!=speed;
         if(moved)
         {
+            label.SetClass("nlw-speed",speed);
+            label.Style.FontFamily=speed?"Roboto":"Inconsolata";
             _boxes[i]=rect;
             label.Style.Left=Length.Pixels(rect.Left/ScaleToScreen);
             label.Style.Top=Length.Pixels(rect.Top/ScaleToScreen);
@@ -27484,7 +27500,7 @@ public sealed class NLWInstruments
         if(moved || label.Text!=text)
         {
             label.Text=text;
-            var scope=new TextRendering.Scope(text,color,size,"Inconsolata",700);
+            var scope=new TextRendering.Scope(text,color,size,speed?"Roboto":"Inconsolata",700);
             var measured=scope.Measure();
             float fit=MathF.Min((rect.Width-2f)/MathF.Max(measured.x*ScaleToScreen,1f),
                 (rect.Height-1f)/MathF.Max(measured.y*ScaleToScreen,1f));
@@ -27496,6 +27512,9 @@ public sealed class NLWInstruments
     public void Show( Panel owner, NLWDrive car, NorthlineService service, NLWLamps lamps, BaseChair seat, string prompt, Color tint, Vector4 effects )
     {
         _car=car;
+        int group=NLWHudProfiles.Group(car);
+        SelectFace(owner,group);
+        tint=NLWHudProfiles.Resolve(group,tint);
         _service=service;
         _lamps=lamps;
         _prompt=prompt;
@@ -27515,21 +27534,23 @@ public sealed class NLWInstruments
         var critical=car.EngineHealth<=18f || car.FuelFraction<=0.18f;
         _miles=NLWPreferences.Miles();
         _speed=NLWPreferences.Speed(car.RoadSpeed,_miles);
-        var key=$"{_speed}/{_miles}/{car.Gear}/{_rpm:0}/{car.HandbrakeEngaged}/{_blink}/{lamps.Signals}/{lamps.Mode}/{car.EngineHealth:0.000}/{car.FuelFraction:0.000}/{_seat}/{_available}/{service.Bottle}/{service.Spraying}/{service.Charge:0.000}/{prompt}";
+        var key=$"{_speed}/{_miles}/{car.Gear}/{_rpm:0}/{car.HandbrakeEngaged}/{_blink}/{lamps.Signals}/{lamps.Mode}/{car.EngineHealth:0.000}/{car.FuelFraction:0.000}/{_seat}/{_available}/{service.Bottle}/{service.Spraying}/{service.Charge:0.000}/{prompt}/{service.RadioPrompt}";
         key+="/"+NLWKeys.Revision();
         if(service.SirenReady)key+="/siren";
         if(!critical && key==_last && _tint==tint && _effects==effects)return;
-        var height=service.Bottle?242:212;
+        var height=(_mode==NLWHudProfiles.Mesa?212:202)+(service.Bottle?30:0);
         UpdateCluster(owner,tint,effects,height,key);
     }
 
     public void ShowFlight(Panel owner,NLWDrive car,Color tint,Vector4 effects)
     {
         _car=car;
+        SelectFace(owner,NLWHudProfiles.Group(car));
         _miles=NLWPreferences.Miles();
-        _speed=NLWPreferences.Speed(car.Body.Velocity.Length,_miles);
+        var velocity=car.Body.Velocity;
+        _speed=NLWPreferences.Speed(car.Kind==NLWVehicleKind.Water?velocity.WithZ(0f).Length:velocity.Length,_miles);
         _blink=false;
-        UpdateCluster(owner,tint,effects,242,"flight");
+        UpdateCluster(owner,tint,effects,_mode==NLWHudProfiles.Mesa?242:202,"flight");
     }
     private void UpdateCluster(Panel owner,Color tint,Vector4 effects,int height,string key,bool sight=false)
     {
@@ -27549,8 +27570,10 @@ public sealed class NLWInstruments
         _owner=owner;
         _used=0;
         if(sight)PaintSight();
+        else if(_mode==NLWHudProfiles.Northline)PaintNorthline();
+        else if(_previewGroup>=0)PaintSample();
         else Paint();
-        if(!_scan.IsValid())CreateScanlines(width,sight);
+        if(!_scan.IsValid() && (sight || _mode==NLWHudProfiles.Mesa))CreateScanlines(width,sight);
         for(int i=_used;i<_labels.Length && _labels[i].IsValid();i++)
         {
             _labels[i].Delete();
@@ -27629,8 +27652,8 @@ public sealed class NLWInstruments
         var center=new Vector2(212f,92f)*ScaleToScreen;
         Fill(PanelColor);
         _bitmap.DrawCircle(center,90f*ScaleToScreen);
-        bool flight=_car.FlightView;
-        int limit=_car.Kind==NLWVehicleKind.Tank?(_miles?40:60):flight && _car.Speed>2700f?(_miles?320:480):(_miles?160:240);
+        bool sample=_previewGroup>=0;
+        int limit=DialLimit();
         float value=Math.Clamp((float)_speed/limit,0f,1f);
         Stroke(_tint.WithAlpha(0.32f),ScaleToScreen);
         Arc(center,84f*ScaleToScreen,135f,270f);
@@ -27653,7 +27676,10 @@ public sealed class NLWInstruments
         Digit(speed>=100?(speed/100).ToString():"",173f,61f,0.8125f);
         Digit(speed>=10?((speed/10)%10).ToString():"",199f,61f,0.8125f);
         Digit((speed%10).ToString(),225f,61f,0.8125f);
-        if(flight)Attitude();
+        if(sample)Text(SampleGear(),ToScreen(169f,128f,86f,22f),20f,_tint,TextFlag.Center);
+        else if(_car.FlightView)Attitude();
+        else if(_car.Kind==NLWVehicleKind.Water)
+            Text($"{_car.Body.Velocity.WithZ(0f).Length*.04937365f:0.0} KT",ToScreen(169f,128f,86f,22f),17f,_tint,TextFlag.Center);
         else if(_car.Kind==NLWVehicleKind.Tank)Text($"EL {-_car.Gun.x:+0;-0;0}°",ToScreen(169f,128f,86f,22f),17f,_tint,TextFlag.Center);
         else
         {
@@ -27689,11 +27715,12 @@ public sealed class NLWInstruments
         Fill(PanelColor);
         RectFill(ToScreen(0f,16f,112f,152f),2f*s);
         if(_car.Kind==NLWVehicleKind.Tank){TankData();return;}
-        DrawGauge( new Vector2(31f,46f)*s,_car.EngineHealth/100f,true );
+        DrawGauge( new Vector2(31f,46f)*s,_car.Kind==NLWVehicleKind.Water?_car.Integrity:_car.EngineHealth/100f,true );
         DrawGauge( new Vector2(81f,46f)*s,_car.FuelFraction,false );
         Fill(_tint.WithAlpha(0.32f));
         RectFill(ToScreen(10f,90f,92f,1f),0f);
         if(_car.FlightView){FlightData();return;}
+        if(_car.Kind==NLWVehicleKind.Water){MarineData();return;}
         RectFill(ToScreen(10f,135f,92f,1f),0f);
         var rpmColor=_rpm>=_car.RedlineRpm*0.9f?Warning:_tint;
         Text($"{_rpm:0} RPM",ToScreen(5f,93f,102f,22f),18f,rpmColor,TextFlag.Center);
@@ -27702,27 +27729,42 @@ public sealed class NLWInstruments
         Text(_lamps.Mode==2?"HIGH":"LOW",ToScreen(53f,114f,48f,17f),14f,_lamps.Mode==0?off:_tint,TextFlag.Center);
         Text(_seatLabel,ToScreen(4f,140f,54f,20f),13f,_tint,TextFlag.Center);
         Text(_available,ToScreen(59f,140f,49f,20f),12f,_tint,TextFlag.Center);
+        RoadHints(188f);
+    }
 
-        Fill(PanelColor);
-        RectFill(ToScreen(0f,188f,Width,24f),2f*s);
-        var view=NLWKeys.Display(NLWKeys.View)+NLWText.Get("nlw.ui.430cb00756cc");
-        var siren=_seat==1 && _service.SirenReady;
-        var keys=NLWKeys.Display(NLWKeys.Radial)+" "+NLWText.Get("nlw.ui.122f71765026")+"   "+(_seat==1 && !_car.HoverCar?NLWKeys.Display(NLWKeys.Horn)+" "+NLWText.Get("nlw.ui.9c6e8a0b8a0f")+"   ":"")+view+(siren?"   "+NLWKeys.Display(NLWKeys.Siren)+" "+NLWText.Get("nlw.ui.ccf3801b4e78"):"");
-        Text(_prompt!=""?_prompt:_seat==1 && _service.RadioPrompt!=""?_service.RadioPrompt:keys,ToScreen(6f,190f,Width-12f,20f),siren?12f:14f,_tint,TextFlag.Center);
-        if(!_service.Bottle)return;
+    private void RoadHints(float y)
+    {
+        var s=ScaleToScreen;
+        bool sample=_previewGroup>=0;
+        bool driver=sample || _seat==1;
+        bool horn=sample || (driver && !_car.HoverCar);
+        bool siren=!sample && driver && _service.SirenReady;
+        var notice=sample?"":_prompt!=""?_prompt:driver?_service.RadioPrompt:"";
+        if(!string.IsNullOrEmpty(notice))HudChip(152f,y+12f,300f,notice,_tint);
+        else
+        {
+            int count=2+(horn?1:0)+(siren?1:0);
+            float w=Width/(float)count;
+            HudKey(w*.5f,y+12f,w,NLWKeys.Radial,NLWText.Get("nlw.ui.122f71765026"));
+            if(horn)HudKey(w*1.5f,y+12f,w,NLWKeys.Horn,NLWText.Get("nlw.ui.9c6e8a0b8a0f"));
+            HudKey(w*(horn?2.5f:1.5f),y+12f,w,NLWKeys.View,NLWText.Get("nlw.ui.9022ba373972"));
+            if(siren)HudKey(Width-w*.5f,y+12f,w,NLWKeys.Siren,NLWText.Get("nlw.ui.ccf3801b4e78"));
+        }
+        if(sample || !_service.Bottle)return;
+        y+=30f;
         var charge=Math.Clamp(_service.Charge,0f,1f);
         var color=_service.Spraying?new Color(0.48f,0.88f,1f):_tint;
         Fill(PanelColor);
-        RectFill(ToScreen(0f,218f,Width,24f),2f*s);
-        Text(NLWText.Get("nlw.ui.127449d3c910")+(_seat==1?" ["+NLWKeys.Display(NLWKeys.Boost)+"]":""),ToScreen(9f,220f,95f,20f),14f,color,TextFlag.LeftCenter);
-        Text($"{charge*100f:0}%",ToScreen(253f,220f,43f,20f),14f,color,TextFlag.Center);
+        RectFill(ToScreen(0f,y,Width,24f),2f*s);
+        Text(NLWText.Get("nlw.ui.127449d3c910")+(_seat==1?" ["+NLWKeys.Display(NLWKeys.Boost)+"]":""),ToScreen(9f,y+2f,95f,20f),14f,color,TextFlag.LeftCenter);
+        Text($"{charge*100f:0}%",ToScreen(253f,y+2f,43f,20f),14f,color,TextFlag.Center);
         Fill(color.WithAlpha(0.2f));
-        RectFill(ToScreen(106f,226f,143f,8f),s);
+        RectFill(ToScreen(106f,y+8f,143f,8f),s);
         Fill(color);
-        if(charge>0f)RectFill(ToScreen(106f,226f,143f*charge,8f),s);
+        if(charge>0f)RectFill(ToScreen(106f,y+8f,143f*charge,8f),s);
     }
 
-    private void DrawGauge( Vector2 center, float level, bool engine )
+private void DrawGauge( Vector2 center, float level, bool engine )
 	{
 		var scale = ScaleToScreen;
 		level = Math.Clamp( level, 0f, 1f );
@@ -27879,11 +27921,11 @@ public sealed class NLWInstruments
         _bitmap.DrawCircle(c,2f*ScaleToScreen);
     }
 
-    private void TankData()
+    private void Turret(float azimuth)
     {
         var s=ScaleToScreen;
         var center=new Vector2(56f,76f)*s;
-        var angle=_car.Gun.y*.017453293f;
+        var angle=azimuth*.017453293f;
         var dir=new Vector2(-MathF.Sin(angle),-MathF.Cos(angle));
         var dim=_tint.WithAlpha(.52f);
         Stroke(_tint.WithAlpha(.35f),s);
@@ -27896,8 +27938,9 @@ public sealed class NLWInstruments
         }
         Fill(_tint.WithAlpha(.35f));
         RectFill(ToScreen(40f,46f,32f,60f),4f*s);
-        foreach(var x in new float[]{32f,73f})
+        for(int side=0;side<2;side++)
         {
+            float x=side==0?32f:73f;
             Fill(dim);
             RectFill(ToScreen(x,44f,7f,64f),2f*s);
             Stroke(PanelColor,s);
@@ -27912,21 +27955,34 @@ public sealed class NLWInstruments
         _bitmap.DrawLine(center,center+dir*44f*s);
         Fill(Warning);
         _bitmap.DrawCircle(center+dir*44f*s,3.8f*s);
-        Text($"AZ {-_car.Gun.y:+0;-0;0}°",ToScreen(3f,133f,106f,24f),18f,_tint,TextFlag.Center);
+    }
+    private void TankData()
+    {
+        bool sample=_previewGroup>=0;
+        Turret(sample?32f:_car.Gun.y);
+        Text(sample?"AZ -32°":$"AZ {-_car.Gun.y:+0;-0;0}°",ToScreen(3f,133f,106f,24f),18f,_tint,TextFlag.Center);
+        TankStatus(sample);
+    }
+
+    private void TankStatus(bool sample)
+    {
+        var s=ScaleToScreen;
+        var dim=_tint.WithAlpha(.52f);
         Fill(PanelColor);
         RectFill(ToScreen(0f,188f,Width,24f),2f*s);
         RectFill(ToScreen(0f,218f,Width,24f),2f*s);
-        var ready=_car.Reload<=0f;
-        var color=ready && !_car.SafeGun?_tint:Warning;
-        var label=_car.SafeGun?NLWText.Get("nlw.ui.ab27cc452b45"):ready?"AP   READY":$"AP   {_car.Reload:0.0} s";
+        var ready=sample || _car.Reload<=0f;
+        bool safe=!sample && _car.SafeGun;
+        var color=ready && !safe?_tint:Warning;
+        var label=safe?NLWText.Get("nlw.ui.ab27cc452b45"):ready?"AP   READY":$"AP   {_car.Reload:0.0} s";
         Text(label,ToScreen(4f,190f,131f,20f),15f,color,TextFlag.Center);
         Fill(dim);
         RectFill(ToScreen(140f,197f,150f,6f),s);
         Fill(color);
-        RectFill(ToScreen(140f,197f,150f*_car.ShellProgress,6f),s);
-        Text($"HP  {_car.Integrity:P0}",ToScreen(3f,220f,89f,20f),15f,_tint,TextFlag.Center);
-        Text($"{_car.FuelLiters:0} L",ToScreen(96f,220f,84f,20f),15f,_tint,TextFlag.Center);
-        Text(_car.HoldAssist?NLWText.Get("nlw.ui.5ef29cf92a98"):NLWKeys.Views()+NLWText.Get("nlw.ui.430cb00756cc"),ToScreen(181f,220f,112f,20f),15f,_tint,TextFlag.Center);
+        RectFill(ToScreen(140f,197f,150f*(sample?1f:_car.ShellProgress),6f),s);
+        Text(sample?"HP  94%":$"HP  {_car.Integrity:P0}",ToScreen(3f,220f,89f,20f),15f,_tint,TextFlag.Center);
+        Text(sample?"36 L":$"{_car.FuelLiters:0} L",ToScreen(96f,220f,84f,20f),15f,_tint,TextFlag.Center);
+        Text(!sample && _car.HoldAssist?NLWText.Get("nlw.ui.5ef29cf92a98"):NLWKeys.Views()+NLWText.Get("nlw.ui.430cb00756cc"),ToScreen(181f,220f,112f,20f),15f,_tint,TextFlag.Center);
     }
 
     private void FlightData()
@@ -27966,6 +28022,12 @@ public sealed class NLWInstruments
         Text((_car.Kind==NLWVehicleKind.Heli?"RPM ":"THR ")+$"{power*100f:0}%",ToScreen(5f,190f,78f,20f),15f,_tint,TextFlag.Center);
         Text(heli?$"{_car.Integrity:0%}":$"{load:+0.0;-0.0;0.0} G",ToScreen(151f,190f,64f,20f),15f,emphasis,TextFlag.Center);
         Text(heli?$"BNK {_car.WorldRotation.Angles().roll:0}°":$"AOA {aoa:0}°",ToScreen(218f,190f,80f,20f),15f,emphasis,TextFlag.Center);
+        FlightStatus(220f,emphasis);
+    }
+
+    private void FlightStatus(float y,Color emphasis)
+    {
+        var climb=_car.Body.Velocity.z*.0254f;
         var hdg=(int)MathF.Round(360f-_car.WorldRotation.Angles().yaw)%360;
         var status=_car.DisabledInFlight?(climb<-1f?NLWText.Get("nlw.ui.4f0900ba1123"):NLWText.Get("nlw.ui.2954441dc141")):_car.Stall?NLWText.Get("nlw.ui.6cb9e4a388e1"):_car.Braking?NLWText.Get("nlw.ui.5ef29cf92a98"):$"HDG {hdg:000}°";
         if(_car.Retractable && !_car.DisabledInFlight && !_car.Stall)
@@ -27973,8 +28035,299 @@ public sealed class NLWInstruments
         var gun=_car.Reload>.15f?$"{_car.Reload:0.0}":NLWText.Get("nlw.ui.a04b3cc19f24");
         var rocket=_car.SecondaryReload>.14f?$"{_car.SecondaryReload:0.0}":NLWText.Get("nlw.ui.e2a42224ab0d");
         var weapons=_car.SafeGun?NLWText.Get("nlw.ui.ab27cc452b45"):_car.Hoverbike?NLWText.Get("nlw.ui.5a98c06441e3")+rocket:_car.Armament==0?NLWKeys.Views()+NLWText.Get("nlw.ui.430cb00756cc"):NLWText.Get("nlw.ui.7430e08a0c4f")+gun+(_car.Armament==2?NLWText.Get("nlw.ui.48f631d2751a")+rocket:"");
-        Text(status,ToScreen(5f,220f,101f,20f),15f,emphasis,TextFlag.Center);
-        Text(weapons,ToScreen(112f,220f,187f,20f),14f,_tint,TextFlag.Center);
+        Text(status,ToScreen(5f,y,101f,20f),15f,emphasis,TextFlag.Center);
+        Text(weapons,ToScreen(112f,y,187f,20f),14f,_tint,TextFlag.Center);
+    }
+
+    private Color Housing => new Color(.032f,.058f,.091f,.9f);
+    private Color SoftInk => new Color(.42f+_tint.r*.58f,.42f+_tint.g*.58f,.42f+_tint.b*.58f);
+    private Color KeyInk => _tint.r*.30f+_tint.g*.59f+_tint.b*.11f>.55f?new Color(.024f,.046f,.06f):Color.White;
+    private void DialText(string text,float x,float y,float width,float height,Color ink)
+    {
+        Text(text,ToScreen(x-width*.5f,y-height*.5f,width,height),height,ink,TextFlag.Center);
+    }
+    private void Block(float x,float y,float w,float h,float radius,Color ink)
+    {
+        Fill(ink);
+        RectFill(ToScreen(x,y,w,h),radius*ScaleToScreen);
+    }
+    private Vector2 DialRay(float degrees)
+    {
+        float a=degrees*.017453293f;
+        return new Vector2(MathF.Cos(a),MathF.Sin(a))*ScaleToScreen;
+    }
+    private void Band(Vector2 c,float radius,float start,float sweep,float weight,Color ink)
+    {
+        if(sweep<=0f)return;
+        Stroke(ink,weight*ScaleToScreen);
+        Arc(c,radius*ScaleToScreen,start,sweep);
+    }
+    private void NorthlineDial(float power,string reading,string badge,bool road)
+    {
+        var c=new Vector2(214f,86f)*ScaleToScreen;
+        power=Math.Clamp(power,0f,1f);
+        Color hot=new Color(1f,.32f,.22f);
+        Color ink=road && power>=.90f?hot:_tint;
+        Fill(new Color(.026f,.046f,.077f,.94f));
+        _bitmap.DrawCircle(c,85f*ScaleToScreen);
+        Band(c,84f,0f,360f,1f,Color.White.WithAlpha(.16f));
+        Band(c,76f,137f,266f,8f,Color.White.WithAlpha(.13f));
+        if(road)Band(c,76f,363f,40f,8f,hot.WithAlpha(.44f));
+        Band(c,76f,137f,266f*power,8f,ink);
+        Band(c,79f,137f,266f*power,1.3f,SoftInk);
+        for(int i=0;i<=40;i++)
+        {
+            var ray=DialRay(137f+6.65f*i);
+            bool major=i%5==0;
+            Stroke(road && i>=34?hot:Color.White.WithAlpha(major?.95f:.42f),(major?2f:1f)*ScaleToScreen);
+            _bitmap.DrawLine(c+ray*(major?59f:65f),c+ray*70f);
+        }
+        var needle=DialRay(137f+266f*power);
+        var side=new Vector2(-needle.y,needle.x);
+        Fill(Color.White);
+        Triangle(c+needle*59f,c+needle*81f-side*2.7f,c+needle*81f+side*2.7f);
+
+        DialText(reading,214f,43f,84f,16f,road && power>=.90f?hot:SoftInk);
+        Text(_speed.ToString(),ToScreen(151f,47f,126f,60f),60f,Color.White,TextFlag.Center,true);
+        DialText(_miles?"MPH":"KM/H",214f,111f,69f,17f,SoftInk);
+        float w=badge.Length>=3?61f:42f;
+        Block(214f-w*.5f,126f,w,32f,9f,_tint);
+        DialText(badge,214f,142f,w-6f,badge.Length>=3?21f:28f,KeyInk);
+        if(road)
+        {
+            bool sample=_previewGroup>=0;
+            TurnArrow(false,sample || (_blink && (_lamps.Signals&1)!=0));
+            TurnArrow(true,!sample && _blink && (_lamps.Signals&2)!=0);
+        }
+    }
+    private void TurnArrow(bool right,bool active)
+    {
+        var p=new Vector2(right?249f:179f,129f)*ScaleToScreen;
+        var dx=new Vector2(right?1f:-1f,0f)*ScaleToScreen;
+        var dy=new Vector2(0f,6f)*ScaleToScreen;
+        var ink=active?new Color(.35f,1f,.53f):Color.White.WithAlpha(.22f);
+        Stroke(ink,4f*ScaleToScreen);
+        _bitmap.DrawLine(p-dx*8f,p+dx*2f);
+        Fill(ink);
+        Triangle(p+dx*9f,p+dy,p-dy);
+    }
+    private void StatusMeter(float y,bool fuel,float value)
+    {
+        value=Math.Clamp(value,0f,1f);
+        var color=value<=.18f?Warning:_tint;
+        var p=new Vector2(22f,y)*ScaleToScreen;
+        var s=ScaleToScreen;
+        Stroke(value<=.18f?Warning:SoftInk,1.7f*s);
+        if(fuel)
+        {
+            RectFill(ToScreen(16f,y-7f,9f,14f),1.2f*s);
+            _bitmap.DrawLine(p+new Vector2(-5f,-1f)*s,p+new Vector2(3f,-1f)*s);
+            _bitmap.DrawLine(p+new Vector2(-8f,7f)*s,p+new Vector2(5f,7f)*s);
+            _bitmap.DrawLine(p+new Vector2(5f,-6f)*s,p+new Vector2(8f,-3f)*s);
+            _bitmap.DrawLine(p+new Vector2(8f,-3f)*s,p+new Vector2(8f,5f)*s);
+            _bitmap.DrawLine(p+new Vector2(8f,5f)*s,p+new Vector2(3f,5f)*s);
+        }
+        else
+        {
+            RectFill(ToScreen(16f,y-4f,12f,10f),1.4f*s);
+            _bitmap.DrawLine(p+new Vector2(-3f,-7f)*s,p+new Vector2(3f,-7f)*s);
+            _bitmap.DrawLine(p-new Vector2(0f,7f)*s,p-new Vector2(0f,4f)*s);
+            _bitmap.DrawLine(p+new Vector2(-9f,-2f)*s,p+new Vector2(-9f,4f)*s);
+            _bitmap.DrawLine(p+new Vector2(9f,-3f)*s,p+new Vector2(9f,5f)*s);
+        }
+        DialText(fuel?"FUEL":"HP",52f,y,38f,16f,SoftInk);
+        DialText($"{value:0%}",98f,y,51f,20f,value<=.18f?Warning:Color.White);
+        Block(14f,y+14f,106f,5f,2.5f,Color.White.WithAlpha(.15f));
+        if(value>0f)Block(14f,y+14f,MathF.Max(1f,106f*value),5f,2.5f,color);
+    }
+
+    private void HudChip(float x,float y,float width,string text,Color color)
+    {
+        Block(x-width*.5f,y-12f,width,24f,6f,_mode==NLWHudProfiles.Mesa?PanelColor:Housing);
+        DialText(text,x,y,width-8f,16f,color);
+    }
+    private void HudKey(float x,float y,float width,int action,string name)
+    {
+        width=MathF.Min(width-4f,105f);
+        bool mesa=_mode==NLWHudProfiles.Mesa;
+        Block(x-width*.5f,y-12f,width,24f,6f,mesa?PanelColor:Housing);
+        var key=NLWKeys.Display(action);
+        float left=x-width*.5f+4f;
+        float cap=MathF.Min(width*.38f,MathF.Max(20f,9f*key.Length+5f));
+        Block(left,y-8.5f,cap,17f,4f,_tint);
+        DialText(key,left+cap*.5f,y,cap-2f,14f,KeyInk);
+        DialText(name,x+cap*.5f,y,width-cap-10f,15f,mesa?_tint:Color.White);
+    }
+
+    private void SelectFace(Panel owner,int group)
+    {
+        int mode=NLWHudProfiles.Mode(group);
+        if(mode!=_mode || (_owner!=null && _owner!=owner))
+        {
+            Release();
+            _mode=mode;
+        }
+        float scale=_mode==NLWHudProfiles.Tactical?1f:NLWHudProfiles.Scale(group);
+        if(_hudScale==scale && _owner==owner)return;
+        _hudScale=scale;
+        owner.Style.Set("transform","scale("+scale.ToString("0.00").Replace(",",".")+")");
+    }
+
+    public void Preview(Panel owner,int group)
+    {
+        if(_previewGroup!=group)Release();
+        _previewGroup=group;
+        SelectFace(owner,group);
+        _miles=NLWPreferences.Miles();
+        var tint=NLWHudProfiles.Tint(group);
+        if(_mode==NLWHudProfiles.Tactical)
+        {
+            if(_sampleHud==null)_sampleHud=new NLWTacticalHud();
+            _sampleHud.Preview(owner,group==2,tint,NLWHudProfiles.Scale(group));
+            return;
+        }
+        int kmh=group==1?248:group==2?63:group==3?36:128;
+        _speed=(int)MathF.Round(kmh*(_miles?.62137f:1f));
+        UpdateCluster(owner,tint,new Vector4(1.68f,3.7f,.55f,.46f),_mode==NLWHudProfiles.Mesa?(_previewGroup==0?212:242):202,"sample");
+    }
+    private int DialLimit()
+    {
+        bool sample=_previewGroup>=0;
+        if(sample?_previewGroup==3:_car.Kind==NLWVehicleKind.Tank)return _miles?40:60;
+        if(sample?_previewGroup==2:_car.Kind==NLWVehicleKind.Water)return _miles?100:160;
+        if(sample?_previewGroup==1:_car.FlightView && _car.Speed>2700f)return _miles?320:480;
+        return _miles?160:240;
+    }
+    private string SampleGear() => _previewGroup==1?"JET":_previewGroup==2?"SEA":_previewGroup==3?"AP":"4";
+    private void PaintSample()
+    {
+        Speedometer();
+        Fill(PanelColor);
+        RectFill(ToScreen(0f,16f,112f,152f),2f*ScaleToScreen);
+        if(_previewGroup==3){TankData();return;}
+        DrawGauge(new Vector2(31f,46f)*ScaleToScreen,.94f,true);
+        DrawGauge(new Vector2(81f,46f)*ScaleToScreen,.60f,false);
+        if(_previewGroup==0)
+        {
+            DialText("5050 RPM",56f,103f,102f,19f,_tint);
+            DialText("(P)    LOW",56f,124f,102f,16f,_tint);
+            DialText(NLWText.Get("nlw.ui.22a41acac190"),30f,150f,54f,14f,_tint);
+            DialText("1/2/3/4",84f,150f,49f,13f,_tint);
+            RoadHints(188f);
+            return;
+        }
+        DialText(_previewGroup==1?"ALT 428 M":"34.0 KT",56f,111f,102f,19f,_tint);
+        DialText("HDG 108°",56f,140f,102f,16f,_tint);
+        if(_previewGroup==2)
+        {
+            HudChip(56f,193f,110f,"HEEL +12°",_tint);
+            HudChip(56f,220f,110f,"TRIM +3°",_tint);
+            HudChip(211f,201f,124f,"36 L",_tint);
+            HudKey(211f,229f,126f,NLWKeys.View,NLWText.Get("nlw.ui.9022ba373972"));
+        }
+        else
+        {
+            HudChip(152f,199f,300f,"THR 72%      +1.2 G      AOA 6°",_tint);
+            HudChip(152f,229f,300f,NLWText.Get("nlw.ui.254c5b113c50")+" ↑       "+NLWText.Get("nlw.ui.7430e08a0c4f")+NLWText.Get("nlw.ui.a04b3cc19f24")+"    "+NLWText.Get("nlw.ui.5a98c06441e3")+NLWText.Get("nlw.ui.e2a42224ab0d"),_tint);
+        }
+    }
+
+    private void MarineData()
+    {
+        var a=_car.WorldRotation.Angles();
+        int hdg=(int)MathF.Round(360f-a.yaw)%360;
+        DialText("HDG",56f,103f,90f,14f,_tint);
+        DialText($"{hdg:000}°",56f,123f,96f,26f,_tint);
+        DialText($"PWR  {_car.Power:0%}",56f,150f,100f,16f,_tint);
+        HudChip(56f,193f,110f,$"HEEL {a.roll:+0;-0;0}°",_tint);
+        HudChip(56f,220f,110f,$"TRIM {-a.pitch:+0;-0;0}°",_tint);
+        HudChip(211f,201f,124f,$"{_car.FuelLiters:0} L",_car.FuelFraction<=.18f?Warning:_tint);
+        HudKey(211f,229f,126f,NLWKeys.View,NLWText.Get("nlw.ui.9022ba373972"));
+    }
+
+    private void PaintNorthline()
+    {
+        bool sample=_previewGroup>=0;
+        bool tank=sample?_previewGroup==3:_car.Kind==NLWVehicleKind.Tank;
+        bool road=sample?_previewGroup==0:_car.IsRoadVehicle;
+        bool water=sample?_previewGroup==2:_car.Kind==NLWVehicleKind.Water;
+        bool plane=sample?_previewGroup==1:_car.Kind==NLWVehicleKind.Plane;
+        float power=sample?.72f:road?_rpm/MathF.Max(_car.RedlineRpm,1f):
+            plane?Math.Clamp((_car.Power-.09f)/.91f,0f,1f):_car.Power;
+        var reading=road?(sample?"5050 RPM":$"{_rpm:0} RPM"):$"PWR {power:0%}";
+        string gear=sample?SampleGear():tank?"AP":water?"SEA":plane?"JET":!road?"AIR":
+            _car.Gear<0?"R":_car.Gear==0?"N":_car.Gear.ToString();
+        Block(1f,14f,200f,144f,14f,Housing);
+        Block(15f,14f,94f,2f,1f,_tint);
+        NorthlineDial(power,reading,gear,road);
+        if(tank)
+        {
+            Turret(sample?32f:_car.Gun.y);
+            if(!sample && _car.HoldAssist)DialText(NLWText.Get("nlw.ui.5ef29cf92a98"),116f,33f,53f,14f,Warning);
+            else
+            {
+                DialText(NLWKeys.Views(),116f,30f,48f,14f,SoftInk);
+                DialText(NLWText.Get("nlw.ui.9022ba373972"),117f,45f,37f,14f,Color.White);
+            }
+            DialText(sample?"AZ -32°":$"AZ {-_car.Gun.y:+0;-0;0}°",42f,141f,71f,16f,SoftInk);
+            DialText(sample?"EL +6°":$"EL {-_car.Gun.x:+0;-0;0}°",106f,141f,57f,16f,Color.White);
+            AmmoStrip(sample);
+            return;
+        }
+        StatusMeter(35f,false,sample?.94f:road?_car.EngineHealth*.01f:_car.Integrity);
+        StatusMeter(73f,true,sample?.60f:_car.FuelFraction);
+        if(road)
+        {
+            int lamps=sample?1:_lamps.Mode;
+            var off=Color.White.WithAlpha(.42f);
+            Block(14f,100f,48f,23f,5f,Color.White.WithAlpha(.07f));
+            Block(67f,100f,53f,23f,5f,lamps==0?Color.White.WithAlpha(.07f):_tint.WithAlpha(.18f));
+            DialText("(P)",38f,111f,44f,17f,!sample && _car.HandbrakeEngaged?Warning:off);
+            DialText(lamps==2?"HIGH":"LOW",93f,111f,49f,16f,lamps==0?off:SoftInk);
+            DialText(sample?NLWText.Get("nlw.ui.22a41acac190"):_seatLabel,39f,139f,61f,15f,Color.White);
+            DialText(sample?"1/2/3/4":_available,100f,139f,58f,14f,SoftInk);
+            RoadHints(176f);
+            return;
+        }
+        var a=sample?new Angles(-3f,-108f,12f):_car.WorldRotation.Angles();
+        int hdg=(int)MathF.Round(360f-a.yaw)%360;
+        if(water)
+        {
+            DialText($"HDG {hdg:000}°",67f,111f,108f,19f,Color.White);
+            DialText(sample?"34.0 KT":$"{_car.Body.Velocity.WithZ(0f).Length*.04937365f:0.0} KT",67f,137f,108f,19f,SoftInk);
+            HudChip(50f,188f,97f,$"HEEL {a.roll:+0;-0;0}°",SoftInk);
+            HudChip(151f,188f,97f,$"TRIM {-a.pitch:+0;-0;0}°",SoftInk);
+            HudKey(253f,188f,101f,NLWKeys.View,NLWText.Get("nlw.ui.9022ba373972"));
+            return;
+        }
+        float load=sample?1.2f:_car.FlightLoad;
+        float climb=sample?6.8f:_car.Body.Velocity.z*.0254f;
+        DialText(sample?"428 M":$"{_car.WorldPosition.z*.0254f:0} M",37f,111f,57f,17f,Color.White);
+        DialText($"{climb:+0.0;-0.0;0.0} M/S",97f,111f,63f,15f,SoftInk);
+        DialText($"HDG {hdg:000}°",39f,138f,65f,15f,Color.White);
+        DialText(plane?$"{load:+0.0;-0.0;0.0} G":$"BNK {a.roll:0}°",102f,138f,58f,15f,MathF.Abs(load)>6f?Warning:SoftInk);
+        Block(2f,176f,103f,24f,6f,Housing);
+        Block(109f,176f,193f,24f,6f,Housing);
+        if(sample)
+        {
+            DialText(NLWText.Get("nlw.ui.254c5b113c50")+" ↑",54f,188f,96f,15f,SoftInk);
+            DialText(NLWText.Get("nlw.ui.7430e08a0c4f")+NLWText.Get("nlw.ui.a04b3cc19f24")+"    "+NLWText.Get("nlw.ui.5a98c06441e3")+NLWText.Get("nlw.ui.e2a42224ab0d"),205f,188f,178f,15f,SoftInk);
+        }
+        else FlightStatus(178f,_car.DisabledInFlight || _car.Stall?Warning:SoftInk);
+    }
+    private void AmmoStrip(bool sample)
+    {
+        bool safe=!sample && _car.SafeGun;
+        bool ready=sample || _car.Reload<=0f;
+        string status=safe?NLWText.Get("nlw.ui.ab27cc452b45"):ready?"AP READY":$"AP {_car.Reload:0.0} s";
+        float progress=sample?1f:_car.ShellProgress;
+        var ink=ready && !safe?SoftInk:Warning;
+        Block(2f,176f,121f,24f,6f,Housing);
+        DialText(status,62f,185f,114f,15f,ink);
+        Block(10f,195f,105f,2f,1f,Color.White.WithAlpha(.24f));
+        if(progress>0f)Block(10f,195f,105f*progress,2f,1f,ink);
+        HudChip(165f,188f,76f,sample?"HP 94%":$"HP {_car.Integrity:0%}",!sample && _car.Integrity<=.18f?Warning:SoftInk);
+        HudChip(255f,188f,95f,sample?"36 L":$"{_car.FuelLiters:0} L",!sample && _car.FuelFraction<=.18f?Warning:SoftInk);
     }
 
 }
@@ -28581,6 +28934,419 @@ public sealed class NLWGunSmoke : Component
     protected override void OnUpdate()
     {
         if(Time.Now>_expires)GameObject.Destroy();
+    }
+}
+
+public static class NLWHudProfiles
+{
+    private const string FileName="nlw/hud-v2.json";
+    private const string Previous="nlw/hud-v1.json";
+    private const int Groups=4;
+    public const int Northline=0;
+    public const int Tactical=1;
+    public const int Mesa=2;
+    private static readonly int[] Modes=new int[Groups];
+    private static readonly int[] Sizes=new int[Groups];
+    private static readonly int[] Colors=new int[Groups];
+
+    public static int Group(NLWDrive car)
+    {
+        if(car.Kind==NLWVehicleKind.Water)return 2;
+        if(car.FlightView)return 1;
+        var service=car.Service;
+        if(car.Kind==NLWVehicleKind.Tank || car.Armament!=0 || (service.IsValid() && service.MilitaryHud))return 3;
+        return 0;
+    }
+
+    private static bool Accepts(int group,int mode)
+    {
+        return group>=0 && group<Groups &&
+            (mode==Northline || mode==Mesa || (mode==Tactical && (group==1 || group==2)));
+    }
+    private static void Restore(int group,int mode,int size,int rgb)
+    {
+        Modes[group]=Accepts(group,mode)?mode:Northline;
+        Sizes[group]=size>=65 && size<=150?size:100;
+        Colors[group]=rgb>=0 && rgb<=0xffffff?rgb:-1;
+    }
+    private static void Migrate(string[] data)
+    {
+        if(data==null)return;
+        for(int i=0;i<Groups && i*4+3<data.Length;i++)
+        {
+            int k=i*4;
+            if(int.TryParse(data[k],out int style) && int.TryParse(data[k+1],out int size) &&
+                int.TryParse(data[k+2],out int rgb))
+                Restore(i,style==5?Tactical:Northline,size,rgb);
+        }
+    }
+    private static void Load()
+    {
+        if(Sizes[0]!=0)return;
+        for(int i=0;i<Groups;i++)Restore(i,Northline,100,-1);
+        try
+        {
+            if(FileSystem.Data.FileExists(FileName))
+            {
+                var data=FileSystem.Data.ReadJson<int[]>(FileName);
+                if(data==null)return;
+                for(int i=0;i<Groups && i*3+2<data.Length;i++)
+                    Restore(i,data[i*3],data[i*3+1],data[i*3+2]);
+            }
+            else if(FileSystem.Data.FileExists(Previous))Migrate(FileSystem.Data.ReadJson<string[]>(Previous));
+        }
+        catch(Exception){Log.Warning("Northline • Could not read HUD preferences.");}
+    }
+    private static void Write()
+    {
+        try
+        {
+            var data=new int[Groups*3];
+            for(int i=0;i<Groups;i++)
+            {
+                data[i*3]=Modes[i];
+                data[i*3+1]=Sizes[i];
+                data[i*3+2]=Colors[i];
+            }
+            FileSystem.Data.CreateDirectory("nlw");
+            FileSystem.Data.WriteJson(FileName,data);
+        }
+        catch(Exception){Log.Warning("Northline • Could not save HUD preferences.");}
+    }
+    public static int Mode(int group){Load();return Modes[group];}
+    public static float Scale(int group){Load();return Sizes[group]/100f;}
+    private static int DefaultColor(int group)
+    {
+        if(Modes[group]==Mesa)return 0xf7c44d;
+        if(Modes[group]==Tactical || group==3)return 0x60ff90;
+        return 0x53e6cf;
+    }
+    public static Color Tint(int group)
+    {
+        Load();
+        int rgb=Colors[group]<0?DefaultColor(group):Colors[group];
+        return new Color((rgb>>16)/255f,((rgb>>8)&255)/255f,(rgb&255)/255f);
+    }
+    public static Color Resolve(int group,Color stock)
+    {
+        return Mode(group)==Mesa && Colors[group]<0?stock:Tint(group);
+    }
+    public static void Choose(int group,int mode)
+    {
+        if(!Accepts(group,mode) || Mode(group)==mode)return;
+        Modes[group]=mode;
+        Write();
+    }
+    public static void Reset(int group)
+    {
+        Load();
+        Colors[group]=-1;
+        Sizes[group]=100;
+        Write();
+    }
+    private static int ByteValue(float value) => (int)MathF.Round(Math.Clamp(value,0f,1f)*255f);
+    public static void Edit(int group,Color tint,float scale)
+    {
+        if(!float.IsFinite(scale) || !float.IsFinite(tint.r) || !float.IsFinite(tint.g) || !float.IsFinite(tint.b))return;
+        Load();
+        int rgb=(ByteValue(tint.r)<<16) | (ByteValue(tint.g)<<8) | ByteValue(tint.b);
+        if(Colors[group]<0 && DefaultColor(group)==rgb)rgb=-1;
+        int size=(int)MathF.Round(Math.Clamp(scale,.65f,1.5f)*100f);
+        if(Colors[group]==rgb && Sizes[group]==size)return;
+        Colors[group]=rgb;
+        Sizes[group]=size;
+        Write();
+    }
+}
+
+public sealed class NLWTacticalHud
+{
+    private Panel _root;
+    private Panel _ladder;
+    private Panel[] _ticks = new Panel[65];
+    private Label[] _numbers = new Label[65];
+    private Panel[] _rungs = new Panel[7];
+    private Label[] _degrees = new Label[14];
+    private Panel[] _bars = new Panel[3];
+    private Label[] _barText = new Label[3];
+    private Label _heading, _speed, _right, _leftAux, _rightAux, _status, _notice;
+    private Color _ink;
+    private Color Alert => new Color(1f,.57f,.23f);
+    private bool _water, _miles;
+    private float _width, _height, _scale;
+    private float _lastHeading, _lastPitch;
+    private float[] _lastTape = new float[2];
+    private int _roll;
+
+    public void Release()
+    {
+        if(_root.IsValid())_root.Delete();
+        _root=null;
+    }
+
+    private Panel Part(Panel parent,float x,float y,float width,float height)
+    {
+        var p=parent.AddChild<Panel>();
+        p.AddClass("tac-part");
+        p.Style.Left=Length.Pixels(x);
+        p.Style.Top=Length.Pixels(y);
+        p.Style.Width=Length.Pixels(width);
+        p.Style.Height=Length.Pixels(height);
+        return p;
+    }
+    private Panel Line(Panel parent,float x,float y,float width,float height)
+    {
+        var p=Part(parent,x,y,width,height);
+        p.AddClass("tac-line");
+        p.Style.BackgroundColor=_ink;
+        return p;
+    }
+    private Label Caption(Panel parent,float x,float y,float width,float size,string text)
+    {
+        var label=parent.AddChild<Label>();
+        label.AddClass("tac-type");
+        label.Style.Left=Length.Pixels(x-width*.5f);
+        label.Style.Top=Length.Pixels(y-size*.7f);
+        label.Style.Width=Length.Pixels(width);
+        label.Style.Height=Length.Pixels(size*1.4f);
+        label.Style.FontSize=Length.Pixels(size);
+        label.Style.FontColor=_ink;
+        label.Text=text;
+        return label;
+    }
+    private Label Window(float x,float y,float width,float size)
+    {
+        var label=Caption(_root,x,y,width,size,"");
+        label.AddClass("tac-value");
+        label.Style.BorderColor=_ink;
+        return label;
+    }
+    private void SetText(Label label,string value)
+    {
+        if(label.Text!=value)label.Text=value;
+    }
+
+    private void Layout(Panel parent,Color tint,float scale,bool water,bool preview)
+    {
+        var w=preview?454f:parent.Box.Rect.Width*parent.ScaleFromScreen;
+        var h=preview?344f:parent.Box.Rect.Height*parent.ScaleFromScreen;
+        if(w<=0f || h<=0f){w=1920f;h=1080f;}
+        var miles=NLWPreferences.Miles();
+        scale=MathF.Min(preview?scale*.34f:scale,MathF.Min(w/1100f,h/690f));
+        scale=MathF.Max(.01f,scale);
+        if(_root.IsValid() && _root.Parent==parent && _width==w && _height==h &&
+           _scale==scale && _ink==tint && _water==water && _miles==miles)return;
+        Release();
+        _width=w;
+        _height=h;
+        _scale=scale;
+        _ink=tint;
+        _water=water;
+        _miles=miles;
+        _lastHeading=_lastPitch=_lastTape[0]=_lastTape[1]=float.NaN;
+        float cx=w*.5f/scale,cy=h*.5f/scale;
+        _root=Part(parent,w*.5f-cx,h*.5f-cy,cx*2f,cy*2f);
+        _root.AddClass("nlw-tactical");
+        _root.Style.Set("transform","scale("+scale.ToString("0.####").Replace(",",".")+")");
+
+        var top=cy*.15f;
+        _heading=Window(cx,top,98f,27f);
+        Line(_root,cx-95f,top,38f,2f);
+        Line(_root,cx+57f,top,38f,2f);
+        Line(_root,cx-1.5f,top+22f,3f,14f);
+        for(int i=0;i<31;i++)
+        {
+            var tick=Line(_root,cx,top+40f,2f,7f);
+            _ticks[i]=tick;
+            _numbers[i]=Caption(tick,1f,23f,55f,19f,"");
+        }
+
+        float span=MathF.Min(cx*.61f,720f);
+        for(int side=0;side<2;side++)
+        {
+            int sign=side==0?-1:1;
+            float x=cx+sign*span;
+            Caption(_root,x,cy-174f,178f,20f,side==0?
+                (water?"SOG  ":"SPD  ")+(miles?"MPH":"KM/H"):water?"ROT  °/S":"ALT  M");
+            Line(_root,x-sign*60f,cy-149f,2f,298f).Style.Opacity=.52f;
+            Line(_root,x-sign*71f-12f,cy-1f,26f,2f);
+            for(int i=0;i<17;i++)
+            {
+                int j=31+side*17+i;
+                var tick=Line(_root,x-sign*54f-6f,cy,12f,2f);
+                _ticks[j]=tick;
+                _numbers[j]=Caption(tick,sign*54f+6f,1f,94f,18f,"");
+            }
+        }
+        _speed=Window(cx-span,cy,106f,33f);
+        _right=Window(cx+span,cy,106f,33f);
+        _leftAux=Caption(_root,cx-span,cy+180f,258f,20f,"");
+        _rightAux=Caption(_root,cx+span,cy+180f,258f,20f,"");
+
+        _ladder=Part(_root,cx-200f,cy-200f,400f,400f);
+        _roll=9999;
+        for(int i=0;i<7;i++)
+        {
+            var row=Part(_ladder,0f,200f,400f,2f);
+            _rungs[i]=row;
+            Line(row,62f,0f,61f,2f);
+            Line(row,277f,0f,61f,2f);
+            Line(row,62f,0f,2f,8f);
+            Line(row,336f,0f,2f,8f);
+            _degrees[i*2]=Caption(row,38f,1f,44f,18f,"");
+            _degrees[i*2+1]=Caption(row,362f,1f,44f,18f,"");
+        }
+        Line(_root,cx-63f,cy-1f,20f,3f);
+        Line(_root,cx+43f,cy-1f,20f,3f);
+        Line(_root,cx-45f,cy-1f,3f,9f);
+        Line(_root,cx+42f,cy-1f,3f,9f);
+
+        float bottom=cy*1.82f;
+        _notice=Caption(_root,cx,bottom-82f,410f,25f,"");
+        _notice.Style.FontColor=Alert;
+        _status=Caption(_root,cx,bottom-40f,508f,19f,"");
+        _status.AddClass("tac-status");
+        for(int i=0;i<3;i++)
+        {
+            float x=cx+(i-1)*180f;
+            _barText[i]=Caption(_root,x,bottom,164f,21f,"");
+            Line(_root,x-74f,bottom+18f,148f,5f).Style.Opacity=.3f;
+            _bars[i]=Line(_root,x-74f,bottom+18f,148f,5f);
+        }
+    }
+
+    private void Compass(float heading)
+    {
+        if(heading==_lastHeading)return;
+        _lastHeading=heading;
+        SetText(_heading,$"{(int)MathF.Round(heading)%360:000}°");
+        float baseTick=heading/2f;
+        for(int i=0;i<31;i++)
+        {
+            int n=(int)MathF.Round(baseTick)+i-15;
+            float offset=(n-baseTick)*17f;
+            var tick=_ticks[i];
+            tick.Style.Left=Length.Pixels(_width*.5f/_scale+offset-1f);
+            tick.Style.Opacity=Math.Clamp((260f-MathF.Abs(offset))*.022f,0f,1f);
+            int d=(n*2+360)%360;
+            SetText(_numbers[i],d%10!=0?"":d==0?"N":d==90?"E":d==180?"S":d==270?"W":$"{d:000}");
+        }
+    }
+    private void Tape(int side,float value,int step)
+    {
+        if(value==_lastTape[side])return;
+        _lastTape[side]=value;
+        float baseTick=value/step;
+        for(int i=0;i<17;i++)
+        {
+            int j=31+side*17+i;
+            int n=(int)MathF.Round(baseTick)+i-8;
+            float offset=(baseTick-n)*18f;
+            float edge=MathF.Abs(offset);
+            var tick=_ticks[j];
+            tick.Style.Top=Length.Pixels(_height*.5f/_scale+offset-1f);
+            tick.Style.Opacity=(side==0 && n<0) || edge<27f?0f:Math.Clamp((150f-edge)*.04f,0f,1f);
+            SetText(_numbers[j],n%4==0?(n*step).ToString():"");
+        }
+    }
+    private void Attitude(float pitch,float bank)
+    {
+        int angle=(int)MathF.Round(-bank*10f);
+        if(_roll!=angle)
+        {
+            _roll=angle;
+            _ladder.Style.Set("transform","rotate("+(angle*.1f).ToString("0.0").Replace(",",".")+"deg)");
+        }
+        if(_lastPitch==pitch)return;
+        _lastPitch=pitch;
+        for(int i=0;i<7;i++)
+        {
+            int degrees=((int)MathF.Round(pitch/5f)+i-3)*5;
+            float offset=(pitch-degrees)*10f;
+            var row=_rungs[i];
+            row.Style.Top=Length.Pixels(199f+offset);
+            row.Style.Opacity=Math.Abs(degrees)>90?0f:
+                Math.Clamp((145f-MathF.Abs(offset))*.024f,0f,1f)*(degrees==0?1f:.74f);
+            string value=degrees.ToString();
+            SetText(_degrees[i*2],value);
+            SetText(_degrees[i*2+1],value);
+        }
+    }
+    private void Gauge(int i,string value,float fraction,bool alert)
+    {
+        SetText(_barText[i],value);
+        _barText[i].Style.FontColor=alert?Alert:_ink;
+        _bars[i].Style.BackgroundColor=alert?Alert:_ink;
+        _bars[i].Style.Width=Length.Pixels(148f*Math.Clamp(fraction,0f,1f));
+    }
+    private void Navigation(float heading,float pitch,float bank,float speed,float right)
+    {
+        Compass(heading);
+        Attitude(pitch,bank);
+        Tape(0,speed,_water?2:5);
+        Tape(1,right,_water?5:10);
+        SetText(_speed,$"{speed:0}");
+        SetText(_right,_water?$"{right:+0;-0;0}":$"{right:0}");
+    }
+    public void Preview(Panel parent,bool water,Color tint,float scale)
+    {
+        Layout(parent,tint,scale,water,true);
+        Navigation(108f,3f,water?-6f:12f,(water?63f:248f)*(_miles?.62137f:1f),water?-24f:428f);
+        SetText(_leftAux,water?"34.0 KT":"AOA  4°   +1.2 G");
+        SetText(_rightAux,water?"COG  112°":"V/S  +6.8 M/S");
+        SetText(_status,water?"HEEL  -6°    TRIM  +3°":"BNK  +12°    PITCH  +3°");
+        Gauge(0,water?"PWR  82%":"THR  82%",.82f,false);
+        Gauge(1,"FUEL  36 L",.6f,false);
+        Gauge(2,"HP  94%",.94f,false);
+    }
+    public void Show(Panel parent,NLWDrive car,Color tint,float scale)
+    {
+        bool water=car.Kind==NLWVehicleKind.Water;
+        bool plane=car.Kind==NLWVehicleKind.Plane;
+        Layout(parent,tint,scale,water,false);
+        var body=car.Body;
+        var basis=car.WorldRotation;
+        var v=body.Velocity;
+        float planar=v.WithZ(0f).Length;
+        float heading=(360f-basis.Angles().yaw)%360f;
+        float pitch=MathF.Asin(Math.Clamp(basis.Forward.z,-1f,1f))*57.29578f;
+        float bank=MathF.Atan2(basis.Left.z,basis.Up.z)*57.29578f;
+        float speed=(water?planar:v.Length)*(_miles?1f/17.6f:.09144f);
+        Navigation(heading,pitch,bank,speed,water?-body.AngularVelocity.z*57.29578f:car.WorldPosition.z*.0254f);
+
+        string status;
+        if(water)
+        {
+            int course=(int)MathF.Round(360f-MathF.Atan2(v.y,v.x)*57.29578f)%360;
+            SetText(_leftAux,$"{planar*.0254f*3.6f/1.852f:0.0} KT");
+            SetText(_rightAux,planar<10f?"COG  ---":$"COG  {course:000}°");
+            status=$"HEEL  {bank:+0;-0;0}°    TRIM  {pitch:+0;-0;0}°";
+        }
+        else
+        {
+            SetText(_leftAux,plane?$"AOA  {car.AttackAngle:0}°   {car.FlightLoad:+0.0;-0.0;0.0} G":$"PITCH  {pitch:+0;-0;0}°");
+            _leftAux.Style.FontColor=plane && MathF.Abs(car.FlightLoad)>6f?Alert:_ink;
+            SetText(_rightAux,$"V/S  {v.z*.0254f:+0.0;-0.0;0.0} M/S");
+            status=$"BNK  {bank:+0;-0;0}°";
+            if(car.Retractable)status+="    "+NLWKeys.Display(NLWKeys.Gear)+" "+NLWText.Get("nlw.ui.254c5b113c50")+(car.GearTravel==0f?" ↓":car.GearTravel==1f?" ↑":" …");
+        }
+        if(car.Armament!=0)
+        {
+            var gun=car.Reload>.15f?$"{car.Reload:0.0}":NLWText.Get("nlw.ui.a04b3cc19f24");
+            var rocket=car.SecondaryReload>.14f?$"{car.SecondaryReload:0.0}":NLWText.Get("nlw.ui.e2a42224ab0d");
+            status+="    "+(car.SafeGun?NLWText.Get("nlw.ui.ab27cc452b45"):car.Hoverbike?NLWText.Get("nlw.ui.5a98c06441e3")+rocket:
+                NLWText.Get("nlw.ui.7430e08a0c4f")+gun+(car.Armament==2?NLWText.Get("nlw.ui.48f631d2751a")+rocket:""));
+        }
+        if(_status.Text!=status)
+        {
+            _status.Text=status;
+            _status.Style.FontSize=Length.Pixels(MathF.Min(19f,960f/status.Length));
+        }
+        SetText(_notice,car.DisabledInFlight?NLWText.Get("nlw.ui.2954441dc141"):car.Stall?NLWText.Get("nlw.ui.6cb9e4a388e1"):car.Braking?NLWText.Get("nlw.ui.5ef29cf92a98"):"");
+        float power=plane?Math.Clamp((car.Power-.09f)/.91f,0f,1f):car.Power;
+        Gauge(0,(car.Kind==NLWVehicleKind.Heli?"RPM  ":plane?"THR  ":"PWR  ")+$"{power:0%}",power,false);
+        Gauge(1,$"FUEL  {car.FuelLiters:0} L",car.FuelFraction,car.FuelFraction<=.18f);
+        Gauge(2,$"HP  {car.Integrity:0%}",car.Integrity,car.Integrity<=.2f);
     }
 }
 

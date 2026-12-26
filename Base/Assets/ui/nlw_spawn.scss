@@ -57,3 +57,153 @@
     background-color: #db2939;
     border-color: #ff4851;
 }
+
+.nlw-hud-menu {
+    width: 100%; height: 100%; flex-direction: column; padding: 14px 16px 22px;
+    background-color: #141d27; color: #e8f1fa; font-family: Inter; font-size: 13px;
+    overflow-y: scroll; pointer-events: all; gap: 12px;
+    > * { flex-shrink: 0; }
+    .hm-bar, .hm-modes, .hm-info, .hm-section, .hm-palette {
+        width: 100%; align-items: center; gap: 7px; flex-shrink: 0;
+    }
+    .hm-button {
+        align-items: center; justify-content: center; height: 32px;
+        color: #dbebfa; font-size: 13px; font-weight: 600; background-color: #304357;
+        border-radius: 5px; cursor: pointer; pointer-events: all;
+        * { pointer-events: none; }
+        label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        &:hover { background-color: #405972; color: white; }
+    }
+    .hm-group, .hm-mode, .hm-swatch { flex-grow: 1; flex-basis: 0; min-width: 0; }
+    .hm-group {
+        height: 60px; gap: 12px; font-size: 14px;
+        background-color: #213042; color: #e3eef9; border: 1px solid #33475b;
+        .hm-icon { font-size: 24px; color: #92a9c2; }
+        .hm-details { flex-direction: column; gap: 3px; min-width: 0; }
+        .hm-state { align-items: center; gap: 6px; }
+        .hm-dot { width: 10px; height: 10px; border-radius: 5px; border: 1px solid #ffffff44; }
+        .hm-summary { color: #aec4da; font-size: 12px; font-weight: 500; }
+        &.selected { background-color: #1b4245; color: #91ffe7; border-color: #67e6ce; }
+        &.selected .hm-icon { color: #67e6ce; }
+        &.selected .hm-summary { color: #c0e8e4; }
+    }
+    .hm-body { gap: 12px; width: 100%; }
+    .hm-viewport, .hm-edit {
+        flex-direction: column; background-color: #1e2b39; border: 1px solid #2c3c4d;
+        border-radius: 7px;
+    }
+    .hm-viewport {
+        width: 54%; min-width: 466px; flex-shrink: 0; overflow: hidden;
+        background: linear-gradient(155deg,#162536,#0b121b);
+    }
+    .hm-info { padding: 12px 15px; background-color: #1e2b39; gap: 9px; }
+    .hm-heading { font-size: 12px; font-weight: 700; color: #b7c8da; letter-spacing: 1px; flex-grow: 1; }
+    .hm-sample { width: 14px; height: 14px; border-radius: 7px; border: 1px solid #ffffff44; }
+    .hm-values { color: #e3eef9; font-size: 14px; font-family: Inconsolata; font-weight: 600; }
+    .hm-disabled { color: #ffc274; font-size: 12px; padding: 0 12px 9px; text-align: center; }
+    .hm-preview { flex-grow: 1; min-height: 372px; width: 100%; align-items: center; justify-content: center; pointer-events: none; }
+    .hm-stage { position: relative; flex-shrink: 0; pointer-events: none; }
+    .cluster {
+        position: absolute; left: 0; top: 0; flex-shrink: 0;
+        background-size: 100% 100%; background-repeat: no-repeat; pointer-events: none;
+        > label {
+            position: absolute; font-family: Inconsolata; font-weight: 700; white-space: nowrap;
+            align-items: center; text-align: left; pointer-events: none;
+            &.centered { text-align: center; }
+            &.counter {
+                background-size: 100% 100%; background-repeat: no-repeat;
+                text-shadow: 0 0 6px rgba(255,199,80,.42);
+            }
+        }
+        .nlw-scan {
+            position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 2;
+            pointer-events: none; background-size: 100% 100%; background-repeat: no-repeat;
+        }
+    }
+    .hm-edit { flex-grow: 1; flex-basis: 0; min-width: 0; padding: 18px; gap: 18px; }
+    .hm-modes { gap: 4px; background-color: #111d29; padding: 4px; border-radius: 7px; }
+    .hm-mode {
+        height: 36px; background-color: transparent; color: #bccedf;
+        &:hover { background-color: #304357; }
+        &.selected { background-color: #67e6ce; color: #11272a; }
+    }
+    .hm-title { color: #71e6d2; font-size: 15px; font-weight: 700; flex-grow: 1; }
+    .hm-reset { height: 28px; padding: 0 10px; font-size: 12px; color: #dbebfa; }
+    .hm-palette { gap: 4px; }
+    .hm-swatch {
+        height: 34px; padding: 2px; border: 2px solid transparent; background-color: transparent;
+        &:hover { border-color: #758da5; }
+        &.selected { border-color: white; }
+        .hm-chip { width: 100%; height: 100%; border-radius: 3px; }
+    }
+    .sheet {
+        width: 100%; flex-shrink: 0;
+        .sheet-group > .rows { gap: 10px; }
+        .sheet-row {
+            min-height: 40px;
+            > .label { font-size: 14px; width: 31%; color: #dce8f4; }
+            > .control > .slidercontrol.property {
+                background-color: #16222e; border-color: #394b5e;
+                > .inner > .track {
+                    background-color: #456078;
+                    > .track-active, > .thumb { background-color: #4bc6b1; }
+                }
+                > .entry > numberentry > .content-label { color: #e1ebf5; }
+            }
+        }
+    }
+    &.compact {
+        padding: 10px; gap: 9px;
+        .hm-group { gap: 7px; font-size: 13px; }
+        .hm-group .hm-icon { font-size: 20px; }
+        .hm-viewport { width: 47%; min-width: 320px; }
+        .hm-preview { min-height: 254px; }
+        .hm-stage { transform: scale(.68); }
+        .hm-edit { padding: 10px; gap: 9px; }
+        .hm-mode { height: 32px; }
+        .sheet .sheet-group > .rows { gap: 4px; }
+        .sheet .sheet-row { min-height: 34px; }
+        .sheet .sheet-row > .label { font-size: 13px; }
+    }
+    &.stacked {
+        .hm-body { flex-direction: column; gap: 8px; }
+        .hm-edit { flex-basis: auto; width: 100%; flex-shrink: 0; }
+        .hm-viewport { width: 100%; min-width: 0; }
+        .hm-group { font-size: 12px; height: 49px; }
+        .hm-group .hm-icon { display: none; }
+        .hm-group .hm-state { justify-content: center; }
+        .hm-info { padding: 6px 12px; }
+    }
+    &.narrow {
+        padding: 7px; gap: 7px;
+        .hm-bar { flex-wrap: wrap; }
+        .hm-group { flex-basis: 47%; height: 43px; }
+        .hm-summary { font-size: 11px; }
+    }
+    .hm-hidden { display: none; }
+}
+
+.nlw-tactical {
+    position: absolute;
+    pointer-events: none;
+    flex-shrink: 0;
+    .tac-part, label.tac-type {
+        position: absolute;
+        flex-shrink: 0;
+        pointer-events: none;
+    }
+    .tac-line { box-shadow: 0 1px 2px rgba(0, 7, 9, .92); }
+    label.tac-type {
+        font-family: Inconsolata;
+        font-weight: 700;
+        white-space: nowrap;
+        text-align: center;
+        align-items: center;
+        text-shadow: 0 1px 3px black;
+    }
+    .tac-value {
+        background-color: rgba(3, 16, 20, .65);
+        border: 2px solid white;
+    }
+    .tac-status { background-color: rgba(3, 16, 20, .56); }
+}

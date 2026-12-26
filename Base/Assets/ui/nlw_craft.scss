@@ -52,15 +52,6 @@ NLWFlightPanel {
             .fill { height: 100%; }
         }
     }
-    .readout {
-        margin-bottom: 48px;
-        padding: 8px 19px;
-        color: #fff7dd;
-        background-color: rgba(15, 21, 28, 0.88);
-        border-bottom: 3px solid #ffc549;
-        border-radius: 6px;
-        font-size: 19px;
-    }
     .aim, .pipper {
         position: absolute;
         left: 50%;
@@ -100,7 +91,7 @@ NLWFlightPanel {
         .stall-title { color:#ffca66; font-size:20px; font-weight:800; }
         .stall-action { color:#f5f6f7; font-size:17px; margin-top:3px; }
     }
-    .cluster { right:28px; bottom:28px; }
+    .cluster { right:28px; bottom:28px; transform-origin:100% 100%; }
     .cluster, .optic {
         position:absolute; flex-shrink:0;
         background-size:100% 100%; background-repeat:no-repeat; pointer-events:none;
@@ -170,4 +161,29 @@ NLWFlightPanel .nlw-wheel-menu {
         .brand { top:156px; height:30px; font-size:16px; letter-spacing:4px; }
         .name { top:309px; height:54px; font-size:20px; }
     }
+}
+
+.nlw-tactical {
+    position: absolute;
+    pointer-events: none;
+    flex-shrink: 0;
+    .tac-part, label.tac-type {
+        position: absolute;
+        flex-shrink: 0;
+        pointer-events: none;
+    }
+    .tac-line { box-shadow: 0 1px 2px rgba(0, 7, 9, .92); }
+    label.tac-type {
+        font-family: Inconsolata;
+        font-weight: 700;
+        white-space: nowrap;
+        text-align: center;
+        align-items: center;
+        text-shadow: 0 1px 3px black;
+    }
+    .tac-value {
+        background-color: rgba(3, 16, 20, .65);
+        border: 2px solid white;
+    }
+    .tac-status { background-color: rgba(3, 16, 20, .56); }
 }

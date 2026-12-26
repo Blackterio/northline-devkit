@@ -44,6 +44,10 @@ The chase camera pulls back from 120 to 200 km/h (75 to 124 mph). The field of v
 
 Open **Q → Northline → Settings → Camera → Speed effect** to adjust camera pullback and FOV, motion blur, contrast and saturation, and camera shake separately. Set any slider to 0% to turn that part off.
 
+Open **Q → Northline → Settings → HUD** and pick **Cars**, **Aircraft**, **Watercraft** or **Military**. **Northline** is the default dashboard. Choose **Mesa** for the classic instruments. Aircraft and watercraft also have a full-screen **Tactical** display. Preview a swatch or adjust the RGB sliders and set the scale from 65% to 150%. Each group remembers your choices locally.
+
+Armed aircraft use **Aircraft**. Tanks and road vehicles with weapons, tracks, armor plates or armored glass use **Military**. Tanks show the turret angle and reload progress alongside the sight.
+
 Open **Q → Northline → Settings → General → Interface** to choose speed units or turn off **Show vehicle HUD**. This hides on-screen instruments, prompts, tank sights, aircraft markers and missile lock indicators. The radial menu and cabin instruments stay available. The HUD starts enabled and each player’s choice is saved locally.
 
 Use **General** for driving controls, **Keymap** for shortcuts, **Camera** for the view and **Audio** for volume levels. The host also has a **Server** tab for spawn restrictions and damage.

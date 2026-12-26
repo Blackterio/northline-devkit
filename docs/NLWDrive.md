@@ -19,6 +19,12 @@ The example below uses Sky Six. All paths are relative to `Assets/`.
 | `sounds/nlw_addons/studio/skysix/` | Your WAV files and sound settings |
 | `vehicles/nlw_addons/studio/skysix/weather.png` | Projection map for a custom body |
 
+## Vehicle HUD
+
+The HUD settings require the 2026-12-27 release of [Northline Vehicles](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766) (Steam manifest `3112060782925670597`) or later. Keep the base subscription in **Required Items**. Existing prefabs pick up the dashboard automatically. Each player selects a display, color and scale in [Settings → HUD](Players.md).
+
+`NLWDrive.CraftCluster` now returns true for `Water` as well as aircraft and tanks. Use `FlightView` for flight-specific behavior. A watercraft uses the Watercraft display group. Aircraft with weapons stay in Aircraft. Tanks and road vehicles fitted with weapons, tracks, armor plates or armored glass use Military. These choices do not change the vehicle's spawn category.
+
 ## Reading a prefab
 
 - Positions are strings such as `"148,54,-22"` in inches. At the root, +X points forward, +Y left and +Z up. A child's position is relative to its parent. Apply each offset once.

@@ -6,7 +6,11 @@ Northline adds 170 vehicles, a fuel pump and two service lifts to Sandbox in s&b
 
 ## Source snapshot
 
-**Workshop release 2026-12-26** (UTC+03:00) · Steam manifest `4624895600256394378` · Tested with s&box 26.12.26
+**Workshop release 2026-12-27** (UTC+03:00) · Steam manifest `3112060782925670597` · Tested with s&box 26.12.26
+
+Open **Q → Northline → Settings → HUD** to preview the new **Northline** dashboard or switch to **Mesa**. Set the color and scale for each vehicle group. Tank crews can track turret position and reload progress. Pilots and boat operators can switch to **Tactical** for full-screen instruments.
+
+**Collision damage and fire** · Steam manifest `4624895600256394378`
 
 Serious collisions now cut the ignition and display the driver's radial menu key for a restart. Critical collisions disable the engine until repair. Burning fuel can ignite a nearby car. Each subsequent shot to a failed engine has a 50% chance of starting a fire. The body chars before the explosion, which shakes cameras within 20 metres.
 
@@ -40,7 +44,7 @@ The optional [`NLWLightSprites` component](../docs/Vehicle-Setup.md#add-light-sp
 
 Motorcycles now support front and rear wheel tuning on the service lift. Trailing wheels follow the rear axle. For [additional axles](../docs/Other-Vehicles.md#additional-axles), enable `ShowExtraWheels` to apply the nearest axle’s settings. [Seat transfers](../docs/NLWDrive.md) work in both directions between `NLWSeat` and `Sandbox.BaseChair`. Thanks to [Blackterio](https://github.com/Blackterio) for [#9](https://github.com/dispersivia-oss/northline-devkit/pull/9) and [#13](https://github.com/dispersivia-oss/northline-devkit/pull/13).
 
-This editable project matches the [Northline Vehicles release on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766). Open **Q → Northline → Settings → General → Interface** and turn off **Show vehicle HUD** to hide gauges, prompts and weapon sights. The setting is saved per player. **Keymap**, **Camera** and **Audio** now have their own tabs under **Settings**. Hosts also have a **Server** tab.
+This editable project matches the [Northline Vehicles release on Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3856802766). Open **Q → Northline → Settings → General → Interface** and turn off **Show vehicle HUD** to hide gauges, prompts and weapon sights. The setting is saved per player. **Keymap**, **Camera**, **Audio** and **HUD** have their own tabs under **Settings**. Hosts also have a **Server** tab.
 
 Heavy vehicles retain suspension support when tires sink deep into [soft ground](../docs/Other-Vehicles.md#trucks-utility-vehicles-buses-and-service-vehicles). A driver in a plain `BaseChair` can turn their head without pulling their hands off the wheel. The flashlight key controls the headlights in vehicles without `NorthlineService`.
 
@@ -184,6 +188,18 @@ Burning fuel on the ground can ignite nearby cars. If you see flames and smoke c
 Install nitro at the workshop. Hold **Alt** while accelerating forward. At high speed the camera rises and pulls back slightly. After two seconds of continuous use, two jets of vapor escape from the edges of the engine cover. Release **Alt** to stop injection. It stops automatically when the bottle is empty.
 
 ## Settings and tuning
+
+### HUD profiles
+
+Open **Q → Northline → Settings → HUD** and pick **Cars**, **Aircraft**, **Watercraft** or **Military**. Each group remembers its own selection. Aircraft includes helicopters and armed aircraft. Tanks and road vehicles with weapons, tracks, armor plates or armored glass use Military. Motorcycles and quads use Cars.
+
+**Northline** is the default dashboard. The central dial shows speed, with engine revs along the arc and the current gear below on road vehicles. Tanks show the turret relative to the hull, aiming angles and reload progress. **Mesa** is available as an alternative in every group.
+
+Choose a swatch or adjust the red, green and blue sliders, then set the scale from 65% to 150%. The preview and the active dashboard update as you edit. Each group saves its color and scale locally. **Reset** restores the default color and size while keeping the selected display. Warnings retain their own colors.
+
+Aircraft and watercraft also offer **Tactical**, a full-screen display with a green default tint. In flight, watch the attitude ladder, heading, speed, altitude relative to the map origin, climb rate and warnings. On water, compare heading with course over ground (COG) and monitor speed in knots, turn rate, heel and trim.
+
+### General settings
 
 - Open **Q → Northline → Settings → General → Interface** and turn off **Show vehicle HUD** to hide gauges, prompts, tank sights, flight markers and missile lock indicators across all Northline vehicles. Cabin instruments and the radial menu stay available. The HUD is on by default. Changes apply immediately and are saved per player.
 - **Show speed in mph** in the same section switches the HUD scale, speed readout and digital cabin displays from km/h to mph. Printed analog gauge markings stay the same. Each player keeps their own preference.

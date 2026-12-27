@@ -6,9 +6,13 @@ Northline adds 170 vehicles, a fuel pump and two service lifts to Sandbox in s&b
 
 ## Source snapshot
 
-**Workshop release 2026-12-27** (UTC+03:00) · Steam manifest `560186152542038394` · Tested with s&box 26.12.26
+**Workshop release 2026-12-27** (UTC+03:00) · Steam manifest `7257841632043205619` · Tested with s&box 26.12.26
 
-**HUD settings memory fix**
+**Smoother motion blur at high speed**
+
+The chase camera keeps the vehicle sharp while motion blur builds gradually around it. This removes the rectangular patch of sharp road that appeared at high speed, especially with nitro active.
+
+**HUD settings memory fix** · Steam manifest `560186152542038394`
 
 Opening **Q → Northline → Settings → HUD** could cause the game to freeze as the menu created more and more nested panels. The color and scale controls now show only the four intended sliders. Thanks to [Blackterio](https://github.com/Blackterio) for identifying the cause and contributing [the fix](https://github.com/dispersivia-oss/northline-devkit/pull/15).
 

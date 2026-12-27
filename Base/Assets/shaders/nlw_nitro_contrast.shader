@@ -19,15 +19,19 @@ public struct NLWNitroContrast : IPostProcess
 		float radius = dot( frame, frame );
 		float edges = smoothstep( 0.11, 1.35, radius );
 
-		// Track the heading separately from the chase framing. The car stays still
-		// in screen space while the road on both sides runs past it.
-		float2 subject = abs( i.Uv - BodyFrame.xy ) - BodyFrame.zw;
-		float border = length( max( subject, 0.0 ) * float2( FrameAspect, 1.0 ) );
-		float mask = BodyFrame.z > 0.0 ? smoothstep( 0.0, 0.095, border ) : 1.0;
+		// The projected half-extents already include the viewport aspect. Feather
+		// an ellipse around the car independently of the direction of travel.
+		float mask = 1.0;
+		if ( BodyFrame.z > 0.0 )
+		{
+			float2 bodyUv = (i.Uv - BodyFrame.xy) / BodyFrame.zw;
+			mask = smoothstep( 0.95, 2.0, length( bodyUv ) );
+		}
 		float foreground = smoothstep( 0.48, 0.98, i.Uv.y );
 		float field = length( radial * float2( FrameAspect, 1.0 ) );
 		float exposure = smoothstep( 0.09, 0.60, field + 0.22 * foreground );
-		float weight = Rush * mask * exposure;
+		float motion = Rush * exposure;
+		float weight = motion * mask;
 		float3 color = source.rgb;
 		float3 lumaWeights = float3( 0.2126, 0.7152, 0.0722 );
 		float3 q = frac( float3( floor( i.Position.xy ), GrainFrame ) * float3( 0.1031, 0.11369, 0.13787 ) );
@@ -60,7 +64,8 @@ public struct NLWNitroContrast : IPostProcess
 			float2 split = radial * (0.006 * weight);
 			float3 fringe = float3( i.SceneColor( saturate( i.Uv + split ) ).r, i.SceneColor( saturate( i.Uv - split ) ).gb );
 			blurred = lerp( blurred, fringe, 0.075 );
-			color = lerp( color, blurred, saturate( weight * 1.48 ) );
+			// Limit the boost before masking so nitro cannot clip the soft transition.
+			color = lerp( color, blurred, saturate( motion * 1.48 ) * mask );
 			color += (glare / max( total, 0.001 )) * (weight * 0.62) * saturate( 1.0 - color );
 		}
 

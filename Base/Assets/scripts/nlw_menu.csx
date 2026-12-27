@@ -628,6 +628,7 @@ public sealed class NLWHudMenu : Panel
             _swatches[i]=swatch;
         }
         _sheet=edit.AddChild<Sandbox.UISheet>();
+        _sheet.PropertyFilter=Sandbox.UISheet.PropertiesAndButtons;
         Refresh();
     }
 

@@ -6616,9 +6616,13 @@ private void SoilColumn(int column, Vector4 data)
 private void UpdateSoilMap()
 {
     if(Networking.IsDedicatedServer)return;
-    var back=SoilThrownBack;
-    var ahead=SoilThrownForward;
-    var tires=TireMud;
+    bool show=NLWPreferences.ShowDirt();
+    var back=show?SoilThrownBack:Vector4.Zero;
+    var ahead=show?SoilThrownForward:Vector4.Zero;
+    var tires=show?TireMud:Vector4.Zero;
+    var wetness=show?SoilWetness:Vector4.Zero;
+    var lift=show?SoilLift:Vector4.Zero;
+    var water=show?TireMudWetness:Vector4.Zero;
     if(!_soilMap.IsValid())
     {
         if(back==Vector4.Zero && ahead==Vector4.Zero && tires==Vector4.Zero)return;
@@ -6636,14 +6640,14 @@ private void UpdateSoilMap()
             }
         }
     }
-    else if(_sentBack==back && _sentForward==ahead && _sentWetness==SoilWetness &&
-        _sentLift==SoilLift && _sentTire==tires && _sentWater==TireMudWetness)return;
+    else if(_sentBack==back && _sentForward==ahead && _sentWetness==wetness &&
+        _sentLift==lift && _sentTire==tires && _sentWater==water)return;
     _sentBack=back;
     _sentForward=ahead;
-    _sentWetness=SoilWetness;
-    _sentLift=SoilLift;
+    _sentWetness=wetness;
+    _sentLift=lift;
     _sentTire=tires;
-    _sentWater=TireMudWetness;
+    _sentWater=water;
     SoilColumn(0,back);
     SoilColumn(1,ahead);
     SoilColumn(2,_sentWetness);
@@ -18117,10 +18121,11 @@ public sealed class NorthlineService : Component
 	{
 		if(!target.IsValid())return;
 		var mud=target.Attributes.GetVector4("WheelMud");
-		mud.w=_car.WheelDirt[i];
+		bool show=NLWPreferences.ShowDirt();
+		mud.w=show?_car.WheelDirt[i]:0f;
 		target.Attributes.Set("NLWSoilSlot",0f);
 		target.Attributes.Set("WheelMud",mud);
-		target.Attributes.Set("WheelMudWetness",_car.WheelWater[i]);
+		target.Attributes.Set("WheelMudWetness",show?_car.WheelWater[i]:0f);
 	}
 	private void PaintRim(int i,Vector4 spec)
 	{
@@ -26459,7 +26464,8 @@ public static class NLWPreferences
         1f, // 31: preload local vehicle textures on this client
         1f, // 32: show Northline instruments and sights on this client
         1f, // 33: saves made with the new audio defaults
-        75f, 85f, 75f, 40f // 34–37: chase framing, blur, color and shake (%)
+        75f, 85f, 75f, 40f, // 34–37: chase framing, blur, color and shake (%)
+        1f // 38: show road dirt on this client
     };
     private static readonly float[] Values = new float[Defaults.Length];
 
@@ -26556,6 +26562,7 @@ public static class NLWPreferences
     public static bool Miles() => Read(28) > 0f;
     public static bool PreloadTextures() => Read(31) > 0f;
     public static bool ShowHud() => Read(32) > 0f;
+    public static bool ShowDirt() => Read(38) > 0f;
     public static int Speed( float inchesPerSecond, bool miles )
     {
         return (int)MathF.Round( MathF.Abs(inchesPerSecond) * (miles ? 1f / 17.6f : 0.09144f) );

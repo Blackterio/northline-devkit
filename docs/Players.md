@@ -64,6 +64,8 @@ Open **Q → Northline → Settings → HUD**. Pick a group, choose a color and 
 
 Open **Q → Northline → Settings → General → Interface** to choose speed units or turn off **Show vehicle HUD**. This hides on-screen instruments, prompts, tank sights, aircraft markers and missile lock indicators. The radial menu and cabin instruments stay available. The HUD starts enabled and each player’s choice is saved locally.
 
+Under **General → Performance**, turn off **Show dirt on vehicles** to hide dirt on bodywork, windows and wheels. This setting is saved locally. Other players still see the dirt. Turn it back on to see the current dirt level after driving or washing.
+
 Use **General** for driving controls, **Keymap** for shortcuts, **Camera** for the view and **Audio** for volume levels. The host also has a **Server** tab for spawn restrictions and damage.
 
 For compatible road vehicles, place a fuel pump or lift from **Service** on level ground. Stop beside a pump and press **R**. Press **R** again to stop refueling. Repair a leaking tank first. Raise the vehicle on the workshop lift to customize it.

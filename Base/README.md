@@ -6,9 +6,13 @@ Northline adds 170 vehicles, a fuel pump and two service lifts to Sandbox in s&b
 
 ## Source snapshot
 
-**Workshop release 2026-12-27** (UTC+03:00) · Steam manifest `7257841632043205619` · Tested with s&box 26.12.26
+**Workshop release 2026-12-27** (UTC+03:00) · Steam manifest `961558583553044774` · Tested with s&box 26.12.26
 
-**Smoother motion blur at high speed**
+**Vehicle dirt visibility**
+
+You can now hide dirt on bodywork, windows and wheels. Open **Q → Northline → Settings → General → Performance** and turn off **Show dirt on vehicles**. The game saves your choice locally. Other players keep their own settings.
+
+**Smoother motion blur at high speed** · Steam manifest `7257841632043205619`
 
 The chase camera keeps the vehicle sharp while motion blur builds gradually around it. This removes the rectangular patch of sharp road that appeared at high speed, especially with nitro active.
 
@@ -127,6 +131,8 @@ Bodywork and stock wheels automatically switch detail levels at approximately 25
 - **Special vehicles** includes the Albany Esperanto Taxi. Motorcycles, planes and helicopters have their own categories. The 147 road vehicles share instruments, radial menus, fuel and service systems. Motorcycles use their own wheel and balance settings and support servicing, presets, paint, vinyl, lights and engine tuning.
 
 Hosts can enable **Q → Northline → Settings → Server → Vehicle spawning → Prevent players from spawning the Aggressor**. By default everyone can spawn it. With the restriction enabled, only the host and administrators can create one. Existing bikes stay in play. The game saves the host's choice.
+
+Under **Q → Northline → Settings → General → Performance**, turn off **Show dirt on vehicles** to hide dirt on bodywork, windows and wheels. The game saves this setting for each player. Turning it back on shows the current dirt level, including any changes from driving or washing.
 
 Use **Q → Northline → Settings → General → Performance → Preload textures** to disable background loading of vehicle materials and textures if memory is tight. This option starts enabled and is saved per player.
 

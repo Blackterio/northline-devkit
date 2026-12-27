@@ -433,7 +433,10 @@ public sealed class NLWVehicleSettings
     [Property, Title("#nlw.ui.53dedae27eb8"), Group("#nlw.ui.a4bba03c40fd"), Order(6)]
     [Description("#nlw.ui.4add1e8e25dd")]
     public bool FullWithoutShift { get => NLWPreferences.Read(29)>0f; set => NLWPreferences.Set(29,value?1f:0f); }
-    [Property, Title("#nlw.ui.ce697ed46bc7"), Group("#nlw.ui.89cc0e40297f"), Order(7)]
+    [Property, Title("#nlw.ui.b77c7040f816"), Group("#nlw.ui.89cc0e40297f"), Order(7)]
+    [Description("#nlw.ui.5bc40ff8f47e")]
+    public bool ShowDirt { get => NLWPreferences.ShowDirt(); set => NLWPreferences.Set(38,value?1f:0f); }
+    [Property, Title("#nlw.ui.ce697ed46bc7"), Group("#nlw.ui.89cc0e40297f"), Order(8)]
     [Description("#nlw.ui.b02b6088dda7")]
     public bool PreloadTextures { get => NLWPreferences.PreloadTextures(); set => NLWPreferences.Set(31,value?1f:0f); }
 }

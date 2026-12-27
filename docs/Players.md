@@ -16,7 +16,7 @@ Open **Q → Northline → Settings → Keymap** to change a shortcut. Select an
 
 Press **E** at a door, saddle or hull to enter. **B** or **V** switches cameras. Hold the middle mouse button, point at a radial menu option and release. Right-click to cancel. Available actions depend on the vehicle.
 
-To switch seats, press **1–9** or pick a free seat in the radial menu. Use the menu for the tenth seat. In add-on cars and buses you can switch to a seat without its own door.
+To switch seats, press **1–9** or pick a free seat in the radial menu. Use the menu for the tenth seat. In add-on cars and buses you can switch to a seat without its own door. Passengers can change seats while the driver uses the radial menu.
 
 In road cars the driver reaches for the lever before the gear changes. Power briefly cuts out during the shift. The gear display changes when the new gear engages, and occupants hear a click in first person. The **Engine** volume slider also controls the click.
 
@@ -46,6 +46,8 @@ The diagram highlights damaged components. A damaged wing reduces lift on one si
 For a plane, helicopter or tank, stop on dry ground, equip the **Wrench** from **Q → Northline → Service**, aim at the body and left-click. Keep the vehicle in view until the repair finishes. Replace lost fuel separately. Leave a burning vehicle. The wrench cannot restore burning vehicles or exploded wrecks.
 
 ## Settings and service
+
+To equip a compatible car, spawn the **Military workshop** under **Service**, park on the lift and press **R**. Under **Weapons**, choose a mounting point and fit a machine gun, minigun or rocket launcher. Lower the lift and start the engine. As the driver, hold the right mouse button to aim and the left button to fire. Allow the minigun to spin up. The host applies hit damage for everyone in the session.
 
 On the lift, open **Wheels and suspension**. Choose front, rear or both, then select **Rims** or **Tires**. Motorcycles have separate front and rear settings. On a truck, the trailing pair follows the rear wheels. Additional wheels drawn by Northline follow the nearest main axle. Reset both rims and tires to restore the original complete wheels.
 

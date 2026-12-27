@@ -1299,27 +1299,41 @@ public sealed class NLWDrive : Component
 	private Label _choice;
 	private int _hover;
 	private Vector2 _pointer;
-	private float _nextRideAction;
+	private PlayerController _lastDriver;
+	private float _nextDriverAction;
+	private PlayerController[] _lastTransfer;
+	private float[] _nextTransfer;
 	[Rpc.Host]
 	private void RideAction(PlayerController rider,int action)
 	{
 		if(!Networking.IsHost || !Active || TankExploded || !NLWDrive.IsRiderCaller(rider))return;
-		if(Time.Now<_nextRideAction)return;
 		if(action>=100 && action<110)
 		{
-			var destination=this.SeatAt(action-100);
+			int index=action-100;
+			var destination=this.SeatAt(index);
 			if(!destination.IsValid() || !destination.Active || destination.IsOccupied)return;
-			foreach(var seat in this.Seats)
+			var seats=this.Seats;
+			for(int i=0;i<seats.Count;i++)
 			{
+				var seat=seats[i];
 				if(!seat.IsValid() || seat.GetOccupant()!=rider)continue;
-				_nextRideAction=Time.Now+0.25f;
+				if(_lastTransfer==null || _lastTransfer.Length!=seats.Count)
+				{
+					_lastTransfer=new PlayerController[seats.Count];
+					_nextTransfer=new float[seats.Count];
+				}
+				if(_lastTransfer[i]==rider && Time.Now<_nextTransfer[i])return;
+				_lastTransfer[index]=rider;
+				_nextTransfer[index]=Time.Now+0.25f;
 				NLWDrive.Board(destination,rider);
 				return;
 			}
 			return;
 		}
 		if(!this.DriverSeat.IsValid() || this.DriverSeat.GetOccupant()!=rider)return;
-		_nextRideAction=Time.Now+0.08f;
+		if(_lastDriver==rider && Time.Now<_nextDriverAction)return;
+		_lastDriver=rider;
+		_nextDriverAction=Time.Now+0.08f;
 		
         if(action==10 && !DisabledInFlight)SetIgnition(!IgnitionOn);
         if(action==47 && (FlightView || Kind==NLWVehicleKind.Tank))HoldAssist=!HoldAssist;
@@ -2676,7 +2690,7 @@ private bool FieldArmed => Service.IsValid() && Service.Armed;
                 .IgnoreGameObjectHierarchy(GameObject).WithoutTags("trigger").Run();
             if(trace.Hit)
             {
-                Strike(trace.GameObject,rider.GameObject,muzzle,trace.HitPosition,g==3?11f:23f,false);
+                Strike(trace,rider.GameObject,muzzle,g==3?11f:23f,false);
                 SurfaceHit(trace.HitPosition,trace.Normal,SurfaceKind(trace.Surface));
             }
             Flash(muzzle,trace.EndPosition,0);
@@ -25067,7 +25081,10 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 	private Label _choice;
 	private int _hover;
 	private Vector2 _pointer;
-	private float _nextRideAction;
+	private PlayerController _lastDriver;
+	private float _nextDriverAction;
+	private PlayerController[] _lastTransfer;
+	private float[] _nextTransfer;
 	internal float HornUntil;
     internal bool SirenReady => _signals.IsValid() && _signals.HasSiren;
     private bool _heldHorn;
@@ -25083,15 +25100,24 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 	private void RideAction(PlayerController rider,int action)
 	{
 		if(!Networking.IsHost || !Active || !_car.IsValid() || Dock.IsValid() || !NLWDrive.IsRiderCaller(rider))return;
-		if(Time.Now<_nextRideAction)return;
 		if(action>=100 && action<110)
 		{
-			var destination=_car.SeatAt(action-100);
+			int index=action-100;
+			var destination=_car.SeatAt(index);
 			if(!destination.IsValid() || !destination.Active || destination.IsOccupied)return;
-			foreach(var seat in _car.Seats)
+			var seats=_car.Seats;
+			for(int i=0;i<seats.Count;i++)
 			{
+				var seat=seats[i];
 				if(!seat.IsValid() || seat.GetOccupant()!=rider)continue;
-				_nextRideAction=Time.Now+0.25f;
+				if(_lastTransfer==null || _lastTransfer.Length!=seats.Count)
+				{
+					_lastTransfer=new PlayerController[seats.Count];
+					_nextTransfer=new float[seats.Count];
+				}
+				if(_lastTransfer[i]==rider && Time.Now<_nextTransfer[i])return;
+				_lastTransfer[index]=rider;
+				_nextTransfer[index]=Time.Now+0.25f;
 				var from=seat as NLWSeat;
 				var to=destination as NLWSeat;
 				if(from.IsValid() && (from.IsExiting || (from.Door.IsValid() && from.Door.Boarding)))return;
@@ -25102,7 +25128,9 @@ if(path=="models/nlw_catalog/craft/nlw_rune_cheburek_shell.vmdl"){ _dashMount=ne
 			return;
 		}
 		if(!_car.DriverSeat.IsValid() || _car.DriverSeat.GetOccupant()!=rider)return;
-		_nextRideAction=Time.Now+0.08f;
+		if(_lastDriver==rider && Time.Now<_nextDriverAction)return;
+		_lastDriver=rider;
+		_nextDriverAction=Time.Now+0.08f;
 		if(action==45)HornUntil=Time.Now+0.18f;
 		if(action==10)SetKey(!_car.IgnitionOn);
 		if(action>=11 && action<=13)_lights.SetHeadlights(action-11);
@@ -27463,30 +27491,43 @@ public sealed class NLWSeat : BaseChair
 	{
 		base.OnStart();
 		NLWSeatFit.LimitLook( this );
-		_car = GetComponentInParent<NLWDrive>();
-		if ( !_car.IsValid() ) return;
+		ResolveExit();
+	}
 
-		var seat = _car.WorldTransform.PointToLocal( (SeatPosition ?? GameObject).WorldPosition );
-		var authored = Vector3.Zero;
-		var nearest = float.MaxValue;
-		foreach ( var exit in PreferredExit.IsValid() ? new GameObject[] {PreferredExit} : ExitPoints ?? new GameObject[0] )
+	private bool _exitReady;
+	private Vector3 CabinPoint( GameObject point ) =>
+		point.Parent == _car.GameObject ? point.LocalPosition : _car.WorldTransform.PointToLocal( point.WorldPosition );
+
+	private void ResolveExit()
+	{
+		if ( !_car.IsValid() ) _car = GetComponentInParent<NLWDrive>();
+		if ( !_car.IsValid() || !SeatPosition.IsValid() ) return;
+		var seat = CabinPoint( SeatPosition );
+		if ( !PreferredExit.IsValid() )
 		{
-			if ( !exit.IsValid() ) continue;
-			var local = _car.WorldTransform.PointToLocal( exit.WorldPosition );
-			if ( MathF.Abs( seat.y ) > 3f && seat.y * local.y < 0f ) continue;
-			var distance = Vector3.DistanceBetween( seat, local );
-			if ( distance >= nearest ) continue;
-			authored = local;
-			nearest = distance;
-			PreferredExit = exit;
+			if ( ExitPoints == null || ExitPoints.Length == 0 ) return;
+			GameObject selected = null;
+			var nearest = float.MaxValue;
+			foreach ( var exit in ExitPoints )
+			{
+				if ( !exit.IsValid() ) return;
+				var local = CabinPoint( exit );
+				if ( ExitPoints.Length > 1 && MathF.Abs( seat.y ) > 3f && seat.y * local.y < 0f ) continue;
+				var distance = Vector3.DistanceBetween( seat, local );
+				if ( distance >= nearest ) continue;
+				nearest = distance;
+				selected = exit;
+			}
+			if ( !selected.IsValid() ) return;
+			PreferredExit = selected;
 		}
-
-		if ( !PreferredExit.IsValid() ) return;
+		var authored = CabinPoint( PreferredExit );
 		var side = MathF.Sign( MathF.Abs( seat.y ) > 3f ? seat.y : authored.y );
 		if ( side == 0 ) side = 1;
 		_exitLocal = authored.WithY( side * MathF.Abs( authored.y ) );
 		if ( _exitLocal.y == 0f ) _exitLocal = _exitLocal.WithY( side );
 		BindExitPoint();
+		_exitReady = true;
 	}
 
 	private void BindExitPoint()
@@ -27499,6 +27540,7 @@ public sealed class NLWSeat : BaseChair
 	{
 		base.OnUpdate();
 		_bikePose?.Update(IsOccupied);
+		if ( !_exitReady || !PreferredExit.IsValid() ) ResolveExit();
 		if ( Networking.IsHost )
 		{
 			if ( _exitingPlayer is not null ) UpdateExit();
@@ -27523,7 +27565,7 @@ public sealed class NLWSeat : BaseChair
 	}
 	private bool CanPlace( PlayerController player )
 	{
-		if ( !PreferredExit.IsValid() ) return false;
+		if ( !_exitReady || !PreferredExit.IsValid() ) return false;
 		BindExitPoint();
 		RefreshExit( player );
 		return _exitClear && base.CanLeave( player );

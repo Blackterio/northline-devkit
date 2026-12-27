@@ -6,9 +6,15 @@ Northline adds 170 vehicles, a fuel pump and two service lifts to Sandbox in s&b
 
 ## Source snapshot
 
-**Workshop release 2026-12-27** (UTC+03:00) · Steam manifest `961558583553044774` · Tested with s&box 26.12.26
+**Workshop release 2026-12-27** (UTC+03:00) · Steam manifest `6542282280791413381` · Tested with s&box 26.12.26
 
-**Vehicle dirt visibility**
+**Multiplayer and mounted weapons**
+
+Machine guns and miniguns fitted at the military workshop now damage targets for both the host and connected drivers. A passenger changing seats no longer interrupts the driver’s radial menu. Seats recover their exit points when a vehicle arrives in several network updates.
+
+This release also restores lights on five cars for joining players, synchronizes both exhaust stacks on the JoBuilt Hauler 270 and improves the precision of side-facing passenger seats in four helicopters.
+
+**Vehicle dirt visibility** · Steam manifest `961558583553044774`
 
 You can now hide dirt on bodywork, windows and wheels. Open **Q → Northline → Settings → General → Performance** and turn off **Show dirt on vehicles**. The game saves your choice locally. Other players keep their own settings.
 

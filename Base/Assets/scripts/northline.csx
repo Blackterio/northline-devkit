@@ -28186,6 +28186,8 @@ public sealed class NLWRiderView : Component
     private Component _owner;
     private bool _third, _hideBody, _showArms, _firstAnim;
     private int _exitFrames;
+    private NLWHiddenHead _hiddenHead;
+    private IDisposable _headHook;
 
     internal void Begin( Component owner, PlayerController user )
     {
@@ -28200,6 +28202,9 @@ public sealed class NLWRiderView : Component
         }
         _owner = owner;
         _exitFrames = 0;
+        _hiddenHead ??= new NLWHiddenHead();
+        // After pre-render, where players and player models are given their final pose, and right before drawing.
+        _headHook ??= Scene.AddHook( GameObjectSystem.Stage.PrepareRender, 0, () => _hiddenHead.Apply( _user ), "Northline", "Hidden head" );
     }
 
     internal void End( Component owner )
@@ -28228,6 +28233,153 @@ public sealed class NLWRiderView : Component
             !_user.HideBodyInFirstPerson && _user.ShowArmsInFirstPerson && !_user.UseFirstPersonAnimation )
             RestoreBody();
         if ( --_exitFrames == 0 ) Destroy();
+    }
+
+    protected override void OnDestroy()
+    {
+        _headHook?.Dispose();
+        _headHook = null;
+        _hiddenHead?.Release();
+    }
+}
+
+public sealed class NLWHiddenHeadPart
+{
+    public SkinnedModelRenderer Source;
+    public SkinnedModelRenderer View;
+    public Model Model;
+    public int Root = -1;
+    public bool[] Hidden;
+}
+
+/// <summary>
+/// In first person the engine hides the head by collapsing the neck and everything below it, looking bones up by name
+/// in the body's skeleton. A player model drawn over that body can have more bones there (hair, ears, jaw), and those
+/// stay in view. This draws such a model from a local copy with its whole head collapsed, in place of the engine's.
+/// The engine keeps casting the shadow of the complete model.
+/// </summary>
+public sealed class NLWHiddenHead
+{
+    private const string HiddenTag = "firstperson-hidden";
+    private List<NLWHiddenHeadPart> _parts = new();
+    private Model _body;
+    private float _nextSearch;
+
+    public void Apply( PlayerController user )
+    {
+        if ( !user.IsValid() || user.ThirdPerson || user.HideBodyInFirstPerson || !user.Renderer.IsValid() || user.Renderer.Model == null )
+        {
+            Release();
+            return;
+        }
+        if ( _body != user.Renderer.Model || RealTime.Now >= _nextSearch ) FindParts( user.Renderer );
+        foreach ( var part in _parts )
+            if ( part.View.IsValid() ) Pose( part );
+    }
+
+    public void Release()
+    {
+        foreach ( var part in _parts ) Drop( part );
+        _parts.Clear();
+        _body = null;
+    }
+
+    private void FindParts( SkinnedModelRenderer body )
+    {
+        _nextSearch = RealTime.Now + 0.25f;
+        if ( _body != body.Model ) Release();
+        _body = body.Model;
+        var found = new List<NLWHiddenHeadPart>();
+        foreach ( var child in body.GameObject.Children )
+        {
+            var renderer = child.GetComponent<SkinnedModelRenderer>();
+            if ( !renderer.IsValid() || renderer.Model == null || renderer.Model == _body ) continue;
+            NLWHiddenHeadPart part = null;
+            foreach ( var known in _parts )
+                if ( known.Source == renderer && known.Model == renderer.Model ) part = known;
+            if ( part == null )
+            {
+                // Whoever set the tag already is hiding this model on purpose.
+                if ( child.Tags.Has( HiddenTag ) ) continue;
+                part = Measure( renderer );
+            }
+            found.Add( part );
+        }
+        foreach ( var part in _parts )
+            if ( !found.Contains( part ) ) Drop( part );
+        _parts = found;
+        foreach ( var part in _parts )
+            if ( part.Root >= 0 ) Match( part );
+    }
+
+    private NLWHiddenHeadPart Measure( SkinnedModelRenderer renderer )
+    {
+        var part = new NLWHiddenHeadPart { Source = renderer, Model = renderer.Model };
+        var bones = part.Model.Bones.AllBones;
+        var root = part.Model.Bones.GetBone( "head" );
+        foreach ( var bone in bones )
+            if ( root == null && bone.Name.Contains( "head", StringComparison.OrdinalIgnoreCase ) ) root = bone;
+        if ( root == null ) return part;
+        while ( root.Parent != null && root.Parent.Name.Contains( "neck", StringComparison.OrdinalIgnoreCase ) ) root = root.Parent;
+
+        var missed = false;
+        part.Hidden = new bool[bones.Count];
+        foreach ( var bone in bones )
+        {
+            var above = bone;
+            while ( above != null && above != root ) above = above.Parent;
+            if ( above == null ) continue;
+            part.Hidden[bone.Index] = true;
+            if ( _body.Bones.GetBone( bone.Name ) == null ) missed = true;
+        }
+        if ( missed ) part.Root = root.Index;
+        return part;
+    }
+
+    private void Match( NLWHiddenHeadPart part )
+    {
+        var source = part.Source;
+        if ( !part.View.IsValid() )
+        {
+            var go = source.Scene.CreateObject( false );
+            go.Name = "Northline first person body";
+            go.Flags = GameObjectFlags.NotSaved | GameObjectFlags.NotNetworked;
+            go.Tags.Add( "firstperson" );
+            part.View = go.AddComponent<SkinnedModelRenderer>();
+            part.View.CopyFrom( source );
+            part.View.UseAnimGraph = false;
+            part.View.RenderType = ModelRenderer.ShadowRenderType.Off;
+            go.WorldTransform = source.WorldTransform;
+            go.Enabled = true;
+            source.GameObject.Tags.Add( HiddenTag );
+        }
+        if ( part.View.Tint != source.Tint ) part.View.Tint = source.Tint;
+        if ( part.View.BodyGroups != source.BodyGroups ) part.View.BodyGroups = source.BodyGroups;
+        if ( part.View.MaterialGroup != source.MaterialGroup ) part.View.MaterialGroup = source.MaterialGroup;
+        if ( part.View.MaterialOverride != source.MaterialOverride ) part.View.MaterialOverride = source.MaterialOverride;
+    }
+
+    private void Pose( NLWHiddenHeadPart part )
+    {
+        if ( !part.Source.IsValid() ) { Drop( part ); return; }
+        var live = part.Source.SceneModel;
+        var copy = part.View.SceneModel;
+        if ( !live.IsValid() || !copy.IsValid() ) return;
+        part.View.WorldTransform = part.Source.WorldTransform;
+        copy.Transform = live.Transform;
+        copy.RenderingEnabled = live.RenderingEnabled && part.Source.Active;
+        var collapsed = live.GetBoneWorldTransform( part.Root ).WithScale( 0f );
+        for ( int i = 0; i < part.Hidden.Length; i++ )
+            copy.SetBoneWorldTransform( i, part.Hidden[i] ? collapsed : live.GetBoneWorldTransform( i ) );
+        copy.Bounds = live.Bounds;
+    }
+
+    private void Drop( NLWHiddenHeadPart part )
+    {
+        if ( !part.View.IsValid() ) return;
+        part.View.GameObject.Destroy();
+        part.View = null;
+        if ( part.Source.IsValid() ) part.Source.GameObject.Tags.Remove( HiddenTag );
     }
 }
 
